@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 480" width="840" height="480" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect width="840" height="480" rx="12" fill="#f8fafc"/>
+  <text x="420" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">CramFlow 数据源四层解耦架构</text>
+
+  <!-- Layer 1 -->
+  <rect x="210" y="54" width="420" height="52" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="420" y="77" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">1. 前端页面与 Store</text>
+  <text x="420" y="96" text-anchor="middle" font-size="11.5" fill="#64748b">只调用抽象 Client Repository 接口，对后端数据库无感知</text>
+
+  <line x1="420" y1="106" x2="420" y2="128" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow2)"/>
+
+  <!-- Layer 2 -->
+  <rect x="70" y="132" width="700" height="66" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="420" y="154" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1e40af">2. 前端 RuntimeAdapter（运行时传输适配）</text>
+  <rect x="90" y="164" width="205" height="26" rx="5" fill="#ffffff" stroke="#bfdbfe"/>
+  <text x="192" y="181" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Web 模式 → 后端 HTTP API</text>
+  <rect x="317" y="164" width="205" height="26" rx="5" fill="#ffffff" stroke="#bfdbfe"/>
+  <text x="420" y="181" text-anchor="middle" font-size="11.5" fill="#047857">离线/演示 → 浏览器 IndexedDB</text>
+  <rect x="544" y="164" width="205" height="26" rx="5" fill="#ffffff" stroke="#fde68a"/>
+  <text x="646" y="181" text-anchor="middle" font-size="11.5" fill="#92400e">未来桌面端 → Tauri invoke()</text>
+
+  <line x1="420" y1="198" x2="420" y2="220" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow2)"/>
+
+  <!-- Layer 3 -->
+  <rect x="130" y="224" width="580" height="58" rx="8" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="420" y="248" text-anchor="middle" font-size="14" font-weight="700" fill="#065f46">3. 后端业务 Service（复习规划 / FSRS 计算 / 易混题对比）</text>
+  <text x="420" y="269" text-anchor="middle" font-size="11.5" fill="#047857">只依赖 Repository 接口，不直接写方言 SQL，也不引用具体驱动</text>
+
+  <line x1="420" y1="282" x2="420" y2="304" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow2)"/>
+
+  <!-- Layer 4 -->
+  <rect x="50" y="308" width="740" height="148" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="420" y="330" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">4. 数据源适配层（Repository 实现 + ORM / 中间件隔离）</text>
+
+  <rect x="74" y="346" width="214" height="92" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="181" y="370" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">MySQL 实现（当前）</text>
+  <text x="181" y="392" text-anchor="middle" font-size="11.5" fill="#334155">TiDB Cloud Starter</text>
+  <text x="181" y="410" text-anchor="middle" font-size="11.5" fill="#334155">Drizzle + mysql2 封装在内</text>
+  <text x="181" y="428" text-anchor="middle" font-size="11" fill="#2563eb">比赛 Web 版主用</text>
+
+  <rect x="313" y="346" width="214" height="92" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="420" y="370" text-anchor="middle" font-size="13" font-weight="700" fill="#475569">PostgreSQL 实现（预留）</text>
+  <text x="420" y="394" text-anchor="middle" font-size="11.5" fill="#64748b">按需新增 pg Schema 与实现</text>
+  <text x="420" y="414" text-anchor="middle" font-size="11.5" fill="#64748b">入口切换 DB_DRIVER 即可</text>
+
+  <rect x="552" y="346" width="214" height="92" rx="7" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="659" y="370" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">SQLite 实现（预留）</text>
+  <text x="659" y="394" text-anchor="middle" font-size="11.5" fill="#78350f">本地单文件存储</text>
+  <text x="659" y="414" text-anchor="middle" font-size="11.5" fill="#78350f">适配未来 Tauri 桌面端</text>
+</svg>

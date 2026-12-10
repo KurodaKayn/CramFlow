@@ -47,7 +47,7 @@
 
   <rect x="330" y="118" width="220" height="42" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
   <text x="440" y="136" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">导入解析与规范化</text>
-  <text x="440" y="152" text-anchor="middle" font-size="10.5" fill="#475569">规则 / JSON / TOML / CSV → 草稿</text>
+  <text x="440" y="152" text-anchor="middle" font-size="10.5" fill="#475569">JSON / TOML / CSV → 草稿</text>
 
   <rect x="330" y="168" width="220" height="42" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
   <text x="440" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">判题与乱序映射</text>

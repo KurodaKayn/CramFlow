@@ -1,0 +1,33 @@
+pre-commit:
+  commands:
+    web-format:
+      root: apps/web/
+      glob: "*.{js,jsx,ts,tsx,json,css,html}"
+      run: pnpm exec oxfmt {staged_files}
+      stage_fixed: true
+    web-lint:
+      root: apps/web/
+      glob: "*.{js,jsx,ts,tsx,json}"
+      run: pnpm lint
+    server-format:
+      root: apps/server/
+      glob: "*.{js,ts,json}"
+      run: pnpm exec oxfmt {staged_files}
+      stage_fixed: true
+    server-lint:
+      root: apps/server/
+      glob: "*.{js,ts,json}"
+      run: pnpm lint
+    shared-format:
+      root: packages/shared/
+      glob: "*.{js,ts,json}"
+      run: pnpm exec oxfmt {staged_files}
+      stage_fixed: true
+    shared-lint:
+      root: packages/shared/
+      glob: "*.{js,ts,json}"
+      run: pnpm lint
+pre-push:
+  commands:
+    typecheck:
+      run: pnpm typecheck

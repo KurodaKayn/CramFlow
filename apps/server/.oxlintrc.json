@@ -1,0 +1,109 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
+  "ignorePatterns": ["**/node_modules/**", "dist/**", "coverage/**"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-nested-ternary": "error",
+    "typescript/consistent-type-imports": [
+      "warn",
+      { "disallowTypeAnnotations": false }
+    ],
+    "typescript/prefer-as-const": "error",
+    "typescript/prefer-optional-chain": "warn",
+    "typescript/prefer-for-of": "warn",
+    "unicorn/prefer-at": "warn",
+    "unicorn/prefer-structured-clone": "warn",
+    "unicorn/prefer-object-from-entries": "warn",
+    "unicorn/prefer-optional-catch-binding": "warn",
+    "unicorn/prefer-node-protocol": "warn",
+    "unicorn/prefer-string-starts-ends-with": "warn",
+    "unicorn/no-useless-spread": "warn",
+    "unicorn/no-useless-promise-resolve-reject": "warn",
+    "promise/prefer-await-to-then": "warn",
+    "promise/catch-or-return": "warn",
+    "import/no-duplicates": "warn",
+    "import/no-self-import": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/services/**/*.ts", "src/services/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:drizzle-orm|mysql2)(?:/|$)",
+                "message": "Services must access persistence through repository interfaces."
+              },
+              {
+                "regex": "^(?:@/|(?:\\.\\.?/)+)(?:repositories/mysql|routes)(?:/|$)",
+                "message": "Services may not import MySQL implementations or routes."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/repositories/interfaces/**/*.ts",
+        "src/repositories/interfaces/**/*.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:@/|(?:\\.\\.?/)+)(?:repositories/mysql|mysql|routes|services)(?:/|$)",
+                "message": "Repository interfaces may not import implementations, routes, or services."
+              },
+              {
+                "regex": "^(?:drizzle-orm|mysql2)(?:/|$)",
+                "message": "Repository interfaces must remain independent of database implementations."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/repositories/mysql/**/*.ts",
+        "src/repositories/mysql/**/*.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:@/|(?:\\.\\.?/)+)(?:routes|services)(?:/|$)",
+                "message": "Repository implementations may not depend on routes or services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/libs/**/*.ts", "src/libs/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:@/|(?:\\.\\.?/)+)(?:routes|services|repositories)(?:/|$)",
+                "message": "Libraries may not depend on application layers."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "env": { "node": true }
+}

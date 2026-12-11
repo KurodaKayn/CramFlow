@@ -1,0 +1,27 @@
+{
+  "name": "cramflow",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:docker": "docker compose up --build",
+    "dev:docker:down": "docker compose down",
+    "dev:docker:logs": "docker compose logs -f dev",
+    "build": "pnpm -r build",
+    "build:prod": "pnpm --filter @cramflow/shared build && pnpm --filter @cramflow/web build && pnpm --filter @cramflow/server build && mkdir -p apps/server/dist/web-dist && cp -r apps/web/dist/* apps/server/dist/web-dist/",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "format": "pnpm -r format",
+    "format:check": "pnpm -r format:check",
+    "prepare": "test \"$LEFTHOOK\" = \"0\" || lefthook install"
+  },
+  "devDependencies": {
+    "lefthook": "^2.3.2"
+  },
+  "engines": {
+    "node": ">=20.19.0",
+    "pnpm": ">=12"
+  },
+  "packageManager": "pnpm@12.28.0"
+}

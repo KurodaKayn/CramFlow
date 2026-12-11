@@ -1,0 +1,36 @@
+{
+  "name": "@cramflow/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --include '../../packages/shared/dist/**/*.js' src/serve.ts",
+    "build": "pnpm typecheck && tsup src/serve.ts --format esm --target node20 --clean --sourcemap",
+    "start": "node dist/serve.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.148",
+    "@ai-sdk/openai": "^3.0.148",
+    "@ai-sdk/openai-compatible": "^2.0.96",
+    "@cramflow/shared": "workspace:*",
+    "@hono/node-server": "^1.19.19",
+    "@hono/zod-validator": "^0.9.1",
+    "ai": "^6.0.345",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.24",
+    "mysql2": "^3.26.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "drizzle-kit": "^0.31.11",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
+  }
+}

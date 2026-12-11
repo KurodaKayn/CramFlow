@@ -75,6 +75,26 @@
 
 ---
 
+## 5.1 生产部署（TRAE 单端口契约）
+
+TRAE FunctionWeb 只跑**一个 Node.js 进程、一个端口**。开发时的前后端双进程架构（Vite 5173 + Hono 3000）在生产环境收敛为一个 Hono 实例：
+
+- **API 路由**：`/api/*` 走 Hono Handler
+- **静态资源**：前端 `dist/` 拷到 `server/dist/web-dist/`，Hono 通过 `serveStatic` 托管
+- **单端口**：`PORT` 环境变量注入，默认 3000，TRAE 会覆写
+
+```bash
+# 一次打全产物，server/dist/ 包含 serve.js + web-dist/
+pnpm build:prod
+
+# 本地模拟 TRAE 启动方式
+PORT=3000 NODE_ENV=production node apps/server/dist/serve.js
+```
+
+**为什么不换 Next.js？** 手动让 Hono 托管静态文件 = Next.js App Router 的 Route Handlers + Static Export 做的事。架构方向不变：前端还是 Vite + React 19，后端还是 Hono + Drizzle，只是生产入口合并为一个进程。
+
+---
+
 ## 6. 共用抽象层与开源库边界划分
 
 跨页面、跨前后端复用的逻辑集中成固定模块；与业务无关的底层能力直接用纯 JS/TS 开源库，不引入需要原生编译的包（避免云端 Node.js 20 部署时的 ABI 兼容问题）。

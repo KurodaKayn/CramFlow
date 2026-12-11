@@ -1,0 +1,15 @@
+FROM node:20-bookworm-slim
+
+ARG PNPM_VERSION=12.28.0
+
+ENV PNPM_HOME=/pnpm
+ENV PATH="${PNPM_HOME}:${PATH}"
+ENV LEFTHOOK=0
+
+RUN npm install --global pnpm@${PNPM_VERSION}
+
+WORKDIR /workspace
+
+EXPOSE 5173 3000
+
+CMD ["sh", "-c", "pnpm install --frozen-lockfile --store-dir /pnpm/store && pnpm --filter @cramflow/shared build && pnpm dev"]

@@ -1,0 +1,60 @@
+name: cramflow-dev
+
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    init: true
+    working_dir: /workspace
+    ports:
+      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: "3000"
+      LEFTHOOK: "0"
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "300"
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: DynamicPriorityPolling
+    volumes:
+      - .:/workspace
+      - type: volume
+        source: root-dependencies
+        target: /workspace/node_modules
+        volume:
+          nocopy: true
+      - type: volume
+        source: web-dependencies
+        target: /workspace/apps/web/node_modules
+        volume:
+          nocopy: true
+      - type: volume
+        source: server-dependencies
+        target: /workspace/apps/server/node_modules
+        volume:
+          nocopy: true
+      - type: volume
+        source: shared-dependencies
+        target: /workspace/packages/shared/node_modules
+        volume:
+          nocopy: true
+      - type: volume
+        source: shared-build
+        target: /workspace/packages/shared/dist
+        volume:
+          nocopy: true
+      - pnpm-store:/pnpm/store
+
+volumes:
+  root-dependencies:
+  web-dependencies:
+  server-dependencies:
+  shared-dependencies:
+  shared-build:
+  pnpm-store:

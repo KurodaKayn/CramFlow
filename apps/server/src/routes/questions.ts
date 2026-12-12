@@ -16,15 +16,14 @@ export function mountQuestions(
   const service = questionService(repo, workspace);
   api.get("/questions", async (c) => {
     const userId = c.get("user").id;
-    const [questions, sessions, preferences] = await Promise.all([
+    const [questions, sessions] = await Promise.all([
       repo.list(userId),
       practice.list(userId),
-      workspace.preferences(userId),
     ]);
     return c.json(
       questions.map((q) => ({
         ...q,
-        ...mistakeProgress(q.id, sessions, preferences.wrongThreshold),
+        ...mistakeProgress(q.id, sessions),
       })),
     );
   });

@@ -8,6 +8,7 @@ import {
 import type {
   PracticeRepository,
   QuestionRepository,
+  WorkspaceRepository,
 } from "../repositories/interfaces";
 import type { Practice, Snapshot } from "../types/practice";
 import { InputError } from "./workspace";
@@ -66,24 +67,23 @@ export function memoryStats(
   };
 }
 
-export function mistakeProgress(
-  questionId: string,
-  sessions: Practice[],
-  threshold: number,
-) {
+export function mistakeProgress(questionId: string, sessions: Practice[]) {
   const results = sessions
     .flatMap((s) => (s.results[questionId] ? [s.results[questionId]] : []))
     .sort((a, b) => a.at.localeCompare(b.at));
   let wrongCount = 0;
   let correctStreak = 0;
+  let inMistakes = false;
   for (const result of results) {
-    if (result.correct) correctStreak++;
-    else {
+    if (result.correct) {
+      correctStreak++;
+      if (correctStreak >= (result.wrongThreshold ?? 2)) inMistakes = false;
+    } else {
       wrongCount++;
       correctStreak = 0;
+      inMistakes = true;
     }
   }
-  const inMistakes = wrongCount > 0 && correctStreak < threshold;
   return { wrongCount, correctStreak, inMistakes };
 }
 function startInput(input: unknown) {
@@ -165,6 +165,7 @@ export function grade(
 export function practiceService(
   repo: PracticeRepository,
   questions: QuestionRepository,
+  workspace: WorkspaceRepository,
 ) {
   return {
     async start(userId: string, input: unknown) {
@@ -204,6 +205,7 @@ export function practiceService(
     },
     async submit(userId: string, id: string, input: unknown) {
       const { questionId, answer, rating } = submissionInput(input);
+      const { wrongThreshold } = await workspace.preferences(userId);
       const session = await repo.change(userId, id, (s) => {
         if (s.results[questionId]) return;
         const question = s.questions[s.cursor];
@@ -212,6 +214,7 @@ export function practiceService(
         s.results[questionId] = {
           answer,
           ...grade(question, answer, rating),
+          wrongThreshold,
           at: new Date().toISOString(),
         };
       });

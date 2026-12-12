@@ -80,7 +80,7 @@ export function createApi(
     return c.json(await repo.setPreferences(c.get("user").id, threshold));
   });
   mountQuestions(api, questions, repo, practice);
-  mountPractice(api, practice, questions);
+  mountPractice(api, practice, questions, repo);
   api.get("/projects", async (c) => {
     const userId = c.get("user").id;
     const [items, sessions, projects] = await Promise.all([

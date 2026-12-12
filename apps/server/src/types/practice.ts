@@ -14,6 +14,7 @@ export type Practice = {
       correct: boolean;
       blanks: boolean[];
       rating: number;
+      wrongThreshold?: number;
       at: string;
     }
   >;

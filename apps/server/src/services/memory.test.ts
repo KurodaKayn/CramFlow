@@ -1,7 +1,40 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryCard, retention, reviewGain } from "@cramflow/shared";
-import { memoryStats } from "./practice";
+import { memoryStats, mistakeProgress } from "./practice";
+
+test("mistake removal survives threshold increases until another wrong answer", () => {
+  const sessions: Practice[] = [];
+  function answer(correct: boolean, wrongThreshold: number) {
+    sessions.push({
+      id: String(sessions.length),
+      bankId: "bank",
+      questions: [],
+      cursor: 0,
+      createdAt: "",
+      results: {
+        q: {
+          answer: [],
+          correct,
+          blanks: [],
+          rating: correct ? 3 : 1,
+          wrongThreshold,
+          at: new Date(sessions.length * 1000).toISOString(),
+        },
+      },
+    });
+    return mistakeProgress("q", sessions).inMistakes;
+  }
+  assert.equal(answer(false, 2), true);
+  assert.equal(answer(true, 2), true);
+  assert.equal(answer(true, 2), false);
+  assert.equal(answer(true, 4), false);
+  assert.equal(answer(false, 4), true);
+  assert.equal(answer(true, 4), true);
+  assert.equal(answer(true, 4), true);
+  assert.equal(answer(true, 4), true);
+  assert.equal(answer(true, 4), false);
+});
 import type { Practice } from "../types/practice";
 
 test("project statistics derive mastery and accuracy from actual answers", () => {

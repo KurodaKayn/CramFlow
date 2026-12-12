@@ -2,14 +2,16 @@ import type { Hono } from "hono";
 import type { PracticeRepository } from "../repositories/mysql/practice";
 import type { QuestionRepository } from "../repositories/mysql/questions";
 import { practiceService } from "../services/practice";
+import type { WorkspaceRepository } from "../repositories/interfaces";
 
 type Env = { Variables: { user: { id: string; email: string; name: string } } };
 export function mountPractice(
   api: Hono<Env>,
   repo: PracticeRepository,
   questions: QuestionRepository,
+  workspace: WorkspaceRepository,
 ) {
-  const service = practiceService(repo, questions);
+  const service = practiceService(repo, questions, workspace);
   api.get("/practice", async (c) => c.json(await repo.list(c.get("user").id)));
   api.post("/practice", async (c) =>
     c.json(await service.start(c.get("user").id, await c.req.json()), 201),

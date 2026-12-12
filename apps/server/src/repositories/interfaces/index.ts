@@ -29,6 +29,7 @@ export interface QuestionRepository {
   removeBank(userId: string, bankId: string): Promise<void>;
 }
 export interface WorkspaceRepository {
+  preferences(userId: string): Promise<{ wrongThreshold: number }>;
   userByEmail(
     email: string,
   ): Promise<

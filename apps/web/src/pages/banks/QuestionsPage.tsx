@@ -57,9 +57,8 @@ function answerPlaceholder(type: QuestionType) {
 export function QuestionsPage() {
   const { bankId = "" } = useParams();
   const navigate = useNavigate();
-  const questions = useAppStore((state) =>
-    state.questions.filter((question) => question.bankId === bankId),
-  );
+  const allQuestions = useAppStore((state) => state.questions);
+  const questions = allQuestions.filter((question) => question.bankId === bankId);
   const addQuestion = useAppStore((state) => state.addQuestion);
   const updateQuestion = useAppStore((state) => state.updateQuestion);
   const deleteQuestion = useAppStore((state) => state.deleteQuestion);
@@ -90,7 +89,7 @@ export function QuestionsPage() {
             stem: question.stem,
             type: question.type,
             options: question.options.join("\n"),
-            answer: question.answer.join("，"),
+            answer: question.answer.join("\n"),
             explanation: question.explanation,
             tags: question.tags.join("，"),
             difficulty: question.difficulty,
@@ -100,20 +99,25 @@ export function QuestionsPage() {
     setEditorOpen(true);
   };
 
-  const save = (event: FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.stem.trim() || !form.answer.trim()) return;
+    if (!form.stem.trim() || !form.answer.trim() || saving) return;
+    setSaving(true);
+    try {
     const isText = form.type === "填空题" || form.type === "简答题";
-    const answer = form.answer
-      .split(/[，,]/)
+    const answer = (form.type === "简答题" ? [form.answer] : form.answer.split(/\n/))
       .map((item) => (isText ? item.trim() : item.trim().toUpperCase()))
       .filter(Boolean);
+    const options = isText
+      ? []
+      : form.type === "判断题"
+        ? ["正确", "错误"]
+        : form.options.split("\n").filter((item) => item.trim());
     const patch = {
       stem: form.stem,
       type: form.type,
-      options: isText
-        ? []
-        : form.options.split("\n").filter((item) => item.trim()),
+      options,
       answer,
       explanation: form.explanation || "暂无解析，可稍后补充。",
       tags: form.tags
@@ -122,9 +126,9 @@ export function QuestionsPage() {
         .filter(Boolean),
       difficulty: form.difficulty,
     };
-    if (editing) updateQuestion(editing.id, patch);
+    if (editing) await updateQuestion(editing.id, patch);
     else
-      addQuestion({
+      await addQuestion({
         id: `question-${Date.now()}`,
         bankId,
         ...patch,
@@ -135,6 +139,8 @@ export function QuestionsPage() {
       });
     setNotice(editing ? "题目修改已保存" : "新题目已加入题库");
     setEditorOpen(false);
+    } catch (error) { setNotice((error as Error).message); }
+    finally { setSaving(false); }
   };
 
   const toggleAll = () => {
@@ -142,10 +148,12 @@ export function QuestionsPage() {
     else setSelected(new Set(filtered.map((question) => question.id)));
   };
 
-  const removeSelected = () => {
-    selected.forEach(deleteQuestion);
-    setSelected(new Set());
-    setNotice("选中的题目已从本次 Mock 题库删除");
+  const removeSelected = async () => {
+    try {
+      for (const id of selected) await deleteQuestion(id);
+      setSelected(new Set());
+      setNotice("选中的题目已删除");
+    } catch (error) { setNotice((error as Error).message); }
   };
 
   const exportQuestions = () => {
@@ -167,7 +175,7 @@ export function QuestionsPage() {
     <div>
       <PageHeader
         title="题库管理"
-        description={`当前演示展示 ${questions.length} 道明细题目；项目统计中的完整题量也包含未展开的 Mock 数据。`}
+        description={`共 ${questions.length} 道题目，支持五种题型，所有修改自动保存到账号。`}
         actions={
           <>
             <Button variant="outline" onClick={exportQuestions}>
@@ -353,9 +361,9 @@ export function QuestionsPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          onClick={() => {
-                            deleteQuestion(question.id);
-                            setNotice("题目已删除");
+                          onClick={async () => {
+                            try { await deleteQuestion(question.id); setNotice("题目已删除"); }
+                            catch (error) { setNotice((error as Error).message); }
                           }}
                           aria-label="删除题目"
                           className="hover:text-destructive"
@@ -378,7 +386,7 @@ export function QuestionsPage() {
             <span>
               显示 {filtered.length} / {questions.length} 道明细题
             </span>
-            <span>所有修改仅保存在当前页面会话</span>
+            <span>数据已持久化保存</span>
           </div>
         </CardContent>
       </Card>
@@ -389,7 +397,7 @@ export function QuestionsPage() {
             <DialogHeader>
               <DialogTitle>{editing ? "编辑题目" : "新增题目"}</DialogTitle>
               <DialogDescription>
-                题目数据仅写入本地 Mock 状态，不会调用后端接口。
+                选择题答案填写选项字母，判断题填写正确或错误，填空按空依次填写。
               </DialogDescription>
             </DialogHeader>
             <div className="nice-scrollbar max-h-[60vh] space-y-4 overflow-y-auto py-4 pr-1">
@@ -505,7 +513,7 @@ export function QuestionsPage() {
               >
                 取消
               </Button>
-              <Button type="submit">保存题目</Button>
+              <Button type="submit" disabled={saving}>{saving ? "保存中…" : "保存题目"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

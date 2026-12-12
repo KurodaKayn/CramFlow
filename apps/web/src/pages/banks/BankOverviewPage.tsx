@@ -47,7 +47,8 @@ export function BankOverviewPage() {
     studied: number;
     unstudied: number;
   } | null>(null);
-  const [at, setAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [at, setAt] = useState(today);
   const [error, setError] = useState("");
   useEffect(() => {
     if (!bankId || !at) return;
@@ -78,7 +79,7 @@ export function BankOverviewPage() {
       memory
         ? [
             {
-              day: "当前",
+              day: at,
               score: memory.currentRetention,
               retention: memory.currentRetention,
             },
@@ -89,7 +90,7 @@ export function BankOverviewPage() {
             },
           ]
         : [],
-    [memory],
+    [memory, at],
   );
   if (!bank) return null;
 
@@ -150,9 +151,9 @@ export function BankOverviewPage() {
         <Card className="border-0 ring-border/80">
           <CardContent className="p-5 md:p-6">
             <SectionTitle
-              title="项目学习趋势"
-              description="预期得分与掌握程度变化"
-              action={<Badge variant="secondary">近 7 天</Badge>}
+              title="记忆保留预测"
+              description="所选日期与考期的等权保留率（假设不再复习）"
+              action={<Badge variant="secondary">FSRS</Badge>}
             />
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
@@ -180,7 +181,7 @@ export function BankOverviewPage() {
                     strokeDasharray="3 5"
                   />
                   <XAxis dataKey="day" axisLine={false} tickLine={false} />
-                  <YAxis domain={[50, 100]} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 100]} axisLine={false} tickLine={false} />
                   <Tooltip
                     contentStyle={{
                       background: "var(--popover)",
@@ -215,7 +216,7 @@ export function BankOverviewPage() {
             <SectionTitle title="掌握情况" description="根据练习情况自动更新" />
             <div className="mb-5 grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl bg-muted/60 p-3">
-                <div className="text-muted-foreground">当前保留率</div>
+                <div className="text-muted-foreground">所选日期保留率</div>
                 <strong className="mt-1 block text-lg">
                   {memory?.currentRetention ?? "—"}%
                 </strong>
@@ -232,11 +233,43 @@ export function BankOverviewPage() {
                 <span>预测日期</span>
                 <Input
                   type="date"
+                  min={today}
                   value={at}
                   onChange={(event) => setAt(event.target.value)}
                   className="h-8 w-36"
                 />
               </label>
+              <input
+                aria-label="预测日期滑块"
+                type="range"
+                min={0}
+                max={Math.max(
+                  90,
+                  Math.ceil(
+                    (new Date(examDate || today).getTime() -
+                      new Date(today).getTime()) /
+                      86400000,
+                  ),
+                )}
+                value={Math.max(
+                  0,
+                  Math.round(
+                    (new Date(at).getTime() - new Date(today).getTime()) /
+                      86400000,
+                  ),
+                )}
+                onChange={(event) =>
+                  setAt(
+                    new Date(
+                      new Date(today).getTime() +
+                        Number(event.target.value) * 86400000,
+                    )
+                      .toISOString()
+                      .slice(0, 10),
+                  )
+                }
+                className="w-full accent-primary"
+              />
               <div className="text-muted-foreground">
                 已练 {memory?.studied ?? 0} 题 · 未练{" "}
                 {memory?.unstudied ?? questions.length} 题

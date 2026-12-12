@@ -109,6 +109,24 @@ export function createApi(
       }),
     );
   });
+  api.get("/projects/:id/memory", async (c) => {
+    const userId = c.get("user").id;
+    const project = await repo.project(userId, c.req.param("id"));
+    if (!project) throw new InputError("项目不存在", 404);
+    const items = (await questions.list(userId)).filter(
+      (question) => question.bankId === c.req.param("id"),
+    );
+    const at = new Date(c.req.query("at") ?? new Date().toISOString());
+    if (Number.isNaN(at.getTime())) throw new InputError("日期格式无效");
+    return c.json(
+      memoryStats(
+        items.map((question) => question.id),
+        await practice.list(userId),
+        at,
+        typeof project.examDate === "string" ? project.examDate : undefined,
+      ),
+    );
+  });
   api.post("/projects", async (c) =>
     c.json(
       await service.createProject(c.get("user").id, await c.req.json()),

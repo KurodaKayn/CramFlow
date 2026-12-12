@@ -7,6 +7,7 @@ import {
   Target,
   Upload,
 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Area,
@@ -27,16 +28,8 @@ import {
   StatCard,
 } from "@/components/shared";
 import { useAppStore } from "@/model/store";
-
-const trend = [
-  { day: "12/05", score: 72, retention: 68 },
-  { day: "12/06", score: 74, retention: 71 },
-  { day: "12/07", score: 75.5, retention: 74 },
-  { day: "12/08", score: 78, retention: 76 },
-  { day: "12/09", score: 80.2, retention: 79 },
-  { day: "12/10", score: 82.1, retention: 82 },
-  { day: "今天", score: 86.4, retention: 85 },
-];
+import { api } from "@/lib/api";
+import { Input } from "@/components/ui/input";
 
 export function BankOverviewPage() {
   const { bankId } = useParams();
@@ -44,8 +37,59 @@ export function BankOverviewPage() {
   const bank = useAppStore((state) =>
     state.banks.find((item) => item.id === bankId),
   );
-  const questions = useAppStore((state) =>
-    state.questions.filter((question) => question.bankId === bankId),
+  const allQuestions = useAppStore((state) => state.questions);
+  const questions = allQuestions.filter(
+    (question) => question.bankId === bankId,
+  );
+  const [memory, setMemory] = useState<{
+    currentRetention: number;
+    examRetention: number;
+    studied: number;
+    unstudied: number;
+  } | null>(null);
+  const [at, setAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!bankId || !at) return;
+    let active = true;
+    async function load() {
+      try {
+        const result = await api<typeof memory>(
+          `/projects/${bankId}/memory?at=${at}`,
+        );
+        if (active) {
+          setMemory(result);
+          setError("");
+        }
+      } catch (failure) {
+        if (active) setError((failure as Error).message);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [bankId, at]);
+  const examDate = bank?.examDate?.match(/^\d{4}-\d{2}-\d{2}$/)
+    ? bank.examDate
+    : "";
+  const trendData = useMemo(
+    () =>
+      memory
+        ? [
+            {
+              day: "当前",
+              score: memory.currentRetention,
+              retention: memory.currentRetention,
+            },
+            {
+              day: "考期",
+              score: memory.examRetention,
+              retention: memory.examRetention,
+            },
+          ]
+        : [],
+    [memory],
   );
   if (!bank) return null;
 
@@ -64,6 +108,11 @@ export function BankOverviewPage() {
           </Button>
         }
       />
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="当前预期得分"
@@ -108,7 +157,7 @@ export function BankOverviewPage() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
-                  data={trend}
+                  data={trendData}
                   margin={{ top: 10, right: 12, left: -20, bottom: 0 }}
                 >
                   <defs>
@@ -164,6 +213,36 @@ export function BankOverviewPage() {
         <Card className="border-0 ring-border/80">
           <CardContent className="p-5 md:p-6">
             <SectionTitle title="掌握情况" description="根据练习情况自动更新" />
+            <div className="mb-5 grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl bg-muted/60 p-3">
+                <div className="text-muted-foreground">当前保留率</div>
+                <strong className="mt-1 block text-lg">
+                  {memory?.currentRetention ?? "—"}%
+                </strong>
+              </div>
+              <div className="rounded-xl bg-muted/60 p-3">
+                <div className="text-muted-foreground">考期保留率</div>
+                <strong className="mt-1 block text-lg">
+                  {memory?.examRetention ?? "—"}%
+                </strong>
+              </div>
+            </div>
+            <div className="mb-5 space-y-2 text-xs">
+              <label className="flex items-center justify-between gap-3">
+                <span>预测日期</span>
+                <Input
+                  type="date"
+                  value={at}
+                  onChange={(event) => setAt(event.target.value)}
+                  className="h-8 w-36"
+                />
+              </label>
+              <div className="text-muted-foreground">
+                已练 {memory?.studied ?? 0} 题 · 未练{" "}
+                {memory?.unstudied ?? questions.length} 题
+                {examDate ? ` · 考试日 ${examDate}` : " · 尚未设置考期"}
+              </div>
+            </div>
             <div className="space-y-5">
               {[
                 { label: "稳固掌握", value: bank.mastered, color: "#6e675a" },
@@ -200,12 +279,7 @@ export function BankOverviewPage() {
               ))}
             </div>
             <div className="mt-7 rounded-xl bg-muted/60 p-4 text-xs leading-6 text-muted-foreground">
-              如果完成今日{" "}
-              <strong className="text-foreground">
-                {bank.todayTotal - bank.todayDone} 道
-              </strong>
-              推荐题，预计这个项目在考试日的得分可提升{" "}
-              <strong className="text-primary">2.1 分</strong>。
+              预测假设此后不再复习，按全部题目等权计算，未练习题记为零。预测不是实际考试分数保证。
             </div>
             <Button className="mt-4 w-full" onClick={() => navigate("/today")}>
               进入今日推荐队列

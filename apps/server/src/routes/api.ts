@@ -68,7 +68,17 @@ export function createApi(
     deleteCookie(c, "session", { path: "/" });
     return c.json({ ok: true });
   });
-  mountQuestions(api, questions, repo);
+  api.get("/preferences", async (c) =>
+    c.json(await repo.preferences(c.get("user").id)),
+  );
+  api.patch("/preferences", async (c) => {
+    const input = await c.req.json();
+    const threshold = input?.wrongThreshold;
+    if (!Number.isInteger(threshold) || threshold < 1 || threshold > 4)
+      throw new InputError("连对阈值需为 1–4");
+    return c.json(await repo.setPreferences(c.get("user").id, threshold));
+  });
+  mountQuestions(api, questions, repo, practice);
   mountPractice(api, practice, questions);
   api.get("/projects", async (c) => {
     const userId = c.get("user").id;

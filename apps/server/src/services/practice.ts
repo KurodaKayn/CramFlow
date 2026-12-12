@@ -7,6 +7,26 @@ import type {
 import type { Practice, Snapshot } from "../types/practice";
 import { InputError } from "./workspace";
 
+export function mistakeProgress(
+  questionId: string,
+  sessions: Practice[],
+  threshold: number,
+) {
+  const results = sessions
+    .flatMap((s) => (s.results[questionId] ? [s.results[questionId]] : []))
+    .sort((a, b) => a.at.localeCompare(b.at));
+  let wrongCount = 0;
+  let correctStreak = 0;
+  for (const result of results) {
+    if (result.correct) correctStreak++;
+    else {
+      wrongCount++;
+      correctStreak = 0;
+    }
+  }
+  const inMistakes = wrongCount > 0 && correctStreak < threshold;
+  return { wrongCount, correctStreak, inMistakes };
+}
 function startInput(input: unknown) {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new InputError("练习参数无效");

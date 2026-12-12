@@ -32,6 +32,7 @@ export interface Question {
   tags: string[];
   mastery: number;
   status: MasteryStatus;
+  inMistakes?: boolean;
   wrongCount: number;
   correctStreak: number;
   difficulty: "简单" | "中等" | "困难";

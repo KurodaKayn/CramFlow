@@ -217,7 +217,9 @@ export function SettingsPage() {
               <select
                 value={wrongThreshold}
                 onChange={(event) =>
-                  setWrongThreshold(Number(event.target.value))
+                  void setWrongThreshold(Number(event.target.value)).catch(
+                    (error) => setNotice(error.message),
+                  )
                 }
                 className="h-8 rounded-md border bg-background px-3 text-xs"
               >

@@ -291,6 +291,61 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
       Object.values(saved[0].results).filter((r) => r.correct).length,
       5,
     );
+    const preferences = await call(
+      "/preferences",
+      "PATCH",
+      { wrongThreshold: 2 },
+      cookieA,
+    );
+    assert.deepEqual(await preferences.json(), { wrongThreshold: 2 });
+    assert.equal(
+      (await call("/preferences", "PATCH", { wrongThreshold: 0 }, cookieA))
+        .status,
+      400,
+    );
+    const q = practice.questions.find((item) => item.type === "单选题")!;
+    for (const [answer, inMistakes, wrongCount, correctStreak] of [
+      [[], true, 1, 0],
+      [q.answer, true, 1, 1],
+      [q.answer, false, 1, 2],
+      [[], true, 2, 0],
+    ] as const) {
+      const run = (await (
+        await call(
+          "/practice",
+          "POST",
+          { bankId: project.id, ids: [q.id] },
+          cookieA,
+        )
+      ).json()) as { id: string; questions: { answer: string[] }[] };
+      const body = {
+        questionId: q.id,
+        answer: answer.length ? run.questions[0].answer : [],
+      };
+      await call(`/practice/${run.id}/answer`, "POST", body, cookieA);
+      await call(`/practice/${run.id}/answer`, "POST", body, cookieA);
+      const items = (await (
+        await call("/questions", "GET", undefined, cookieA)
+      ).json()) as {
+        id: string;
+        inMistakes: boolean;
+        wrongCount: number;
+        correctStreak: number;
+      }[];
+      const actual = items.find((item) => item.id === q.id)!;
+      assert.equal(actual.inMistakes, inMistakes);
+      assert.equal(actual.wrongCount, wrongCount);
+      assert.equal(actual.correctStreak, correctStreak);
+    }
+    assert.deepEqual(
+      await (await call("/preferences", "GET", undefined, cookieB)).json(),
+      { wrongThreshold: 2 },
+    );
+    await call("/preferences", "PATCH", { wrongThreshold: 4 }, cookieA);
+    assert.deepEqual(
+      await (await call("/preferences", "GET", undefined, cookieA)).json(),
+      { wrongThreshold: 4 },
+    );
     const blank = questionSchema.parse(samples[3]);
     assert.deepEqual(grade(blank, ["甲", "错"]).blanks, [true, false]);
     assert.equal(
@@ -338,6 +393,9 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
         await db.execute("DELETE FROM questions WHERE user_id = ?", [user.id]);
         await db.execute("DELETE FROM projects WHERE user_id = ?", [user.id]);
         await db.execute("DELETE FROM sessions WHERE user_id = ?", [user.id]);
+        await db.execute("DELETE FROM preferences WHERE user_id = ?", [
+          user.id,
+        ]);
         await db.execute("DELETE FROM users WHERE id = ?", [user.id]);
       }
     }

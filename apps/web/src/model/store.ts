@@ -29,7 +29,7 @@ interface AppState {
   setTheme: (theme: ThemeMode) => void;
   setFontScale: (scale: number) => void;
   setReduceMotion: (reduce: boolean) => void;
-  setWrongThreshold: (threshold: number) => void;
+  setWrongThreshold: (threshold: number) => Promise<void>;
   setDailyMinutes: (minutes: number) => void;
   setTargetScore: (score: number) => void;
 }
@@ -39,11 +39,17 @@ export const useAppStore = create<AppState>((set) => ({
   questions: [],
   planDays: [],
   loadProjects: async () => {
-    const [banks, questions] = await Promise.all([
+    const [banks, questions, preferences] = await Promise.all([
       api<Bank[]>("/projects"),
       api<Question[]>("/questions"),
+      api<{ wrongThreshold: number }>("/preferences"),
     ]);
-    set({ banks, questions, planDays: [] });
+    set({
+      banks,
+      questions,
+      wrongThreshold: preferences.wrongThreshold,
+      planDays: [],
+    });
   },
   theme: "light",
   fontScale: 100,
@@ -99,7 +105,10 @@ export const useAppStore = create<AppState>((set) => ({
   setTheme: (theme) => set({ theme }),
   setFontScale: (fontScale) => set({ fontScale }),
   setReduceMotion: (reduceMotion) => set({ reduceMotion }),
-  setWrongThreshold: (wrongThreshold) => set({ wrongThreshold }),
+  setWrongThreshold: async (wrongThreshold) => {
+    await api("/preferences", "PATCH", { wrongThreshold });
+    await useAppStore.getState().loadProjects();
+  },
   setDailyMinutes: (dailyMinutes) => set({ dailyMinutes }),
   setTargetScore: (targetScore) => set({ targetScore }),
 }));

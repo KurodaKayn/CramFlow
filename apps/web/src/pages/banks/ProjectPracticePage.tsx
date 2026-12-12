@@ -67,7 +67,7 @@ export function ProjectPracticePage() {
         ? [...questions]
         : questions.filter((question) => question.type === type);
     if (mode === "mistakes")
-      pool = pool.filter((question) => question.wrongCount > 0);
+      pool = pool.filter((question) => question.inMistakes);
     if (wrongFirst) pool.sort((a, b) => b.wrongCount - a.wrongCount);
     if (shuffle) {
       for (let i = pool.length - 1; i > 0; i--) {

@@ -10,26 +10,23 @@ import { useAppStore } from "@/model/store";
 export function MistakesPage() {
   const { bankId = "" } = useParams();
   const navigate = useNavigate();
-  const questions = useAppStore((state) =>
-    state.questions.filter((question) => question.bankId === bankId),
+  const allQuestions = useAppStore((state) => state.questions);
+  const questions = allQuestions.filter(
+    (question) => question.bankId === bankId,
   );
-  const updateQuestion = useAppStore((state) => state.updateQuestion);
   const threshold = useAppStore((state) => state.wrongThreshold);
   const setThreshold = useAppStore((state) => state.setWrongThreshold);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
   const mistakes = questions.filter(
-    (question) =>
-      question.wrongCount > 0 &&
-      question.status !== "稳固" &&
-      question.stem.includes(query),
+    (question) => question.inMistakes && question.stem.includes(query),
   );
 
   return (
     <div>
       <PageHeader
         title="错题本"
-        description={`连续答对 ${threshold} 次后自动移出错题本。当前页面中的进度可直接点击调整。`}
+        description={`连续答对 ${threshold} 次后自动移出错题本。进度来自实际作答记录。`}
         actions={
           <Button
             onClick={() => navigate(`/banks/${bankId}/practice?mode=mistakes`)}
@@ -75,8 +72,9 @@ export function MistakesPage() {
             <select
               value={threshold}
               onChange={(event) => {
-                setThreshold(Number(event.target.value));
-                setNotice("错题移出阈值已更新");
+                void setThreshold(Number(event.target.value))
+                  .then(() => setNotice("错题移出阈值已保存"))
+                  .catch((error) => setNotice(error.message));
               }}
               className="ml-auto h-8 rounded-lg border bg-background px-2 text-xs"
             >
@@ -126,22 +124,6 @@ export function MistakesPage() {
                     value={(question.correctStreak / threshold) * 100}
                   />
                   <div className="mt-4 flex justify-end gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        updateQuestion(question.id, {
-                          status: "稳固",
-                          correctStreak: threshold,
-                          wrongCount: 0,
-                          mastery: 100,
-                        });
-                        setNotice("已标记为掌握，并从此视图的错题列表移除");
-                      }}
-                    >
-                      <CheckCircle2 />
-                      标为掌握
-                    </Button>
                     <Button
                       variant="outline"
                       size="sm"

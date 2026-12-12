@@ -2,6 +2,9 @@ import type { RowDataPacket } from "mysql2";
 import type { Database } from "../../libs/database";
 
 export async function migrate(db: Database) {
+  await db.execute(`CREATE TABLE IF NOT EXISTS preferences (
+    user_id VARCHAR(36) PRIMARY KEY, wrong_threshold INT NOT NULL DEFAULT 2
+  )`);
   await db.execute(`CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(36) PRIMARY KEY, email VARCHAR(254) NOT NULL UNIQUE,
     name VARCHAR(80) NOT NULL, password_hash VARCHAR(256) NOT NULL,
@@ -20,6 +23,20 @@ export async function migrate(db: Database) {
 
 export function workspaceRepository(db: Database) {
   return {
+    async preferences(userId: string) {
+      const [rows] = await db.execute<RowDataPacket[]>(
+        "SELECT wrong_threshold FROM preferences WHERE user_id = ?",
+        [userId],
+      );
+      return { wrongThreshold: Number(rows[0]?.wrong_threshold ?? 2) };
+    },
+    async setPreferences(userId: string, threshold: number) {
+      await db.execute(
+        "INSERT INTO preferences (user_id, wrong_threshold) VALUES (?, ?) ON DUPLICATE KEY UPDATE wrong_threshold = ?",
+        [userId, threshold, threshold],
+      );
+      return { wrongThreshold: threshold };
+    },
     async userByEmail(email: string) {
       const [rows] = await db.execute<RowDataPacket[]>(
         "SELECT * FROM users WHERE email = ?",

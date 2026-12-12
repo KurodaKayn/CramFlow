@@ -46,13 +46,30 @@ export function projectInput(input: Record<string, unknown>) {
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const description =
     typeof input.description === "string" ? input.description.trim() : "";
+  const examDate = typeof input.examDate === "string" ? input.examDate : "";
+  const targetScore = input.targetScore;
   if (!name || name.length > 100 || description.length > 2000)
     throw new InputError("项目名称需为 1–100 字，描述不超过 2000 字");
+  if (examDate && !/^\d{4}-\d{2}-\d{2}$/.test(examDate))
+    throw new InputError("考试日期格式无效");
+  if (
+    targetScore !== undefined &&
+    (!Number.isInteger(targetScore) ||
+      (targetScore as number) < 1 ||
+      (targetScore as number) > 100)
+  )
+    throw new InputError("目标分数需为 1–100 的整数");
   const color =
     typeof input.color === "string" && /^#[0-9a-f]{6}$/i.test(input.color)
       ? input.color
       : "#9a7448";
-  return { name, description, color };
+  return {
+    name,
+    description,
+    color,
+    examDate,
+    ...(targetScore === undefined ? {} : { targetScore }),
+  };
 }
 export function workspaceService(repo: WorkspaceRepository) {
   return {
@@ -93,12 +110,11 @@ export function workspaceService(repo: WorkspaceRepository) {
     },
     async createProject(userId: string, input: Record<string, unknown>) {
       const data = {
-        ...projectInput(input),
         id: randomUUID(),
         code: "PROJECT",
-        examDate: "",
         daysLeft: 0,
         targetScore: 85,
+        ...projectInput(input),
         predictedScore: 0,
         accuracy: 0,
         questionCount: 0,
@@ -119,7 +135,12 @@ export function workspaceService(repo: WorkspaceRepository) {
     ) {
       const old = await repo.project(userId, id);
       if (!old) throw new InputError("项目不存在", 404);
-      const data = { ...old, ...projectInput({ ...old, ...input }) };
+      const patch = projectInput({ ...old, ...input });
+      const data = {
+        ...old,
+        ...patch,
+        targetScore: patch.targetScore ?? Number(old.targetScore ?? 85),
+      };
       await repo.updateProject(userId, id, data);
       return data;
     },

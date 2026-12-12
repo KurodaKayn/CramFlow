@@ -121,12 +121,18 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
     const created = await call(
       "/projects",
       "POST",
-      { name: "持久化测试", description: "描述" },
+      {
+        name: "持久化测试",
+        description: "描述",
+        examDate: "2026-12-25",
+        targetScore: 92,
+      },
       cookieA,
     );
     assert.equal(created.status, 201);
     const project = (await created.json()) as { id: string; examDate: string };
-    assert.equal(project.examDate, "");
+    assert.equal(project.examDate, "2026-12-25");
+    assert.equal((project as { targetScore: number }).targetScore, 92);
     assert.deepEqual(
       await (await call("/projects", "GET", undefined, cookieB)).json(),
       [],

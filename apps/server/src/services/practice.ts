@@ -1,11 +1,52 @@
 import { randomUUID, randomInt } from "node:crypto";
-import type { QuestionInput } from "@cramflow/shared";
+import {
+  memoryCard,
+  retention,
+  type MemoryReview,
+  type QuestionInput,
+} from "@cramflow/shared";
 import type {
   PracticeRepository,
   QuestionRepository,
 } from "../repositories/interfaces";
 import type { Practice, Snapshot } from "../types/practice";
 import { InputError } from "./workspace";
+
+export function memoryStats(
+  questionIds: string[],
+  sessions: Practice[],
+  at: Date,
+  examDate?: string,
+) {
+  const reviews = new Map<string, MemoryReview[]>();
+  for (const session of sessions) {
+    for (const [questionId, result] of Object.entries(session.results)) {
+      if (!questionIds.includes(questionId)) continue;
+      const list = reviews.get(questionId) ?? [];
+      list.push({ at: result.at, rating: result.rating });
+      reviews.set(questionId, list);
+    }
+  }
+  const target = examDate ? new Date(`${examDate}T23:59:59.999Z`) : at;
+  const values = questionIds.map((id) =>
+    retention(memoryCard(reviews.get(id) ?? []), at),
+  );
+  const examValues = questionIds.map((id) =>
+    retention(memoryCard(reviews.get(id) ?? []), target),
+  );
+  const currentRetention = values.length
+    ? values.reduce((sum, value) => sum + value, 0) / values.length
+    : 0;
+  const examRetention = examValues.length
+    ? examValues.reduce((sum, value) => sum + value, 0) / examValues.length
+    : 0;
+  return {
+    currentRetention: Math.round(currentRetention * 100),
+    examRetention: Math.round(examRetention * 100),
+    studied: values.filter((value) => value > 0).length,
+    unstudied: values.filter((value) => value === 0).length,
+  };
+}
 
 export function mistakeProgress(
   questionId: string,

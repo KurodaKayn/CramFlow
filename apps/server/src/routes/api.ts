@@ -7,6 +7,7 @@ import type { QuestionRepository } from "../repositories/mysql/questions";
 import { mountQuestions } from "./questions";
 import type { PracticeRepository } from "../repositories/mysql/practice";
 import { mountPractice } from "./practice";
+import { memoryStats } from "../services/practice";
 
 type Env = { Variables: { user: { id: string; email: string; name: string } } };
 export function createApi(
@@ -82,12 +83,30 @@ export function createApi(
   mountPractice(api, practice, questions);
   api.get("/projects", async (c) => {
     const userId = c.get("user").id;
-    const items = await questions.list(userId);
+    const [items, sessions, projects] = await Promise.all([
+      questions.list(userId),
+      practice.list(userId),
+      repo.projects(userId),
+    ]);
+    const now = new Date();
     return c.json(
-      (await repo.projects(userId)).map((project) => ({
-        ...project,
-        questionCount: items.filter((q) => q.bankId === project.id).length,
-      })),
+      projects.map((project) => {
+        const bankQuestions = items.filter((q) => q.bankId === project.id);
+        const stats = memoryStats(
+          bankQuestions.map((q) => q.id),
+          sessions,
+          now,
+          typeof project.examDate === "string" ? project.examDate : undefined,
+        );
+        return {
+          ...project,
+          questionCount: bankQuestions.length,
+          predictedScore: Math.round((stats.examRetention / 100) * 1000) / 10,
+          accuracy: stats.currentRetention,
+          mastered: bankQuestions.filter((q) => q.status === "稳固").length,
+          highRisk: bankQuestions.filter((q) => q.status === "高危").length,
+        };
+      }),
     );
   });
   api.post("/projects", async (c) =>

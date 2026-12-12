@@ -1,11 +1,20 @@
 import { createEmptyCard, fsrs, type Card, type Grade } from "ts-fsrs";
 
 const scheduler = fsrs({ enable_fuzz: false });
-export type MemoryReview = { at: string; rating: number };
+export type MemoryReview = { at: string; rating: 1 | 2 | 3 | 4 };
 export function memoryCard(reviews: MemoryReview[]): Card | null {
   let card: Card | null = null;
-  for (const review of [...reviews].sort((a, b) => a.at.localeCompare(b.at))) {
+  for (const review of [...reviews].sort(
+    (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
+  )) {
     const at = new Date(review.at);
+    if (Number.isNaN(at.getTime())) throw new RangeError("Invalid review date");
+    if (
+      !Number.isInteger(review.rating) ||
+      review.rating < 1 ||
+      review.rating > 4
+    )
+      throw new RangeError("Invalid review rating");
     card = scheduler.next(
       card ?? createEmptyCard(at),
       at,

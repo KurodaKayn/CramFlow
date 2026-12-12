@@ -23,7 +23,7 @@ export function memoryStats(
     for (const [questionId, result] of Object.entries(session.results)) {
       if (!questionIds.includes(questionId)) continue;
       const list = reviews.get(questionId) ?? [];
-      list.push({ at: result.at, rating: result.rating });
+      list.push({ at: result.at, rating: result.rating as 1 | 2 | 3 | 4 });
       reviews.set(questionId, list);
     }
   }

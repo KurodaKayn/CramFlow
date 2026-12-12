@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { previewQuestions, type ImportPreview } from "@cramflow/shared";
@@ -36,6 +36,42 @@ export function ImportPage() {
     imported: number;
     skipped: number;
   } | null>(null);
+  const [aiConfigId, setAiConfigId] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  useEffect(() => {
+    const load = async () => {
+      const configs = await api<Array<{ id: string }>>("/ai/configs");
+      setAiConfigId(configs[0]?.id ?? "");
+    };
+    void load();
+  }, []);
+  const convertWithAi = async () => {
+    if (!aiConfigId || !text.trim() || aiBusy) return;
+    setAiBusy(true);
+    setError("");
+    try {
+      const converted = await api<{ questions: ImportPreview["question"][] }>(
+        "/ai/convert",
+        "POST",
+        { configId: aiConfigId, text },
+      );
+      const preview = previewQuestions(
+        JSON.stringify(converted.questions),
+        "json",
+        existing.filter((q) => q.bankId === bankId),
+      );
+      setRows(preview);
+      setSelected(
+        new Set(
+          preview.filter((r) => r.question && !r.duplicate).map((r) => r.row),
+        ),
+      );
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setAiBusy(false);
+    }
+  };
   const parse = () => {
     try {
       const preview = previewQuestions(
@@ -104,6 +140,13 @@ export function ImportPage() {
       {!result && !rows.length && (
         <div className="space-y-4">
           <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              disabled={!aiConfigId || aiBusy}
+              onClick={() => void convertWithAi()}
+            >
+              {aiBusy ? "AI 转换中…" : "AI 转换并预览"}
+            </Button>
             <select
               aria-label="导入格式"
               value={format}

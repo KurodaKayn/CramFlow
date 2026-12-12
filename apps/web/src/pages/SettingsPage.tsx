@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import {
   Bot,
   CheckCircle2,
@@ -33,6 +34,12 @@ interface ModelKey {
   model: string;
   key: string;
   storage: "local" | "remote";
+  baseUrl: string;
+}
+
+function keyLabel(item: ModelKey, visible: boolean) {
+  if (!item.key) return "已加密保存，不回显";
+  return visible ? item.key : "••••••••••••••••••••••••";
 }
 
 function Toggle({
@@ -85,20 +92,34 @@ export function SettingsPage() {
   const [notice, setNotice] = useState("");
   const [keyOpen, setKeyOpen] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(new Set());
-  const [keys, setKeys] = useState<ModelKey[]>([
-    {
-      id: "k1",
-      provider: "OpenAI 兼容",
-      model: "gpt-4.1-mini",
-      key: "sk-demo-cramflow-2026",
-      storage: "local",
-    },
-  ]);
+  const [keys, setKeys] = useState<ModelKey[]>([]);
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const configs =
+          await api<
+            Array<{
+              id: string;
+              provider: string;
+              model: string;
+              baseUrl: string;
+            }>
+          >("/ai/configs");
+        setKeys(
+          configs.map((config) => ({ ...config, key: "", storage: "remote" })),
+        );
+      } catch (error) {
+        setNotice((error as Error).message);
+      }
+    };
+    void load();
+  }, []);
   const [keyForm, setKeyForm] = useState({
     provider: "OpenAI 兼容",
     model: "gpt-4.1-mini",
     key: "",
-    storage: "local" as "local" | "remote",
+    storage: "remote" as "local" | "remote",
+    baseUrl: "https://api.openai.com/v1",
   });
 
   const saveNotice = () => setNotice("设置已保存");
@@ -280,7 +301,7 @@ export function SettingsPage() {
           <div>
             <h3 className="text-sm font-semibold">模型与 API Key</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              仅管理 Mock 配置，不会验证或请求任何远端服务。
+              API Key 只会以密文保存在服务端，不会在列表中回显。
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={() => setKeyOpen(true)}>
@@ -316,34 +337,38 @@ export function SettingsPage() {
                   {item.model}
                 </div>
                 <div className="mt-1.5 font-mono text-[11px]">
-                  {visibleKeys.has(item.id)
-                    ? item.key
-                    : "••••••••••••••••••••••••"}
+                  {keyLabel(item, visibleKeys.has(item.id))}
                 </div>
               </div>
               <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() =>
-                    setVisibleKeys((prev) => {
-                      const n = new Set(prev);
-                      if (n.has(item.id)) n.delete(item.id);
-                      else n.add(item.id);
-                      return n;
-                    })
-                  }
-                  aria-label="显示或隐藏 Key"
-                >
-                  {visibleKeys.has(item.id) ? <EyeOff /> : <Eye />}
-                </Button>
+                {item.key && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() =>
+                      setVisibleKeys((prev) => {
+                        const n = new Set(prev);
+                        if (n.has(item.id)) n.delete(item.id);
+                        else n.add(item.id);
+                        return n;
+                      })
+                    }
+                    aria-label="显示或隐藏 Key"
+                  >
+                    {visibleKeys.has(item.id) ? <EyeOff /> : <Eye />}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   className="hover:text-destructive"
                   onClick={() => {
-                    setKeys(keys.filter((key) => key.id !== item.id));
-                    setNotice("Mock Key 已删除");
+                    void api(`/ai/configs/${item.id}`, "DELETE", {})
+                      .then(() => {
+                        setKeys(keys.filter((key) => key.id !== item.id));
+                        setNotice("模型配置已删除");
+                      })
+                      .catch((error) => setNotice(error.message));
                   }}
                   aria-label="删除 Key"
                 >
@@ -426,6 +451,18 @@ export function SettingsPage() {
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium">
+                接口地址
+              </label>
+              <Input
+                value={keyForm.baseUrl}
+                onChange={(event) =>
+                  setKeyForm({ ...keyForm, baseUrl: event.target.value })
+                }
+                placeholder="https://api.openai.com/v1"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium">
                 API Key
               </label>
               <Input
@@ -445,10 +482,22 @@ export function SettingsPage() {
             <Button
               disabled={!keyForm.key.trim() || !keyForm.model.trim()}
               onClick={() => {
-                setKeys([...keys, { id: `key-${Date.now()}`, ...keyForm }]);
-                setKeyForm({ ...keyForm, key: "" });
-                setKeyOpen(false);
-                setNotice("Mock Key 已添加");
+                void api<ModelKey>("/ai/configs", "POST", {
+                  provider: "openai-compatible",
+                  model: keyForm.model,
+                  baseUrl: keyForm.baseUrl,
+                  apiKey: keyForm.key,
+                })
+                  .then((config) => {
+                    setKeys([
+                      ...keys,
+                      { ...config, key: "", storage: "remote" },
+                    ]);
+                    setKeyForm({ ...keyForm, key: "" });
+                    setKeyOpen(false);
+                    setNotice("模型配置已保存");
+                  })
+                  .catch((error) => setNotice(error.message));
               }}
             >
               添加 Key

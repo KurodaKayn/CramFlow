@@ -58,14 +58,14 @@ export function ImportPage() {
         { configId: aiConfigId, text },
       );
       const convertedText = JSON.stringify(converted.questions, null, 2);
-      setText(convertedText);
-      setFormat("json");
       const preview = previewQuestions(
         convertedText,
         "json",
         existing.filter((q) => q.bankId === bankId),
       );
       if (requestVersion !== previewVersion.current) return;
+      setText(convertedText);
+      setFormat("json");
       setRows(preview);
       setSelected(
         new Set(
@@ -79,6 +79,7 @@ export function ImportPage() {
     }
   };
   const parse = () => {
+    previewVersion.current++;
     try {
       const preview = previewQuestions(
         text,

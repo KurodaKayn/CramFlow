@@ -91,6 +91,7 @@ export function SettingsPage() {
   const [autoNext, setAutoNext] = useState(false);
   const [notice, setNotice] = useState("");
   const [keyOpen, setKeyOpen] = useState(false);
+  const [keyBusy, setKeyBusy] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(new Set());
   const [keys, setKeys] = useState<ModelKey[]>([]);
   useEffect(() => {
@@ -483,6 +484,8 @@ export function SettingsPage() {
             <Button
               disabled={!keyForm.key.trim() || !keyForm.model.trim()}
               onClick={() => {
+                if (keyBusy) return;
+                setKeyBusy(true);
                 void api<ModelKey>("/ai/configs", "POST", {
                   provider: "openai-compatible",
                   model: keyForm.model,
@@ -498,7 +501,8 @@ export function SettingsPage() {
                     setKeyOpen(false);
                     setNotice("模型配置已保存");
                   })
-                  .catch((error) => setNotice(error.message));
+                  .catch((error) => setNotice(error.message))
+                  .finally(() => setKeyBusy(false));
               }}
             >
               添加 Key

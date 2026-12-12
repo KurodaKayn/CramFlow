@@ -1,11 +1,7 @@
 import { create } from "zustand";
-import {
-  type Bank,
-  type PlanDay,
-  type Question,
-} from "@/model/mock-data";
+import { type Bank, type PlanDay, type Question } from "@/model/mock-data";
 
-import { api } from "@/features/api";
+import { api } from "@/lib/api";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -26,7 +22,9 @@ interface AppState {
   addQuestion: (question: Question) => Promise<void>;
   updateQuestion: (id: string, patch: Partial<Question>) => Promise<void>;
   deleteQuestion: (id: string) => Promise<void>;
-  importQuestions: (questions: Question[]) => Promise<{ imported: number; skipped: number }>;
+  importQuestions: (
+    questions: Question[],
+  ) => Promise<{ imported: number; skipped: number }>;
   setPlanDays: (days: PlanDay[]) => void;
   setTheme: (theme: ThemeMode) => void;
   setFontScale: (scale: number) => void;
@@ -41,7 +39,10 @@ export const useAppStore = create<AppState>((set) => ({
   questions: [],
   planDays: [],
   loadProjects: async () => {
-    const [banks, questions] = await Promise.all([api<Bank[]>("/projects"), api<Question[]>("/questions")]);
+    const [banks, questions] = await Promise.all([
+      api<Bank[]>("/projects"),
+      api<Question[]>("/questions"),
+    ]);
     set({ banks, questions, planDays: [] });
   },
   theme: "light",
@@ -56,14 +57,23 @@ export const useAppStore = create<AppState>((set) => ({
   },
   updateBank: async (id, patch) => {
     const updated = await api<Bank>(`/projects/${id}`, "PATCH", patch);
-    set((state) => ({ banks: state.banks.map((bank) => bank.id === id ? updated : bank) }));
+    set((state) => ({
+      banks: state.banks.map((bank) => (bank.id === id ? updated : bank)),
+    }));
   },
   deleteBank: async (id) => {
     await api(`/projects/${id}`, "DELETE", {});
-    set((state) => ({ banks: state.banks.filter((bank) => bank.id !== id), questions: state.questions.filter((q) => q.bankId !== id) }));
+    set((state) => ({
+      banks: state.banks.filter((bank) => bank.id !== id),
+      questions: state.questions.filter((q) => q.bankId !== id),
+    }));
   },
   addQuestion: async (question) => {
-    const result = await api<{ imported: number }>(`/projects/${question.bankId}/questions`, "POST", [question]);
+    const result = await api<{ imported: number }>(
+      `/projects/${question.bankId}/questions`,
+      "POST",
+      [question],
+    );
     if (!result.imported) throw new Error("项目内已有完全相同的题目");
     await useAppStore.getState().loadProjects();
   },
@@ -77,7 +87,11 @@ export const useAppStore = create<AppState>((set) => ({
     await useAppStore.getState().loadProjects();
   },
   importQuestions: async (questions) => {
-    const result = await api<{ imported: number; skipped: number }>(`/projects/${questions[0].bankId}/questions`, "POST", questions);
+    const result = await api<{ imported: number; skipped: number }>(
+      `/projects/${questions[0].bankId}/questions`,
+      "POST",
+      questions,
+    );
     await useAppStore.getState().loadProjects();
     return result;
   },

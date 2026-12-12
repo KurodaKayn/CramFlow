@@ -1,0 +1,57 @@
+import type { Practice, Snapshot } from "../../types/practice";
+
+export interface PracticeRepository {
+  list(userId: string): Promise<Practice[]>;
+  create(userId: string, session: Practice): Promise<void>;
+  change(
+    userId: string,
+    id: string,
+    change: (session: Practice) => void,
+  ): Promise<Practice | undefined>;
+}
+export interface QuestionRepository {
+  list(userId: string): Promise<Snapshot[]>;
+  get(userId: string, id: string): Promise<Snapshot | undefined>;
+  insert(
+    userId: string,
+    bankId: string,
+    id: string,
+    fingerprint: string,
+    data: unknown,
+  ): Promise<boolean>;
+  update(
+    userId: string,
+    id: string,
+    fingerprint: string,
+    data: unknown,
+  ): Promise<void>;
+  remove(userId: string, id: string): Promise<void>;
+  removeBank(userId: string, bankId: string): Promise<void>;
+}
+export interface WorkspaceRepository {
+  userByEmail(
+    email: string,
+  ): Promise<
+    | { id: string; email: string; name: string; password_hash: string }
+    | undefined
+  >;
+  createUser(
+    id: string,
+    email: string,
+    name: string,
+    hash: string,
+  ): Promise<void>;
+  createSession(hash: string, userId: string, expires: Date): Promise<void>;
+  session(
+    hash: string,
+  ): Promise<{ id: string; email: string; name: string } | undefined>;
+  deleteSession(hash: string): Promise<void>;
+  projects(userId: string): Promise<Record<string, unknown>[]>;
+  project(
+    userId: string,
+    id: string,
+  ): Promise<Record<string, unknown> | undefined>;
+  createProject(userId: string, data: { id: string }): Promise<void>;
+  updateProject(userId: string, id: string, data: unknown): Promise<void>;
+  deleteProject(userId: string, id: string): Promise<void>;
+}

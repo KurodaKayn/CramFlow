@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar, ScoreRing } from "@/components/shared";
 import type { Question } from "@/model/mock-data";
-import { api } from "@/features/api";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export type PracticeData = {
@@ -70,13 +70,12 @@ export function PracticeSession({
   const choose = useCallback(
     (value: string) => {
       if (!question || submitted || busy) return;
-      setAnswer((previous) =>
-        question.type === "多选题"
-          ? previous.includes(value)
-            ? previous.filter((a) => a !== value)
-            : [...previous, value]
-          : [value],
-      );
+      setAnswer((previous) => {
+        if (question.type !== "多选题") return [value];
+        return previous.includes(value)
+          ? previous.filter((a) => a !== value)
+          : [...previous, value];
+      });
     },
     [question, submitted, busy],
   );
@@ -224,7 +223,7 @@ export function PracticeSession({
           <div className="text-lg leading-8">
             <Markdown>{question.stem}</Markdown>
           </div>
-          {options.length > 0 ? (
+          {options.length > 0 && (
             <div className="space-y-3">
               {options.map((option, index) => {
                 const value =
@@ -250,7 +249,8 @@ export function PracticeSession({
                 );
               })}
             </div>
-          ) : question.type === "填空题" ? (
+          )}
+          {options.length === 0 && question.type === "填空题" && (
             <div className="space-y-3">
               {question.answer.map((_, index) => (
                 <label key={index} className="block text-xs">
@@ -270,7 +270,8 @@ export function PracticeSession({
                 </label>
               ))}
             </div>
-          ) : (
+          )}
+          {options.length === 0 && question.type !== "填空题" && (
             <textarea
               aria-label="简答作答"
               disabled={submitted || busy}
@@ -283,11 +284,8 @@ export function PracticeSession({
           {submitted && (
             <div className="space-y-3 rounded-xl bg-muted/50 p-5">
               <h2 className="text-sm font-semibold">
-                {result
-                  ? result.correct
-                    ? "回答正确"
-                    : "还需巩固"
-                  : "请对照参考答案自评"}
+                {result && (result.correct ? "回答正确" : "还需巩固")}
+                {!result && "请对照参考答案自评"}
               </h2>
               {question.answer.map((a, i) => (
                 <div key={i} className="text-sm">

@@ -1,6 +1,6 @@
 import type { RowDataPacket } from "mysql2";
 import type { Database } from "../../libs/database";
-import type { Practice } from "../../services/practice";
+import type { Practice } from "../../types/practice";
 
 export async function migratePractice(db: Database) {
   await db.execute(`CREATE TABLE IF NOT EXISTS practice_sessions (

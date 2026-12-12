@@ -1,27 +1,12 @@
 import { randomUUID, randomInt } from "node:crypto";
 import type { QuestionInput } from "@cramflow/shared";
-import type { PracticeRepository } from "../repositories/mysql/practice";
-import type { QuestionRepository } from "../repositories/mysql/questions";
+import type {
+  PracticeRepository,
+  QuestionRepository,
+} from "../repositories/interfaces";
+import type { Practice, Snapshot } from "../types/practice";
 import { InputError } from "./workspace";
 
-type Snapshot = QuestionInput & { id: string; bankId: string };
-export type Practice = {
-  id: string;
-  bankId: string;
-  questions: Snapshot[];
-  cursor: number;
-  createdAt: string;
-  results: Record<
-    string,
-    {
-      answer: string[];
-      correct: boolean;
-      blanks: boolean[];
-      rating: number;
-      at: string;
-    }
-  >;
-};
 function startInput(input: unknown) {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new InputError("练习参数无效");

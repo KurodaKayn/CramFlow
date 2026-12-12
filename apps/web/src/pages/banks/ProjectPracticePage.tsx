@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "@/features/api";
-import type { PracticeData } from "@/features/practice/PracticeSession";
+import { api } from "@/lib/api";
+import type { PracticeData } from "@/features/practice";
 import {
   BookOpen,
   Check,

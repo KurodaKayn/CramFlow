@@ -58,7 +58,9 @@ export function QuestionsPage() {
   const { bankId = "" } = useParams();
   const navigate = useNavigate();
   const allQuestions = useAppStore((state) => state.questions);
-  const questions = allQuestions.filter((question) => question.bankId === bankId);
+  const questions = allQuestions.filter(
+    (question) => question.bankId === bankId,
+  );
   const addQuestion = useAppStore((state) => state.addQuestion);
   const updateQuestion = useAppStore((state) => state.updateQuestion);
   const deleteQuestion = useAppStore((state) => state.deleteQuestion);
@@ -105,42 +107,48 @@ export function QuestionsPage() {
     if (!form.stem.trim() || !form.answer.trim() || saving) return;
     setSaving(true);
     try {
-    const isText = form.type === "填空题" || form.type === "简答题";
-    const answer = (form.type === "简答题" ? [form.answer] : form.answer.split(/\n/))
-      .map((item) => (isText ? item.trim() : item.trim().toUpperCase()))
-      .filter(Boolean);
-    const options = isText
-      ? []
-      : form.type === "判断题"
-        ? ["正确", "错误"]
-        : form.options.split("\n").filter((item) => item.trim());
-    const patch = {
-      stem: form.stem,
-      type: form.type,
-      options,
-      answer,
-      explanation: form.explanation || "暂无解析，可稍后补充。",
-      tags: form.tags
-        .split(/[，,]/)
-        .map((item) => item.trim())
-        .filter(Boolean),
-      difficulty: form.difficulty,
-    };
-    if (editing) await updateQuestion(editing.id, patch);
-    else
-      await addQuestion({
-        id: `question-${Date.now()}`,
-        bankId,
-        ...patch,
-        mastery: 0,
-        status: "未练习",
-        wrongCount: 0,
-        correctStreak: 0,
-      });
-    setNotice(editing ? "题目修改已保存" : "新题目已加入题库");
-    setEditorOpen(false);
-    } catch (error) { setNotice((error as Error).message); }
-    finally { setSaving(false); }
+      const isText = form.type === "填空题" || form.type === "简答题";
+      const answer = (
+        form.type === "简答题" ? [form.answer] : form.answer.split(/\n/)
+      )
+        .map((item) => (isText ? item.trim() : item.trim().toUpperCase()))
+        .filter(Boolean);
+      let options: string[] = [];
+      if (!isText)
+        options =
+          form.type === "判断题"
+            ? ["正确", "错误"]
+            : form.options.split("\n").filter((item) => item.trim());
+      const patch = {
+        stem: form.stem,
+        type: form.type,
+        options,
+        answer,
+        explanation: form.explanation || "暂无解析，可稍后补充。",
+        tags: form.tags
+          .split(/[，,]/)
+          .map((item) => item.trim())
+          .filter(Boolean),
+        difficulty: form.difficulty,
+      };
+      if (editing) await updateQuestion(editing.id, patch);
+      else
+        await addQuestion({
+          id: `question-${Date.now()}`,
+          bankId,
+          ...patch,
+          mastery: 0,
+          status: "未练习",
+          wrongCount: 0,
+          correctStreak: 0,
+        });
+      setNotice(editing ? "题目修改已保存" : "新题目已加入题库");
+      setEditorOpen(false);
+    } catch (error) {
+      setNotice((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const toggleAll = () => {
@@ -153,7 +161,9 @@ export function QuestionsPage() {
       for (const id of selected) await deleteQuestion(id);
       setSelected(new Set());
       setNotice("选中的题目已删除");
-    } catch (error) { setNotice((error as Error).message); }
+    } catch (error) {
+      setNotice((error as Error).message);
+    }
   };
 
   const exportQuestions = () => {
@@ -362,8 +372,12 @@ export function QuestionsPage() {
                           variant="ghost"
                           size="icon-sm"
                           onClick={async () => {
-                            try { await deleteQuestion(question.id); setNotice("题目已删除"); }
-                            catch (error) { setNotice((error as Error).message); }
+                            try {
+                              await deleteQuestion(question.id);
+                              setNotice("题目已删除");
+                            } catch (error) {
+                              setNotice((error as Error).message);
+                            }
                           }}
                           aria-label="删除题目"
                           className="hover:text-destructive"
@@ -513,7 +527,9 @@ export function QuestionsPage() {
               >
                 取消
               </Button>
-              <Button type="submit" disabled={saving}>{saving ? "保存中…" : "保存题目"}</Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "保存中…" : "保存题目"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

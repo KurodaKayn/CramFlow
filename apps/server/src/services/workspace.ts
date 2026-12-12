@@ -14,7 +14,7 @@ export const tokenHash = (token: string) =>
 export class InputError extends Error {
   constructor(
     message: string,
-    public status: 400 | 401 | 404 | 409 = 400,
+    public status: 400 | 401 | 404 | 409 | 502 = 400,
   ) {
     super(message);
   }

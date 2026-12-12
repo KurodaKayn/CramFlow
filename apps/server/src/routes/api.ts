@@ -8,6 +8,7 @@ import { mountQuestions } from "./questions";
 import type { PracticeRepository } from "../repositories/mysql/practice";
 import { mountPractice } from "./practice";
 import { dailyQueue, memoryStats } from "../services/practice";
+import { aiService } from "../services/ai";
 
 type Env = { Variables: { user: { id: string; email: string; name: string } } };
 export function createApi(
@@ -17,6 +18,7 @@ export function createApi(
 ) {
   const api = new Hono<Env>();
   const service = workspaceService(repo);
+  const ai = aiService(repo);
   api.onError((error, c) => {
     if (error instanceof InputError)
       return c.json({ error: error.message }, error.status);
@@ -72,6 +74,22 @@ export function createApi(
   api.get("/preferences", async (c) =>
     c.json(await repo.preferences(c.get("user").id)),
   );
+  api.get("/ai/configs", async (c) =>
+    c.json(await ai.configs(c.get("user").id)),
+  );
+  api.post("/ai/configs", async (c) =>
+    c.json(await ai.saveConfig(c.get("user").id, await c.req.json()), 201),
+  );
+  api.delete("/ai/configs/:id", async (c) => {
+    await ai.deleteConfig(c.get("user").id, c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  api.post("/ai/convert", async (c) => {
+    const input = await c.req.json();
+    return c.json(
+      await ai.convert(c.get("user").id, input?.configId, input?.text),
+    );
+  });
   api.patch("/preferences", async (c) => {
     const input = await c.req.json();
     const threshold = input?.wrongThreshold;

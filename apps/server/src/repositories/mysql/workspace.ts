@@ -5,6 +5,13 @@ export async function migrate(db: Database) {
   await db.execute(`CREATE TABLE IF NOT EXISTS preferences (
     user_id VARCHAR(36) PRIMARY KEY, wrong_threshold INT NOT NULL DEFAULT 2
   )`);
+  await db.execute(`CREATE TABLE IF NOT EXISTS model_configs (
+    id VARCHAR(36) PRIMARY KEY, user_id VARCHAR(36) NOT NULL,
+    provider VARCHAR(32) NOT NULL, model VARCHAR(128) NOT NULL,
+    base_url VARCHAR(500) NOT NULL, api_key TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX (user_id)
+  )`);
   await db.execute(`CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(36) PRIMARY KEY, email VARCHAR(254) NOT NULL UNIQUE,
     name VARCHAR(80) NOT NULL, password_hash VARCHAR(256) NOT NULL,
@@ -102,6 +109,65 @@ export function workspaceRepository(db: Database) {
         id,
         userId,
       ]);
+    },
+    async modelConfigs(userId: string) {
+      const [rows] = await db.execute<RowDataPacket[]>(
+        "SELECT id, provider, model, base_url FROM model_configs WHERE user_id = ? ORDER BY created_at, id",
+        [userId],
+      );
+      return rows.map((row) => ({
+        id: String(row.id),
+        provider: String(row.provider),
+        model: String(row.model),
+        baseUrl: String(row.base_url),
+      }));
+    },
+    async saveModelConfig(
+      userId: string,
+      config: {
+        id: string;
+        provider: string;
+        model: string;
+        baseUrl: string;
+        apiKey: string;
+      },
+    ) {
+      await db.execute(
+        "INSERT INTO model_configs (id, user_id, provider, model, base_url, api_key) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE provider = ?, model = ?, base_url = ?, api_key = ?",
+        [
+          config.id,
+          userId,
+          config.provider,
+          config.model,
+          config.baseUrl,
+          config.apiKey,
+          config.provider,
+          config.model,
+          config.baseUrl,
+          config.apiKey,
+        ],
+      );
+    },
+    async deleteModelConfig(userId: string, id: string) {
+      await db.execute(
+        "DELETE FROM model_configs WHERE id = ? AND user_id = ?",
+        [id, userId],
+      );
+    },
+    async modelConfig(userId: string, id: string) {
+      const [rows] = await db.execute<RowDataPacket[]>(
+        "SELECT provider, model, base_url, api_key FROM model_configs WHERE id = ? AND user_id = ?",
+        [id, userId],
+      );
+      const row = rows[0];
+      return row
+        ? {
+            provider: String(row.provider),
+            model: String(row.model),
+            baseUrl: String(row.base_url),
+            apiKey: String(row.api_key),
+          }
+        : undefined;
     },
   };
 }

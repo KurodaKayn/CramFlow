@@ -55,4 +55,27 @@ export interface WorkspaceRepository {
   createProject(userId: string, data: { id: string }): Promise<void>;
   updateProject(userId: string, id: string, data: unknown): Promise<void>;
   deleteProject(userId: string, id: string): Promise<void>;
+  modelConfigs(
+    userId: string,
+  ): Promise<
+    Array<{ id: string; provider: string; model: string; baseUrl: string }>
+  >;
+  saveModelConfig(
+    userId: string,
+    config: {
+      id: string;
+      provider: string;
+      model: string;
+      baseUrl: string;
+      apiKey: string;
+    },
+  ): Promise<void>;
+  deleteModelConfig(userId: string, id: string): Promise<void>;
+  modelConfig(
+    userId: string,
+    id: string,
+  ): Promise<
+    | { provider: string; model: string; baseUrl: string; apiKey: string }
+    | undefined
+  >;
 }

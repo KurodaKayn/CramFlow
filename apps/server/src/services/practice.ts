@@ -2,6 +2,7 @@ import { randomUUID, randomInt } from "node:crypto";
 import {
   memoryCard,
   retention,
+  reviewGain,
   type MemoryReview,
   type QuestionInput,
 } from "@cramflow/shared";
@@ -71,6 +72,78 @@ export function memoryStats(
   };
 }
 
+export function dailyQueue(
+  questions: { id: string; bankId: string }[],
+  projects: { id: string; examDate?: unknown }[],
+  sessions: Practice[],
+  now: Date,
+) {
+  const day = now.toISOString().slice(0, 10);
+  const reviews = new Map<string, MemoryReview[]>();
+  const completed = new Set<string>();
+  for (const session of sessions) {
+    for (const [id, result] of Object.entries(session.results)) {
+      if (new Date(result.at) > now) continue;
+      const entries = reviews.get(id) ?? [];
+      entries.push({ at: result.at, rating: result.rating as 1 | 2 | 3 | 4 });
+      reviews.set(id, entries);
+      if (new Date(result.at).toISOString().slice(0, 10) === day)
+        completed.add(id);
+    }
+  }
+  const candidates = questions
+    .filter((q) => !completed.has(q.id))
+    .map((q) => {
+      const project = projects.find((p) => p.id === q.bankId);
+      const exam =
+        typeof project?.examDate === "string"
+          ? new Date(`${project.examDate}T23:59:59.999Z`)
+          : new Date(now.getTime() + 7 * 86400000);
+      const target = new Date(Math.max(now.getTime(), exam.getTime()));
+      const card = memoryCard(reviews.get(q.id) ?? []);
+      return {
+        ...q,
+        isNew: !card,
+        gain: card ? reviewGain(card, now, target) : 0,
+      };
+    });
+  const reviewedToday = questions.filter(
+    (q) =>
+      completed.has(q.id) &&
+      reviews
+        .get(q.id)
+        ?.some((r) => new Date(r.at).toISOString().slice(0, 10) < day),
+  ).length;
+  const reviewed = candidates
+    .filter((q) => !q.isNew)
+    .sort((a, b) => b.gain - a.gain || a.id.localeCompare(b.id))
+    .slice(0, Math.max(0, 20 - reviewedToday));
+  const learnedToday = questions.filter((q) => {
+    const entries = reviews.get(q.id);
+    return (
+      entries?.length &&
+      entries.every((r) => new Date(r.at).toISOString().slice(0, 10) === day)
+    );
+  }).length;
+  const fresh = candidates
+    .filter((q) => q.isNew)
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .slice(0, Math.max(0, 10 - learnedToday));
+  const queue = [...reviewed, ...fresh];
+  return {
+    day,
+    queue,
+    completed: questions.filter((q) => completed.has(q.id)).length,
+    projects: projects.map((project) => ({
+      id: project.id,
+      remaining: queue.filter((q) => q.bankId === project.id).length,
+      completed: questions.filter(
+        (q) => q.bankId === project.id && completed.has(q.id),
+      ).length,
+    })),
+  };
+}
+
 export function mistakeProgress(questionId: string, sessions: Practice[]) {
   const results = sessions
     .flatMap((s) => (s.results[questionId] ? [s.results[questionId]] : []))
@@ -106,6 +179,7 @@ function startInput(input: unknown) {
   return {
     bankId: value.bankId,
     ids: value.ids as string[],
+    daily: value.daily === true,
     shuffle: value.shuffle === true,
     shuffleOptions: value.shuffleOptions === true,
   };
@@ -178,7 +252,7 @@ export function practiceService(
       let snapshots: Snapshot[] = [];
       for (const id of [...new Set(config.ids)]) {
         const question = all.find(
-          (q) => q.id === id && q.bankId === config.bankId,
+          (q) => q.id === id && (config.daily || q.bankId === config.bankId),
         );
         if (!question) throw new InputError("题目不存在", 404);
         snapshots.push(structuredClone(question));

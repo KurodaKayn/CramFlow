@@ -247,6 +247,56 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
       (await call(`/questions/${listed[0].id}`, "DELETE", {}, cookieB)).status,
       404,
     );
+    const today = (await (
+      await call("/today", "GET", undefined, cookieA)
+    ).json()) as { queue: { id: string }[] };
+    assert.equal(today.queue.length, 5);
+    assert.equal(
+      (
+        await call(
+          "/practice",
+          "POST",
+          { bankId: project.id, daily: true, ids: listed.map((q) => q.id) },
+          cookieB,
+        )
+      ).status,
+      404,
+    );
+    const secondProject = (await (
+      await call("/projects", "POST", { name: "跨项目测试" }, cookieA)
+    ).json()) as { id: string };
+    await call(
+      `/projects/${secondProject.id}/questions`,
+      "POST",
+      [samples[0]],
+      cookieA,
+    );
+    const all = (await (
+      await call("/questions", "GET", undefined, cookieA)
+    ).json()) as { id: string }[];
+    assert.equal(
+      (
+        await call(
+          "/practice",
+          "POST",
+          { bankId: project.id, ids: all.map((q) => q.id) },
+          cookieA,
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(
+          "/practice",
+          "POST",
+          { bankId: project.id, daily: true, ids: all.map((q) => q.id) },
+          cookieA,
+        )
+      ).status,
+      201,
+    );
+    await call(`/projects/${secondProject.id}`, "DELETE", {}, cookieA);
     const started = await call(
       "/practice",
       "POST",
@@ -307,9 +357,10 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
     const saved = await practiceRepository(db).list(
       (await repo.userByEmail(emails[0]))!.id,
     );
-    assert.equal(saved[0].cursor, 5);
+    const completedSession = saved.find((s) => s.id === practice.id)!;
+    assert.equal(completedSession.cursor, 5);
     assert.equal(
-      Object.values(saved[0].results).filter((r) => r.correct).length,
+      Object.values(completedSession.results).filter((r) => r.correct).length,
       5,
     );
     const preferences = await call(

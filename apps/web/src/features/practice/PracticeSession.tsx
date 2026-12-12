@@ -37,6 +37,7 @@ interface PracticeSessionProps {
   subtitle?: string;
   onExit: () => void;
   initialSession?: PracticeData;
+  daily?: boolean;
 }
 export function PracticeSession({
   questions,
@@ -44,6 +45,7 @@ export function PracticeSession({
   subtitle,
   onExit,
   initialSession,
+  daily = false,
 }: PracticeSessionProps) {
   const [session, setSession] = useState<PracticeData | undefined>(
     initialSession,
@@ -59,11 +61,12 @@ export function PracticeSession({
     starting.current = true;
     api<PracticeData>("/practice", "POST", {
       bankId: questions[0].bankId,
+      daily,
       ids: questions.map((q) => q.id),
     })
       .then(setSession)
       .catch((e) => setError(e.message));
-  }, [questions, session]);
+  }, [questions, session, daily]);
   const question = session?.questions[session.cursor];
   const result = question && session?.results[question.id];
   const submitted = !!result || revealed;

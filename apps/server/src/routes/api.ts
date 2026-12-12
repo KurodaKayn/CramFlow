@@ -7,7 +7,7 @@ import type { QuestionRepository } from "../repositories/mysql/questions";
 import { mountQuestions } from "./questions";
 import type { PracticeRepository } from "../repositories/mysql/practice";
 import { mountPractice } from "./practice";
-import { memoryStats } from "../services/practice";
+import { dailyQueue, memoryStats } from "../services/practice";
 
 type Env = { Variables: { user: { id: string; email: string; name: string } } };
 export function createApi(
@@ -81,6 +81,15 @@ export function createApi(
   });
   mountQuestions(api, questions, repo, practice);
   mountPractice(api, practice, questions, repo);
+  api.get("/today", async (c) => {
+    const userId = c.get("user").id;
+    const [items, projects, sessions] = await Promise.all([
+      questions.list(userId),
+      repo.projects(userId),
+      practice.list(userId),
+    ]);
+    return c.json(dailyQueue(items, projects, sessions, new Date()));
+  });
   api.get("/projects", async (c) => {
     const userId = c.get("user").id;
     const [items, sessions, projects] = await Promise.all([

@@ -41,8 +41,12 @@ export function ImportPage() {
   const previewVersion = useRef(0);
   useEffect(() => {
     const load = async () => {
-      const configs = await api<Array<{ id: string }>>("/ai/configs");
-      setAiConfigId(configs[0]?.id ?? "");
+      try {
+        const configs = await api<Array<{ id: string }>>("/ai/configs");
+        setAiConfigId(configs[0]?.id ?? "");
+      } catch (error) {
+        setError((error as Error).message);
+      }
     };
     void load();
   }, []);
@@ -157,7 +161,10 @@ export function ImportPage() {
             <select
               aria-label="导入格式"
               value={format}
-              onChange={(e) => setFormat(e.target.value as "json" | "csv")}
+              onChange={(e) => {
+                previewVersion.current++;
+                setFormat(e.target.value as "json" | "csv");
+              }}
               className="h-9 rounded-md border bg-background px-3 text-sm"
             >
               <option value="json">JSON</option>
@@ -171,6 +178,7 @@ export function ImportPage() {
                 className="sr-only"
                 accept=".json,.csv"
                 onChange={async (e) => {
+                  previewVersion.current++;
                   const file = e.target.files?.[0];
                   if (!file) return;
                   if (file.size > 5_000_000) {
@@ -199,7 +207,10 @@ export function ImportPage() {
           <textarea
             aria-label="导入内容"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              previewVersion.current++;
+              setText(e.target.value);
+            }}
             className="min-h-80 w-full rounded-lg border bg-background p-4 font-mono text-xs leading-6"
           />
           <div className="flex justify-end">

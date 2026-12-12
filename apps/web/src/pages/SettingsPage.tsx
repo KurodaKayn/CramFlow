@@ -96,15 +96,14 @@ export function SettingsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const configs =
-          await api<
-            Array<{
-              id: string;
-              provider: string;
-              model: string;
-              baseUrl: string;
-            }>
-          >("/ai/configs");
+        const configs = await api<
+          Array<{
+            id: string;
+            provider: string;
+            model: string;
+            baseUrl: string;
+          }>
+        >("/ai/configs");
         setKeys(
           configs.map((config) => ({ ...config, key: "", storage: "remote" })),
         );
@@ -365,7 +364,9 @@ export function SettingsPage() {
                   onClick={() => {
                     void api(`/ai/configs/${item.id}`, "DELETE", {})
                       .then(() => {
-                        setKeys(keys.filter((key) => key.id !== item.id));
+                        setKeys((current) =>
+                          current.filter((key) => key.id !== item.id),
+                        );
                         setNotice("模型配置已删除");
                       })
                       .catch((error) => setNotice(error.message));
@@ -489,8 +490,8 @@ export function SettingsPage() {
                   apiKey: keyForm.key,
                 })
                   .then((config) => {
-                    setKeys([
-                      ...keys,
+                    setKeys((current) => [
+                      ...current,
                       { ...config, key: "", storage: "remote" },
                     ]);
                     setKeyForm({ ...keyForm, key: "" });

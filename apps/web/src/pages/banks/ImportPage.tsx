@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { previewQuestions, type ImportPreview } from "@cramflow/shared";
@@ -38,6 +38,7 @@ export function ImportPage() {
   } | null>(null);
   const [aiConfigId, setAiConfigId] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+  const previewVersion = useRef(0);
   useEffect(() => {
     const load = async () => {
       const configs = await api<Array<{ id: string }>>("/ai/configs");
@@ -48,6 +49,7 @@ export function ImportPage() {
   const convertWithAi = async () => {
     if (!aiConfigId || !text.trim() || aiBusy) return;
     setAiBusy(true);
+    const requestVersion = ++previewVersion.current;
     setError("");
     try {
       const converted = await api<{ questions: ImportPreview["question"][] }>(
@@ -55,11 +57,15 @@ export function ImportPage() {
         "POST",
         { configId: aiConfigId, text },
       );
+      const convertedText = JSON.stringify(converted.questions, null, 2);
+      setText(convertedText);
+      setFormat("json");
       const preview = previewQuestions(
-        JSON.stringify(converted.questions),
+        convertedText,
         "json",
         existing.filter((q) => q.bankId === bankId),
       );
+      if (requestVersion !== previewVersion.current) return;
       setRows(preview);
       setSelected(
         new Set(

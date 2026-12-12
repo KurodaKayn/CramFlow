@@ -1,0 +1,63 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { aiService } from "./ai";
+
+test("AI 配置不回显密钥并将模型 JSON 解析为题目", async () => {
+  const saved: { apiKey: string }[] = [];
+  const repo = {
+    modelConfigs: async () => [
+      {
+        id: "config-1",
+        provider: "openai-compatible",
+        model: "mock",
+        baseUrl: "https://mock",
+      },
+    ],
+    saveModelConfig: async (_userId: string, config: { apiKey: string }) => {
+      saved.push(config);
+    },
+    deleteModelConfig: async () => {},
+    modelConfig: async () => ({
+      provider: "openai-compatible",
+      model: "mock",
+      baseUrl: "https://mock",
+      apiKey: saved[0].apiKey,
+    }),
+  } as never;
+  const service = aiService(repo);
+  const config = await service.saveConfig("user-1", {
+    provider: "openai-compatible",
+    model: "mock",
+    baseUrl: "https://mock/",
+    apiKey: "secret-key",
+  });
+  assert.equal(config.baseUrl, "https://mock");
+  assert.notEqual(saved[0].apiKey, "secret-key");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify([
+                {
+                  type: "判断题",
+                  stem: "1+1=2？",
+                  options: ["正确", "错误"],
+                  answer: ["正确"],
+                },
+              ]),
+            },
+          },
+        ],
+      }),
+      { status: 200 },
+    );
+  try {
+    const result = await service.convert("user-1", "config-1", "请生成一道题");
+    assert.equal(result.questions[0].stem, "1+1=2？");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

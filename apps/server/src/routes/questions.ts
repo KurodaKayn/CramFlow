@@ -4,7 +4,7 @@ import type { WorkspaceRepository } from "../repositories/mysql/workspace";
 import { InputError } from "../services/workspace";
 import { questionService } from "../services/questions";
 import type { PracticeRepository } from "../repositories/mysql/practice";
-import { mistakeProgress } from "../services/practice";
+import { memoryStats, mistakeProgress } from "../services/practice";
 
 type Env = { Variables: { user: { id: string; email: string; name: string } } };
 export function mountQuestions(
@@ -20,11 +20,21 @@ export function mountQuestions(
       repo.list(userId),
       practice.list(userId),
     ]);
+    const now = new Date();
     return c.json(
-      questions.map((q) => ({
-        ...q,
-        ...mistakeProgress(q.id, sessions),
-      })),
+      questions.map((q) => {
+        const memory = memoryStats([q.id], sessions, now);
+        let status = "临界";
+        if (!memory.studied) status = "未练习";
+        else if (memory.mastered) status = "稳固";
+        else if (memory.highRisk) status = "高危";
+        return {
+          ...q,
+          ...mistakeProgress(q.id, sessions),
+          mastery: memory.currentRetention,
+          status,
+        };
+      }),
     );
   });
   api.post("/projects/:id/questions", async (c) =>

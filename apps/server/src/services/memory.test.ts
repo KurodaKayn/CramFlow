@@ -56,6 +56,8 @@ test("project statistics derive mastery and accuracy from actual answers", () =>
   assert.equal(stats.unstudied, 1);
   assert.equal(stats.currentRetention, 50);
   assert.equal(stats.accuracy, 100);
+  const exam = memoryStats(["q1", "q2"], sessions, new Date(at), "2027-12-10");
+  assert.ok(exam.examRetention < exam.currentRetention);
   const before = memoryStats(["q1", "q2"], sessions, new Date("2026-12-09"));
   assert.equal(before.studied, 0);
   assert.equal(before.unstudied, 2);

@@ -75,7 +75,9 @@ function ProjectGoal({ bank }: { bank: Bank }) {
           </div>
           <div className="my-5">
             <div className="mb-2 flex justify-between text-xs text-muted-foreground">
-              <span>当前等权预期得分</span>
+              <span>
+                {bank.examDate ? "考期等权预期得分" : "当前等权预期得分"}
+              </span>
               <span>{bank.predictedScore} / 100</span>
             </div>
             <ProgressBar value={bank.predictedScore} color={bank.color} />

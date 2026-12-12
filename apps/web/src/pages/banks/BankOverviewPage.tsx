@@ -118,7 +118,7 @@ export function BankOverviewPage() {
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="当前预期得分"
+          label={examDate ? "考期预期得分" : "当前预期得分"}
           value={bank.predictedScore}
           suffix="分"
           note={`目标 ${bank.targetScore} 分 · 差距 ${Math.max(0, bank.targetScore - bank.predictedScore).toFixed(1)} 分`}

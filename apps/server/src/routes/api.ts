@@ -101,7 +101,7 @@ export function createApi(
         return {
           ...project,
           questionCount: bankQuestions.length,
-          predictedScore: stats.currentRetention,
+          predictedScore: stats.examRetention,
           accuracy: stats.accuracy,
           mastered: stats.mastered,
           highRisk: stats.highRisk,

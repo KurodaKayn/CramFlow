@@ -115,7 +115,11 @@ export function aiService(repo: WorkspaceRepository) {
       }
       if (!Array.isArray(parsed) || !parsed.length || parsed.length > 500)
         throw new InputError("模型返回题目数量无效");
-      const questions = parsed.map((item) => questionSchema.parse(item));
+      const questions = parsed.map((item) => {
+        const result = questionSchema.safeParse(item);
+        if (!result.success) throw new InputError("模型返回的题目格式无效");
+        return result.data;
+      });
       return { questions };
     },
   };

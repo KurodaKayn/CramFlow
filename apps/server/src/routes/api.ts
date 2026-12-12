@@ -101,10 +101,10 @@ export function createApi(
         return {
           ...project,
           questionCount: bankQuestions.length,
-          predictedScore: Math.round((stats.examRetention / 100) * 1000) / 10,
-          accuracy: stats.currentRetention,
-          mastered: bankQuestions.filter((q) => q.status === "稳固").length,
-          highRisk: bankQuestions.filter((q) => q.status === "高危").length,
+          predictedScore: stats.currentRetention,
+          accuracy: stats.accuracy,
+          mastered: stats.mastered,
+          highRisk: stats.highRisk,
         };
       }),
     );

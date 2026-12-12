@@ -1,6 +1,34 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryCard, retention, reviewGain } from "@cramflow/shared";
+import { memoryStats } from "./practice";
+import type { Practice } from "../types/practice";
+
+test("project statistics derive mastery and accuracy from actual answers", () => {
+  const at = "2026-12-10T00:00:00Z";
+  const sessions: Practice[] = [
+    {
+      id: "session",
+      bankId: "bank",
+      questions: [],
+      cursor: 0,
+      createdAt: at,
+      results: {
+        q1: { answer: ["A"], correct: true, blanks: [], rating: 3, at },
+      },
+    },
+  ];
+  const stats = memoryStats(["q1", "q2"], sessions, new Date(at));
+  assert.equal(stats.mastered, 1);
+  assert.equal(stats.unstudied, 1);
+  assert.equal(stats.currentRetention, 50);
+  assert.equal(stats.accuracy, 100);
+  assert.equal(
+    memoryStats(["q1", "q2"], sessions, new Date("2027-12-10")).highRisk,
+    1,
+  );
+  assert.equal(memoryStats([], sessions, new Date(at)).currentRetention, 0);
+});
 
 test("FSRS replays chronological instants and predicts forgetting", () => {
   const first = { at: "2026-12-10T10:00:00+08:00", rating: 3 as const };

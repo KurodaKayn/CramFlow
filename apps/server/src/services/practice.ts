@@ -43,8 +43,26 @@ export function memoryStats(
   return {
     currentRetention: Math.round(currentRetention * 100),
     examRetention: Math.round(examRetention * 100),
-    studied: values.filter((value) => value > 0).length,
-    unstudied: values.filter((value) => value === 0).length,
+    studied: reviews.size,
+    unstudied: questionIds.length - reviews.size,
+    mastered: values.filter((value) => value >= 0.9).length,
+    highRisk: questionIds.filter(
+      (id, index) => reviews.has(id) && values[index] < 0.7,
+    ).length,
+    accuracy: (() => {
+      const results = sessions.flatMap((session) =>
+        Object.entries(session.results)
+          .filter(([id]) => questionIds.includes(id))
+          .map(([, result]) => result),
+      );
+      return results.length
+        ? Math.round(
+            (results.filter((result) => result.correct).length /
+              results.length) *
+              100,
+          )
+        : 0;
+    })(),
   };
 }
 

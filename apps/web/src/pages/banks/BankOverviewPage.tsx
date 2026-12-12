@@ -48,6 +48,8 @@ export function BankOverviewPage() {
     examRetention: number;
     studied: number;
     unstudied: number;
+    mastered: number;
+    highRisk: number;
   } | null>(null);
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const [at, setAt] = useState(today);
@@ -87,14 +89,10 @@ export function BankOverviewPage() {
               score: memory.currentRetention,
               retention: memory.currentRetention,
             },
-            {
-              day: "考期",
-              score: memory.examRetention,
-              retention: memory.examRetention,
-            },
+            ...(examDate ? [{ day: "考期", score: memory.examRetention }] : []),
           ]
         : [],
-    [memory, at],
+    [memory, at, examDate],
   );
   if (!bank) return null;
 
@@ -202,14 +200,6 @@ export function BankOverviewPage() {
                     strokeWidth={2.5}
                     fill="url(#bankScore)"
                   />
-                  <Area
-                    type="monotone"
-                    dataKey="retention"
-                    name="掌握程度"
-                    stroke="#d18b38"
-                    strokeDasharray="4 4"
-                    fill="transparent"
-                  />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -228,7 +218,7 @@ export function BankOverviewPage() {
               <div className="rounded-xl bg-muted/60 p-3">
                 <div className="text-muted-foreground">考期保留率</div>
                 <strong className="mt-1 block text-lg">
-                  {memory?.examRetention ?? "—"}%
+                  {examDate ? `${memory?.examRetention ?? "—"}%` : "未设置"}
                 </strong>
               </div>
             </div>
@@ -287,16 +277,31 @@ export function BankOverviewPage() {
             </div>
             <div className="space-y-5">
               {[
-                { label: "稳固掌握", value: bank.mastered, color: "#6e675a" },
+                {
+                  label: "稳固掌握",
+                  value: memory?.mastered ?? 0,
+                  color: "#6e675a",
+                },
                 {
                   label: "临界巩固",
                   value: Math.max(
                     0,
-                    bank.questionCount - bank.mastered - bank.highRisk,
+                    (memory?.studied ?? 0) -
+                      (memory?.mastered ?? 0) -
+                      (memory?.highRisk ?? 0),
                   ),
                   color: "#d18b38",
                 },
-                { label: "高危遗忘", value: bank.highRisk, color: "#ce7656" },
+                {
+                  label: "高危遗忘",
+                  value: memory?.highRisk ?? 0,
+                  color: "#ce7656",
+                },
+                {
+                  label: "尚未练习",
+                  value: memory?.unstudied ?? questions.length,
+                  color: "#8b8172",
+                },
               ].map((item) => (
                 <div key={item.label}>
                   <div className="mb-2 flex items-center justify-between text-xs">

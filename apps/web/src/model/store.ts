@@ -62,10 +62,8 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => ({ banks: [...state.banks, bank] }));
   },
   updateBank: async (id, patch) => {
-    const updated = await api<Bank>(`/projects/${id}`, "PATCH", patch);
-    set((state) => ({
-      banks: state.banks.map((bank) => (bank.id === id ? updated : bank)),
-    }));
+    await api<Bank>(`/projects/${id}`, "PATCH", patch);
+    await useAppStore.getState().loadProjects();
   },
   deleteBank: async (id) => {
     await api(`/projects/${id}`, "DELETE", {});

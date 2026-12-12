@@ -50,8 +50,15 @@ export function projectInput(input: Record<string, unknown>) {
   const targetScore = input.targetScore;
   if (!name || name.length > 100 || description.length > 2000)
     throw new InputError("项目名称需为 1–100 字，描述不超过 2000 字");
-  if (examDate && !/^\d{4}-\d{2}-\d{2}$/.test(examDate))
-    throw new InputError("考试日期格式无效");
+  if (examDate) {
+    const date = new Date(`${examDate}T00:00:00Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(examDate) ||
+      Number.isNaN(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== examDate
+    )
+      throw new InputError("考试日期格式无效");
+  }
   if (
     targetScore !== undefined &&
     (!Number.isInteger(targetScore) ||

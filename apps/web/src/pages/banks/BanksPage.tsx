@@ -83,35 +83,38 @@ export function BanksPage() {
     if (!form.name.trim() || saving) return;
     setSaving(true);
     try {
-    if (editing) {
-      await updateBank(editing.id, form);
-      setNotice(`已保存「${form.name}」的设置`);
-    } else {
-      const bank: Bank = {
-        id: `bank-${Date.now()}`,
-        name: form.name,
-        code: "NEW·BANK",
-        description: form.description || "还没有添加项目描述",
-        color: colors[banks.length % colors.length]!,
-        examDate: form.examDate || "12 月 31 日",
-        daysLeft: 20,
-        targetScore: form.targetScore,
-        predictedScore: 60,
-        accuracy: 0,
-        questionCount: 0,
-        mastered: 0,
-        highRisk: 0,
-        todayTotal: 0,
-        todayDone: 0,
-        dailyMinutes: 15,
-        lastStudy: "尚未开始",
-      };
-      await addBank(bank);
-      setNotice(`已创建「${bank.name}」，现在可以导入题目`);
+      if (editing) {
+        await updateBank(editing.id, form);
+        setNotice(`已保存「${form.name}」的设置`);
+      } else {
+        const bank: Bank = {
+          id: `bank-${Date.now()}`,
+          name: form.name,
+          code: "NEW·BANK",
+          description: form.description || "还没有添加项目描述",
+          color: colors[banks.length % colors.length]!,
+          examDate: form.examDate,
+          daysLeft: 20,
+          targetScore: form.targetScore,
+          predictedScore: 60,
+          accuracy: 0,
+          questionCount: 0,
+          mastered: 0,
+          highRisk: 0,
+          todayTotal: 0,
+          todayDone: 0,
+          dailyMinutes: 15,
+          lastStudy: "尚未开始",
+        };
+        await addBank(bank);
+        setNotice(`已创建「${bank.name}」，现在可以导入题目`);
+      }
+      setEditorOpen(false);
+    } catch (error) {
+      setNotice((error as Error).message);
+    } finally {
+      setSaving(false);
     }
-    setEditorOpen(false);
-    } catch (error) { setNotice((error as Error).message); }
-    finally { setSaving(false); }
   };
 
   return (
@@ -218,7 +221,9 @@ export function BanksPage() {
                     </p>
                     <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       <CalendarDays className="size-3.5" />
-                      {bank.examDate ? `${bank.examDate} · ${bank.daysLeft} 天后` : "未加入考试规划"}
+                      {bank.examDate
+                        ? `${bank.examDate} · ${bank.daysLeft} 天后`
+                        : "未加入考试规划"}
                     </div>
                   </div>
                   <DropdownMenu>
@@ -379,7 +384,9 @@ export function BanksPage() {
                   className="min-h-20 w-full rounded-lg border bg-background p-3 text-sm outline-none focus:border-primary"
                 />
               </div>
-              <p className="text-xs text-muted-foreground">创建后即可练习；考期与目标分数在复习规划中设置。</p>
+              <p className="text-xs text-muted-foreground">
+                创建后即可练习；考期与目标分数在复习规划中设置。
+              </p>
             </div>
             <DialogFooter>
               <Button
@@ -419,7 +426,9 @@ export function BanksPage() {
                     await deleteBank(deleting.id);
                     setNotice(`已删除「${deleting.name}」`);
                     setDeleting(null);
-                  } catch (error) { setNotice((error as Error).message); }
+                  } catch (error) {
+                    setNotice((error as Error).message);
+                  }
                 }
               }}
             >

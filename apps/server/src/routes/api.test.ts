@@ -18,6 +18,7 @@ import {
   hashPassword,
   verifyPassword,
   credentials,
+  projectInput,
 } from "../services/workspace";
 
 test("密码加盐哈希及边界校验", async () => {
@@ -28,6 +29,16 @@ test("密码加盐哈希及边界校验", async () => {
   assert.throws(() =>
     credentials({ email: "invalid", password: "12345678" }, false),
   );
+});
+
+test("optional exam dates reject nonexistent calendar days", () => {
+  assert.equal(projectInput({ name: "Project", examDate: "" }).examDate, "");
+  assert.equal(
+    projectInput({ name: "Project", examDate: "2028-02-29" }).examDate,
+    "2028-02-29",
+  );
+  for (const examDate of ["2026-02-29", "2026-02-31", "2026-13-01"])
+    assert.throws(() => projectInput({ name: "Project", examDate }));
 });
 
 test("导入 JSON/CSV 校验与精确去重", () => {

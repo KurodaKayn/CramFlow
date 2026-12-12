@@ -14,14 +14,15 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAuthStore } from "@/model/auth";
 import { cn } from "@/lib/utils";
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const navigate = useNavigate();
   const isRegister = mode === "register";
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("kuro@example.com");
-  const [password, setPassword] = useState("cramflow");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -30,14 +31,14 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   if (isRegister) submitLabel = "创建并进入工作台";
   if (loading) submitLabel = "正在进入…";
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!email.includes("@")) {
       setError("请输入有效的邮箱地址");
       return;
     }
-    if (password.length < 6) {
-      setError("密码至少需要 6 位");
+    if (password.length < 8) {
+      setError("密码至少需要 8 位");
       return;
     }
     if (isRegister && !name.trim()) {
@@ -50,7 +51,11 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     }
     setError("");
     setLoading(true);
-    window.setTimeout(() => navigate("/dashboard"), 450);
+    try {
+      await useAuthStore.getState().login(mode, { email, password, name });
+      navigate("/banks");
+    } catch (error) { setError((error as Error).message); }
+    finally { setLoading(false); }
   };
 
   return (
@@ -99,7 +104,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         </div>
         <div className="relative flex items-center gap-2 text-[11px] text-muted-foreground">
           <CheckCircle2 className="size-3.5" />
-          无需登录即可体验完整功能
+          学习数据按账号独立保存
         </div>
       </section>
       <section className="flex items-center justify-center p-5 sm:p-10">
@@ -122,8 +127,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             </h2>
             <p className="mt-3 text-sm text-muted-foreground">
               {isRegister
-                ? "注册仅作界面演示，不会创建真实账号。"
-                : "登录仅作界面演示，也可以直接进入工作台。"}
+                ? "创建账号，保存你的题库和学习进度。"
+                : "登录后继续你的题库与复习任务。"}
             </p>
           </div>
           <form onSubmit={submit} className="mt-8 space-y-4">
@@ -159,17 +164,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="text-xs font-medium">密码</label>
-                {!isRegister && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setError("演示版本无需找回密码，可直接进入体验")
-                    }
-                    className="text-[11px] text-primary hover:underline"
-                  >
-                    忘记密码？
-                  </button>
-                )}
+
               </div>
               <div className="relative">
                 <LockKeyhole className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -222,20 +217,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
               <ArrowRight />
             </Button>
           </form>
-          <div className="my-6 flex items-center gap-3">
-            <div className="h-px flex-1 bg-border" />
-            <span className="text-[10px] text-muted-foreground">或者</span>
-            <div className="h-px flex-1 bg-border" />
-          </div>
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full"
-            onClick={() => navigate("/dashboard")}
-          >
-            暂不登录，直接体验
-            <ArrowRight />
-          </Button>
+
           <p className="mt-7 text-center text-xs text-muted-foreground">
             {isRegister ? "已经有账号？" : "还没有学习空间？"}
             <Link
@@ -246,9 +228,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             </Link>
           </p>
           <p className="mt-10 text-center text-[10px] leading-5 text-muted-foreground">
-            继续即代表你理解这是一个纯前端演示。
-            <br />
-            不会提交、保存或验证任何账号信息。
+            密码使用加盐哈希保存，题库与学习记录仅对当前账号可见。
           </p>
         </div>
       </section>

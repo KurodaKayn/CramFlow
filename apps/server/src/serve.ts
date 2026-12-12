@@ -4,10 +4,32 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const app = new Hono();
+import { createDatabase } from "./libs/database";
+import { migrate, workspaceRepository } from "./repositories/mysql/workspace";
+import { createApi } from "./routes/api";
+import {
+  migratePractice,
+  practiceRepository,
+} from "./repositories/mysql/practice";
 
-// API 路由（目前空骨架）
-app.get("/api/health", (c) => c.json({ ok: true }));
+import {
+  migrateQuestions,
+  questionRepository,
+} from "./repositories/mysql/questions";
+
+const db = createDatabase();
+await migrate(db);
+await migrateQuestions(db);
+await migratePractice(db);
+const app = new Hono();
+app.route(
+  "/api",
+  createApi(
+    workspaceRepository(db),
+    questionRepository(db),
+    practiceRepository(db),
+  ),
+);
 
 // 生产模式：Hono 同时托管前端静态产物
 // 开发时 Vite(5173) + Hono(3000) 双进程

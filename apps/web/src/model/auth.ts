@@ -1,0 +1,30 @@
+import { create } from "zustand";
+import { api } from "@/features/api";
+import { useAppStore } from "@/model/store";
+
+type User = { id: string; name: string; email: string };
+export const useAuthStore = create<{
+  user: User | null; ready: boolean; error: string;
+  load: () => Promise<void>;
+  login: (mode: string, input: unknown) => Promise<void>;
+  logout: () => Promise<void>;
+}>((set) => ({
+  user: null, ready: false, error: "",
+  load: async () => {
+    try {
+      const { user } = await api<{ user: User }>("/auth/me");
+      await useAppStore.getState().loadProjects();
+      set({ user, ready: true, error: "" });
+    } catch (error) { set({ user: null, ready: true, error: (error as Error).message }); }
+  },
+  login: async (mode, input) => {
+    const { user } = await api<{ user: User }>(`/auth/${mode}`, "POST", input);
+    await useAppStore.getState().loadProjects();
+    set({ user, ready: true, error: "" });
+  },
+  logout: async () => {
+    await api("/auth/logout", "POST", {});
+    useAppStore.setState({ banks: [], questions: [], planDays: [] });
+    set({ user: null, ready: true });
+  },
+}));

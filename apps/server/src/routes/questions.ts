@@ -1,0 +1,19 @@
+import type { Hono } from "hono";
+import type { QuestionRepository } from "../repositories/mysql/questions";
+import type { WorkspaceRepository } from "../repositories/mysql/workspace";
+import { InputError } from "../services/workspace";
+import { questionService } from "../services/questions";
+
+type Env = { Variables: { user: { id: string; email: string; name: string } } };
+export function mountQuestions(api: Hono<Env>, repo: QuestionRepository, workspace: WorkspaceRepository) {
+  const service = questionService(repo, workspace);
+  api.get("/questions", async (c) => c.json(await repo.list(c.get("user").id)));
+  api.post("/projects/:id/questions", async (c) => c.json(await service.import(c.get("user").id, c.req.param("id"), await c.req.json())));
+  api.patch("/questions/:id", async (c) => c.json(await service.update(c.get("user").id, c.req.param("id"), await c.req.json())));
+  api.delete("/questions/:id", async (c) => {
+    const userId = c.get("user").id;
+    if (!await repo.get(userId, c.req.param("id"))) throw new InputError("题目不存在", 404);
+    await repo.remove(userId, c.req.param("id"));
+    return c.json({ ok: true });
+  });
+}

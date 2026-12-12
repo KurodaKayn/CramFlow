@@ -29,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useAuthStore } from "@/model/auth";
 import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +76,8 @@ function Brand() {
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const user = useAuthStore((state) => state.user);
+  const [error, setError] = useState("");
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center px-4">
@@ -109,6 +112,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </nav>
       </div>
       <div className="mt-auto border-t border-sidebar-border p-4">
+        <div className="mb-2 truncate text-xs">{user?.name}</div>
+        <Button variant="ghost" size="sm" onClick={async () => {
+          try { await useAuthStore.getState().logout(); }
+          catch (error) { setError((error as Error).message); }
+        }}>退出登录</Button>
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <NavLink
           to="/plan"
           onClick={onNavigate}

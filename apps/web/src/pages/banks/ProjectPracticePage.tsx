@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "@/features/api";
+import type { PracticeData } from "@/features/practice/PracticeSession";
 import {
   BookOpen,
   Check,
@@ -25,9 +27,28 @@ export function ProjectPracticePage() {
   const bank = useAppStore((state) =>
     state.banks.find((item) => item.id === bankId),
   );
-  const questions = useAppStore((state) =>
-    state.questions.filter((question) => question.bankId === bankId),
+  const allQuestions = useAppStore((state) => state.questions);
+  const questions = allQuestions.filter(
+    (question) => question.bankId === bankId,
   );
+  const [activeSession, setActiveSession] = useState<PracticeData>();
+  const [resumable, setResumable] = useState<PracticeData>();
+  const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const refresh = () =>
+    api<PracticeData[]>("/practice")
+      .then((items) =>
+        setResumable(
+          items
+            .filter((s) => s.bankId === bankId && s.cursor < s.questions.length)
+            .at(-1),
+        ),
+      )
+      .catch((e) => setError(e.message));
+  useEffect(() => {
+    void refresh();
+  }, [bankId]);
   const [count, setCount] = useState(10);
   const [type, setType] = useState<"混合题型" | QuestionType>("混合题型");
   const [shuffle, setShuffle] = useState(true);
@@ -37,7 +58,10 @@ export function ProjectPracticePage() {
   const [sessionQuestions, setSessionQuestions] = useState<Question[]>([]);
   const mode = searchParams.get("mode");
 
-  const start = () => {
+  const start = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
     let pool =
       type === "混合题型"
         ? [...questions]
@@ -45,12 +69,30 @@ export function ProjectPracticePage() {
     if (mode === "mistakes")
       pool = pool.filter((question) => question.wrongCount > 0);
     if (wrongFirst) pool.sort((a, b) => b.wrongCount - a.wrongCount);
-    if (shuffle) pool.sort(() => Math.random() - 0.5);
-    setSessionQuestions(pool.slice(0, count));
+    if (shuffle) {
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+    }
+    try {
+      const session = await api<PracticeData>("/practice", "POST", {
+        bankId,
+        ids: pool.slice(0, count).map((q) => q.id),
+        shuffle,
+        shuffleOptions,
+      });
+      setActiveSession(session);
+      setSessionQuestions(session.questions);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (sessionQuestions.length > 0) {
-    let sessionSubtitle = `${sessionQuestions.length} 道演示题 · 不影响今日规划队列`;
+    let sessionSubtitle = `${sessionQuestions.length} 道题 · 作答与进度自动保存`;
     if (mode === "mistakes") sessionSubtitle = "错题优先 · 连对后自动巩固";
     else if (mode === "confusables")
       sessionSubtitle = "易混题交替出现 · 强化差异边界";
@@ -59,7 +101,13 @@ export function ProjectPracticePage() {
         questions={sessionQuestions}
         title={`${bank?.name ?? "项目"} · 抽题练习`}
         subtitle={sessionSubtitle}
-        onExit={() => setSessionQuestions([])}
+        initialSession={activeSession}
+        onExit={() => {
+          setSessionQuestions([]);
+          setActiveSession(undefined);
+          void refresh();
+          void useAppStore.getState().loadProjects();
+        }}
       />
     );
   }
@@ -70,6 +118,24 @@ export function ProjectPracticePage() {
         title="项目抽题练习"
         description="这是临时练习，不改变全局今日计划。抽题范围只来自当前复习项目。"
       />
+      {resumable && (
+        <Button
+          className="mb-4"
+          variant="outline"
+          onClick={() => {
+            setActiveSession(resumable);
+            setSessionQuestions(resumable.questions);
+          }}
+        >
+          继续上次练习（{Object.keys(resumable.results).length}/
+          {resumable.questions.length}）
+        </Button>
+      )}
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <Card className="border-0 bg-card">
         <CardContent className="p-5 md:p-7">
           <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-4">
@@ -106,7 +172,7 @@ export function ProjectPracticePage() {
               <span>20 道</span>
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              演示明细不足时会自动按实际可用题量开始。
+              按实际可用题量开始，不重复抽取。
             </p>
           </div>
           <div className="mt-7">
@@ -198,6 +264,14 @@ export function ProjectPracticePage() {
               </span>
             </button>
           </div>
+          <label className="mt-5 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={shuffleOptions}
+              onChange={(e) => setShuffleOptions(e.target.checked)}
+            />
+            独立打乱选择题选项（答案同步映射）
+          </label>
           {questions.length === 0 ? (
             <div className="mt-7 rounded-xl border border-dashed p-6 text-center">
               <p className="text-xs text-muted-foreground">
@@ -213,7 +287,12 @@ export function ProjectPracticePage() {
               </Button>
             </div>
           ) : (
-            <Button size="lg" className="mt-7 w-full" onClick={start}>
+            <Button
+              size="lg"
+              className="mt-7 w-full"
+              disabled={busy}
+              onClick={() => void start()}
+            >
               <Play />
               开始抽题练习
             </Button>

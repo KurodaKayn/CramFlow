@@ -1,0 +1,108 @@
+import { Hono } from "hono";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import type { WorkspaceRepository } from "../repositories/mysql/workspace";
+import { InputError, tokenHash, workspaceService } from "../services/workspace";
+
+import type { QuestionRepository } from "../repositories/mysql/questions";
+import { mountQuestions } from "./questions";
+import type { PracticeRepository } from "../repositories/mysql/practice";
+import { mountPractice } from "./practice";
+
+type Env = { Variables: { user: { id: string; email: string; name: string } } };
+export function createApi(
+  repo: WorkspaceRepository,
+  questions: QuestionRepository,
+  practice: PracticeRepository,
+) {
+  const api = new Hono<Env>();
+  const service = workspaceService(repo);
+  api.onError((error, c) => {
+    if (error instanceof InputError)
+      return c.json({ error: error.message }, error.status);
+    if (error instanceof SyntaxError)
+      return c.json({ error: "请求 JSON 无效" }, 400);
+    console.error(error);
+    return c.json({ error: "服务暂时不可用" }, 500);
+  });
+  api.use("*", async (c, next) => {
+    if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+      const origin = c.req.header("origin");
+      const host = c.req.header("host");
+      if (origin && new URL(origin).host !== host)
+        return c.json({ error: "不允许跨站请求" }, 403);
+      if (!c.req.header("content-type")?.startsWith("application/json"))
+        return c.json({ error: "需要 JSON 请求" }, 400);
+    }
+    await next();
+  });
+  api.get("/health", (c) => c.json({ ok: true }));
+  for (const action of ["register", "login"] as const) {
+    api.post(`/auth/${action}`, async (c) => {
+      const input = await c.req.json();
+      if (!input || typeof input !== "object" || Array.isArray(input))
+        throw new InputError("需要 JSON 对象");
+      const { token, user } = await service.authenticate(
+        input,
+        action === "register",
+      );
+      setCookie(c, "session", token, {
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 30 * 86400,
+      });
+      return c.json({ user });
+    });
+  }
+  api.use("*", async (c, next) => {
+    const token = getCookie(c, "session");
+    const user = token ? await repo.session(tokenHash(token)) : undefined;
+    if (!user) return c.json({ error: "请先登录" }, 401);
+    c.set("user", user);
+    await next();
+  });
+  api.get("/auth/me", (c) => c.json({ user: c.get("user") }));
+  api.post("/auth/logout", async (c) => {
+    await repo.deleteSession(tokenHash(getCookie(c, "session")!));
+    deleteCookie(c, "session", { path: "/" });
+    return c.json({ ok: true });
+  });
+  mountQuestions(api, questions, repo);
+  mountPractice(api, practice, questions);
+  api.get("/projects", async (c) => {
+    const userId = c.get("user").id;
+    const items = await questions.list(userId);
+    return c.json(
+      (await repo.projects(userId)).map((project) => ({
+        ...project,
+        questionCount: items.filter((q) => q.bankId === project.id).length,
+      })),
+    );
+  });
+  api.post("/projects", async (c) =>
+    c.json(
+      await service.createProject(c.get("user").id, await c.req.json()),
+      201,
+    ),
+  );
+  api.patch("/projects/:id", async (c) =>
+    c.json(
+      await service.updateProject(
+        c.get("user").id,
+        c.req.param("id"),
+        await c.req.json(),
+      ),
+    ),
+  );
+  api.delete("/projects/:id", async (c) => {
+    const userId = c.get("user").id;
+    if (!(await repo.project(userId, c.req.param("id"))))
+      throw new InputError("项目不存在", 404);
+    await questions.removeBank(userId, c.req.param("id"));
+    await repo.deleteProject(userId, c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  api.notFound((c) => c.json({ error: "接口不存在" }, 404));
+  return api;
+}

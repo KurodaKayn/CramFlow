@@ -1,0 +1,168 @@
+import { randomUUID, randomInt } from "node:crypto";
+import type { QuestionInput } from "@cramflow/shared";
+import type { PracticeRepository } from "../repositories/mysql/practice";
+import type { QuestionRepository } from "../repositories/mysql/questions";
+import { InputError } from "./workspace";
+
+type Snapshot = QuestionInput & { id: string; bankId: string };
+export type Practice = {
+  id: string;
+  bankId: string;
+  questions: Snapshot[];
+  cursor: number;
+  createdAt: string;
+  results: Record<
+    string,
+    {
+      answer: string[];
+      correct: boolean;
+      blanks: boolean[];
+      rating: number;
+      at: string;
+    }
+  >;
+};
+function startInput(input: unknown) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new InputError("练习参数无效");
+  const value = input as Record<string, unknown>;
+  if (
+    typeof value.bankId !== "string" ||
+    !value.bankId ||
+    !Array.isArray(value.ids) ||
+    value.ids.length < 1 ||
+    value.ids.length > 500 ||
+    value.ids.some((id) => typeof id !== "string")
+  )
+    throw new InputError("练习参数无效");
+  return {
+    bankId: value.bankId,
+    ids: value.ids as string[],
+    shuffle: value.shuffle === true,
+    shuffleOptions: value.shuffleOptions === true,
+  };
+}
+function submissionInput(input: unknown) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new InputError("作答参数无效");
+  const value = input as Record<string, unknown>;
+  if (
+    typeof value.questionId !== "string" ||
+    !Array.isArray(value.answer) ||
+    value.answer.length > 100 ||
+    value.answer.some((answer) => typeof answer !== "string")
+  )
+    throw new InputError("作答参数无效");
+  const rating = value.rating;
+  if (
+    rating !== undefined &&
+    (!Number.isInteger(rating) ||
+      (rating as number) < 1 ||
+      (rating as number) > 4)
+  )
+    throw new InputError("作答参数无效");
+  return {
+    questionId: value.questionId,
+    answer: value.answer as string[],
+    rating: rating as number | undefined,
+  };
+}
+function shuffled<T>(values: T[]) {
+  const result = [...values];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+export function grade(
+  question: QuestionInput,
+  answer: string[],
+  rating?: number,
+) {
+  if (question.type === "简答题") {
+    if (!rating) throw new InputError("请选择四档自评");
+    return { correct: rating >= 3, blanks: [], rating };
+  }
+  const blanks =
+    question.type === "填空题"
+      ? question.answer.map(
+          (value, index) => value.trim() === answer[index]?.trim(),
+        )
+      : [];
+  const correct =
+    question.type === "填空题"
+      ? blanks.every(Boolean) && answer.length === question.answer.length
+      : answer.length === question.answer.length &&
+        new Set(answer).size === answer.length &&
+        answer.every((value) => question.answer.includes(value));
+  return { correct, blanks, rating: correct ? 3 : 1 };
+}
+export function practiceService(
+  repo: PracticeRepository,
+  questions: QuestionRepository,
+) {
+  return {
+    async start(userId: string, input: unknown) {
+      const config = startInput(input);
+      const all = await questions.list(userId);
+      let snapshots: Snapshot[] = [];
+      for (const id of [...new Set(config.ids)]) {
+        const question = all.find(
+          (q) => q.id === id && q.bankId === config.bankId,
+        );
+        if (!question) throw new InputError("题目不存在", 404);
+        snapshots.push(structuredClone(question));
+      }
+      if (config.shuffle) snapshots = shuffled(snapshots);
+      if (config.shuffleOptions)
+        snapshots = snapshots.map((q) => {
+          if (q.type !== "单选题" && q.type !== "多选题") return q;
+          const order = shuffled(q.options.map((_, i) => i));
+          return {
+            ...q,
+            options: order.map((i) => q.options[i]),
+            answer: q.answer.map((a) =>
+              String.fromCharCode(65 + order.indexOf(a.charCodeAt(0) - 65)),
+            ),
+          };
+        });
+      const session: Practice = {
+        id: randomUUID(),
+        bankId: config.bankId,
+        questions: snapshots,
+        cursor: 0,
+        results: {},
+        createdAt: new Date().toISOString(),
+      };
+      await repo.create(userId, session);
+      return session;
+    },
+    async submit(userId: string, id: string, input: unknown) {
+      const { questionId, answer, rating } = submissionInput(input);
+      const session = await repo.change(userId, id, (s) => {
+        if (s.results[questionId]) return;
+        const question = s.questions[s.cursor];
+        if (!question || question.id !== questionId)
+          throw new InputError("请按当前题序提交", 409);
+        s.results[questionId] = {
+          answer,
+          ...grade(question, answer, rating),
+          at: new Date().toISOString(),
+        };
+      });
+      if (!session) throw new InputError("练习不存在", 404);
+      return session;
+    },
+    async next(userId: string, id: string, questionId: unknown) {
+      if (typeof questionId !== "string")
+        throw new InputError("需要当前题目 ID");
+      const session = await repo.change(userId, id, (s) => {
+        if (s.questions[s.cursor]?.id === questionId && s.results[questionId])
+          s.cursor++;
+      });
+      if (!session) throw new InputError("练习不存在", 404);
+      return session;
+    },
+  };
+}

@@ -1,4 +1,6 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { useAuthStore } from "@/model/auth";
+import { Navigate, Route, Routes, Outlet } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AssistantPage } from "@/pages/AssistantPage";
 import { AuthPage } from "@/pages/AuthPage";
@@ -15,11 +17,20 @@ import { PlanPage } from "@/pages/PlanPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { TodayPage } from "@/pages/TodayPage";
 
+function RequireAuth() {
+  const user = useAuthStore((state) => state.user);
+  return user ? <Outlet /> : <Navigate to="/login" replace />;
+}
+
 export default function App() {
+  const ready = useAuthStore((state) => state.ready);
+  useEffect(() => { void useAuthStore.getState().load(); }, []);
+  if (!ready) return <div className="p-8 text-sm text-muted-foreground">正在加载学习空间…</div>;
   return (
     <Routes>
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route element={<RequireAuth />}>
       <Route element={<DashboardLayout />}>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
@@ -37,6 +48,7 @@ export default function App() {
         <Route path="/assistant" element={<AssistantPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Route>
       </Route>
     </Routes>
   );

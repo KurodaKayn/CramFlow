@@ -1,0 +1,346 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createDatabase } from "../libs/database";
+import { migrate, workspaceRepository } from "../repositories/mysql/workspace";
+import {
+  migrateQuestions,
+  questionRepository,
+} from "../repositories/mysql/questions";
+import { createApi } from "./api";
+import {
+  migratePractice,
+  practiceRepository,
+} from "../repositories/mysql/practice";
+import { grade } from "../services/practice";
+import { previewQuestions, questionSchema } from "@cramflow/shared";
+import {
+  hashPassword,
+  verifyPassword,
+  credentials,
+} from "../services/workspace";
+
+test("密码加盐哈希及边界校验", async () => {
+  const hash = await hashPassword("test-password");
+  assert.notEqual(hash, await hashPassword("test-password"));
+  assert.equal(await verifyPassword("test-password", hash), true);
+  assert.equal(await verifyPassword("wrong-password", hash), false);
+  assert.throws(() =>
+    credentials({ email: "invalid", password: "12345678" }, false),
+  );
+});
+
+test("导入 JSON/CSV 校验与精确去重", () => {
+  const q = {
+    type: "单选题",
+    stem: "题目",
+    options: ["甲", "乙"],
+    answer: ["A"],
+  };
+  const preview = previewQuestions(
+    JSON.stringify([q, q, { ...q, answer: ["Z"] }]),
+    "json",
+  );
+  assert.equal(preview[0].duplicate, false);
+  assert.equal(preview[1].duplicate, true);
+  assert.ok(preview[2].errors.length);
+  assert.equal(
+    previewQuestions(JSON.stringify([q]), "json", [questionSchema.parse(q)])[0]
+      .duplicate,
+    true,
+  );
+  const csv = 'type,stem,options,answer\n单选题,"含逗号,换行\n题干",甲|乙,A';
+  assert.equal(
+    previewQuestions(csv, "csv")[0].question?.stem,
+    "含逗号,换行\n题干",
+  );
+  assert.throws(() => previewQuestions("{}", "json"));
+  assert.throws(() => previewQuestions("[]", "json"));
+});
+
+test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号隔离", async () => {
+  const db = createDatabase();
+  const suffix = randomUUID();
+  const emails = [`mvp-a-${suffix}@example.com`, `mvp-b-${suffix}@example.com`];
+  const repo = workspaceRepository(db);
+  const app = createApi(repo, questionRepository(db), practiceRepository(db));
+  const call = (path: string, method = "GET", body?: unknown, cookie = "") =>
+    app.request(`/api${path}`.replace("/api", ""), {
+      method,
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  try {
+    await migrate(db);
+    await migrateQuestions(db);
+    await migratePractice(db);
+    assert.equal((await call("/projects")).status, 401);
+    const a = await call("/auth/register", "POST", {
+      email: emails[0],
+      password: "test-password",
+      name: "测试 A",
+    });
+    assert.equal(a.status, 200);
+    const cookieA = a.headers.get("set-cookie")!.split(";")[0];
+    assert.match(a.headers.get("set-cookie")!, /HttpOnly/i);
+    const b = await call("/auth/register", "POST", {
+      email: emails[1],
+      password: "test-password",
+      name: "测试 B",
+    });
+    assert.equal(b.status, 200);
+    const cookieB = b.headers.get("set-cookie")!.split(";")[0];
+    assert.equal(
+      (
+        await call("/auth/register", "POST", {
+          email: emails[0],
+          password: "test-password",
+          name: "重复",
+        })
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await call("/auth/login", "POST", {
+          email: emails[0],
+          password: "wrong-password",
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await call("/auth/login", "POST", {
+          email: emails[0],
+          password: "test-password",
+        })
+      ).status,
+      200,
+    );
+    const created = await call(
+      "/projects",
+      "POST",
+      { name: "持久化测试", description: "描述" },
+      cookieA,
+    );
+    assert.equal(created.status, 201);
+    const project = (await created.json()) as { id: string; examDate: string };
+    assert.equal(project.examDate, "");
+    assert.deepEqual(
+      await (await call("/projects", "GET", undefined, cookieB)).json(),
+      [],
+    );
+    assert.equal(
+      (
+        await call(
+          `/projects/${project.id}`,
+          "PATCH",
+          { name: "越权" },
+          cookieB,
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (await call(`/projects/${project.id}`, "DELETE", {}, cookieB)).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(
+          `/projects/${project.id}`,
+          "PATCH",
+          { name: "更新成功" },
+          cookieA,
+        )
+      ).status,
+      200,
+    );
+    const samples = [
+      { type: "单选题", stem: "单选", options: ["甲", "乙"], answer: ["A"] },
+      {
+        type: "多选题",
+        stem: "多选",
+        options: ["甲", "乙", "丙"],
+        answer: ["A", "C"],
+      },
+      { type: "判断题", stem: "判断", options: [], answer: ["正确"] },
+      { type: "填空题", stem: "填空", options: [], answer: ["甲", "乙"] },
+      { type: "简答题", stem: "简答", options: [], answer: ["参考，完整答案"] },
+    ];
+    const imported = await call(
+      `/projects/${project.id}/questions`,
+      "POST",
+      samples,
+      cookieA,
+    );
+    assert.deepEqual(await imported.json(), { imported: 5, skipped: 0 });
+    assert.deepEqual(
+      await (
+        await call(
+          `/projects/${project.id}/questions`,
+          "POST",
+          samples,
+          cookieA,
+        )
+      ).json(),
+      { imported: 0, skipped: 5 },
+    );
+    assert.equal(
+      (
+        await call(
+          `/projects/${project.id}/questions`,
+          "POST",
+          samples,
+          cookieB,
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(
+          `/projects/${project.id}/questions`,
+          "POST",
+          [{ ...samples[0], answer: ["Z"] }],
+          cookieA,
+        )
+      ).status,
+      400,
+    );
+    const listed = (await (
+      await call("/questions", "GET", undefined, cookieA)
+    ).json()) as { id: string; stem: string }[];
+    assert.equal(listed.length, 5);
+    assert.deepEqual(
+      await (await call("/questions", "GET", undefined, cookieB)).json(),
+      [],
+    );
+    assert.equal(
+      (await call(`/questions/${listed[0].id}`, "PATCH", samples[0], cookieB))
+        .status,
+      404,
+    );
+    assert.equal(
+      (await call(`/questions/${listed[0].id}`, "DELETE", {}, cookieB)).status,
+      404,
+    );
+    const started = await call(
+      "/practice",
+      "POST",
+      {
+        bankId: project.id,
+        ids: listed.map((q) => q.id),
+        shuffleOptions: true,
+      },
+      cookieA,
+    );
+    assert.equal(started.status, 201);
+    const practice = (await started.json()) as {
+      id: string;
+      questions: { id: string; type: string; answer: string[] }[];
+    };
+    assert.equal(
+      (
+        await call(
+          `/practice/${practice.id}/answer`,
+          "POST",
+          { questionId: practice.questions[0].id, answer: [] },
+          cookieB,
+        )
+      ).status,
+      404,
+    );
+    for (const q of practice.questions) {
+      const input = {
+        questionId: q.id,
+        answer: q.answer,
+        rating: q.type === "简答题" ? 3 : undefined,
+      };
+      const first = await (
+        await call(`/practice/${practice.id}/answer`, "POST", input, cookieA)
+      ).json();
+      const again = await (
+        await call(
+          `/practice/${practice.id}/answer`,
+          "POST",
+          { ...input, answer: ["wrong"] },
+          cookieA,
+        )
+      ).json();
+      assert.deepEqual(again, first);
+      await call(
+        `/practice/${practice.id}/next`,
+        "POST",
+        { questionId: q.id },
+        cookieA,
+      );
+      await call(
+        `/practice/${practice.id}/next`,
+        "POST",
+        { questionId: q.id },
+        cookieA,
+      );
+    }
+    const saved = await practiceRepository(db).list(
+      (await repo.userByEmail(emails[0]))!.id,
+    );
+    assert.equal(saved[0].cursor, 5);
+    assert.equal(
+      Object.values(saved[0].results).filter((r) => r.correct).length,
+      5,
+    );
+    const blank = questionSchema.parse(samples[3]);
+    assert.deepEqual(grade(blank, ["甲", "错"]).blanks, [true, false]);
+    assert.equal(
+      grade(questionSchema.parse(samples[1]), ["A", "A"]).correct,
+      false,
+    );
+    assert.throws(() => grade(questionSchema.parse(samples[4]), ["answer"]));
+    const secondDb = createDatabase();
+    try {
+      assert.equal(
+        (
+          await workspaceRepository(secondDb).projects(
+            (await repo.userByEmail(emails[0]))!.id,
+          )
+        )[0].name,
+        "更新成功",
+      );
+    } finally {
+      await secondDb.end();
+    }
+    assert.equal(
+      (await call(`/projects/${project.id}`, "DELETE", {}, cookieA)).status,
+      200,
+    );
+    assert.deepEqual(
+      await (await call("/projects", "GET", undefined, cookieA)).json(),
+      [],
+    );
+    assert.deepEqual(
+      await (await call("/questions", "GET", undefined, cookieA)).json(),
+      [],
+    );
+    assert.equal((await call("/auth/logout", "POST", {}, cookieA)).status, 200);
+    assert.equal(
+      (await call("/auth/me", "GET", undefined, cookieA)).status,
+      401,
+    );
+  } finally {
+    for (const email of emails) {
+      const user = await repo.userByEmail(email);
+      if (user) {
+        await db.execute("DELETE FROM practice_sessions WHERE user_id = ?", [
+          user.id,
+        ]);
+        await db.execute("DELETE FROM questions WHERE user_id = ?", [user.id]);
+        await db.execute("DELETE FROM projects WHERE user_id = ?", [user.id]);
+        await db.execute("DELETE FROM sessions WHERE user_id = ?", [user.id]);
+        await db.execute("DELETE FROM users WHERE id = ?", [user.id]);
+      }
+    }
+    await db.end();
+  }
+});

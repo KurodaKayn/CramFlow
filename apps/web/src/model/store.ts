@@ -1,12 +1,11 @@
 import { create } from "zustand";
 import {
-  initialBanks,
-  initialPlanDays,
-  initialQuestions,
   type Bank,
   type PlanDay,
   type Question,
 } from "@/model/mock-data";
+
+import { api } from "@/features/api";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -20,13 +19,14 @@ interface AppState {
   wrongThreshold: number;
   dailyMinutes: number;
   targetScore: number;
-  addBank: (bank: Bank) => void;
-  updateBank: (id: string, patch: Partial<Bank>) => void;
-  deleteBank: (id: string) => void;
-  addQuestion: (question: Question) => void;
-  updateQuestion: (id: string, patch: Partial<Question>) => void;
-  deleteQuestion: (id: string) => void;
-  importQuestions: (questions: Question[]) => void;
+  loadProjects: () => Promise<void>;
+  addBank: (bank: Bank) => Promise<void>;
+  updateBank: (id: string, patch: Partial<Bank>) => Promise<void>;
+  deleteBank: (id: string) => Promise<void>;
+  addQuestion: (question: Question) => Promise<void>;
+  updateQuestion: (id: string, patch: Partial<Question>) => Promise<void>;
+  deleteQuestion: (id: string) => Promise<void>;
+  importQuestions: (questions: Question[]) => Promise<{ imported: number; skipped: number }>;
   setPlanDays: (days: PlanDay[]) => void;
   setTheme: (theme: ThemeMode) => void;
   setFontScale: (scale: number) => void;
@@ -37,64 +37,50 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
-  banks: initialBanks,
-  questions: initialQuestions,
-  planDays: initialPlanDays,
+  banks: [],
+  questions: [],
+  planDays: [],
+  loadProjects: async () => {
+    const [banks, questions] = await Promise.all([api<Bank[]>("/projects"), api<Question[]>("/questions")]);
+    set({ banks, questions, planDays: [] });
+  },
   theme: "light",
   fontScale: 100,
   reduceMotion: false,
   wrongThreshold: 2,
   dailyMinutes: 45,
   targetScore: 88,
-  addBank: (bank) => set((state) => ({ banks: [...state.banks, bank] })),
-  updateBank: (id, patch) =>
-    set((state) => ({
-      banks: state.banks.map((bank) =>
-        bank.id === id ? { ...bank, ...patch } : bank,
-      ),
-    })),
-  deleteBank: (id) =>
-    set((state) => ({
-      banks: state.banks.filter((bank) => bank.id !== id),
-      questions: state.questions.filter((question) => question.bankId !== id),
-    })),
-  addQuestion: (question) =>
-    set((state) => ({
-      questions: [question, ...state.questions],
-      banks: state.banks.map((bank) =>
-        bank.id === question.bankId
-          ? { ...bank, questionCount: bank.questionCount + 1 }
-          : bank,
-      ),
-    })),
-  updateQuestion: (id, patch) =>
-    set((state) => ({
-      questions: state.questions.map((question) =>
-        question.id === id ? { ...question, ...patch } : question,
-      ),
-    })),
-  deleteQuestion: (id) =>
-    set((state) => {
-      const target = state.questions.find((question) => question.id === id);
-      return {
-        questions: state.questions.filter((question) => question.id !== id),
-        banks: state.banks.map((bank) =>
-          bank.id === target?.bankId
-            ? { ...bank, questionCount: Math.max(0, bank.questionCount - 1) }
-            : bank,
-        ),
-      };
-    }),
-  importQuestions: (questions) =>
-    set((state) => ({
-      questions: [...state.questions, ...questions],
-      banks: state.banks.map((bank) => ({
-        ...bank,
-        questionCount:
-          bank.questionCount +
-          questions.filter((question) => question.bankId === bank.id).length,
-      })),
-    })),
+  addBank: async (input) => {
+    const bank = await api<Bank>("/projects", "POST", input);
+    set((state) => ({ banks: [...state.banks, bank] }));
+  },
+  updateBank: async (id, patch) => {
+    const updated = await api<Bank>(`/projects/${id}`, "PATCH", patch);
+    set((state) => ({ banks: state.banks.map((bank) => bank.id === id ? updated : bank) }));
+  },
+  deleteBank: async (id) => {
+    await api(`/projects/${id}`, "DELETE", {});
+    set((state) => ({ banks: state.banks.filter((bank) => bank.id !== id), questions: state.questions.filter((q) => q.bankId !== id) }));
+  },
+  addQuestion: async (question) => {
+    const result = await api<{ imported: number }>(`/projects/${question.bankId}/questions`, "POST", [question]);
+    if (!result.imported) throw new Error("项目内已有完全相同的题目");
+    await useAppStore.getState().loadProjects();
+  },
+  updateQuestion: async (id, patch) => {
+    const old = useAppStore.getState().questions.find((q) => q.id === id)!;
+    await api(`/questions/${id}`, "PATCH", { ...old, ...patch });
+    await useAppStore.getState().loadProjects();
+  },
+  deleteQuestion: async (id) => {
+    await api(`/questions/${id}`, "DELETE", {});
+    await useAppStore.getState().loadProjects();
+  },
+  importQuestions: async (questions) => {
+    const result = await api<{ imported: number; skipped: number }>(`/projects/${questions[0].bankId}/questions`, "POST", questions);
+    await useAppStore.getState().loadProjects();
+    return result;
+  },
   setPlanDays: (planDays) => set({ planDays }),
   setTheme: (theme) => set({ theme }),
   setFontScale: (fontScale) => set({ fontScale }),

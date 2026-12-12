@@ -41,7 +41,9 @@ export function BankOverviewPage() {
   const questions = allQuestions.filter(
     (question) => question.bankId === bankId,
   );
-  const [memory, setMemory] = useState<{
+  const [response, setResponse] = useState<{
+    date: string;
+    bankId: string;
     currentRetention: number;
     examRetention: number;
     studied: number;
@@ -49,17 +51,19 @@ export function BankOverviewPage() {
   } | null>(null);
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const [at, setAt] = useState(today);
+  const memory =
+    response?.date === at && response.bankId === bankId ? response : null;
   const [error, setError] = useState("");
   useEffect(() => {
     if (!bankId || !at) return;
     let active = true;
     async function load() {
       try {
-        const result = await api<typeof memory>(
+        const result = await api<NonNullable<typeof response>>(
           `/projects/${bankId}/memory?at=${at}`,
         );
         if (active) {
-          setMemory(result);
+          setResponse({ ...result, date: at, bankId: bankId! });
           setError("");
         }
       } catch (failure) {
@@ -245,6 +249,11 @@ export function BankOverviewPage() {
                 min={0}
                 max={Math.max(
                   90,
+                  Math.ceil(
+                    (new Date(at || today).getTime() -
+                      new Date(today).getTime()) /
+                      86400000,
+                  ),
                   Math.ceil(
                     (new Date(examDate || today).getTime() -
                       new Date(today).getTime()) /

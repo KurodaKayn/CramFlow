@@ -116,7 +116,12 @@ export function createApi(
     const items = (await questions.list(userId)).filter(
       (question) => question.bankId === c.req.param("id"),
     );
-    const at = new Date(c.req.query("at") ?? new Date().toISOString());
+    const requestedAt = c.req.query("at");
+    const at = new Date(
+      requestedAt && /^\d{4}-\d{2}-\d{2}$/.test(requestedAt)
+        ? `${requestedAt}T23:59:59.999Z`
+        : (requestedAt ?? new Date().toISOString()),
+    );
     if (Number.isNaN(at.getTime())) throw new InputError("日期格式无效");
     return c.json(
       memoryStats(

@@ -22,7 +22,8 @@ export function memoryStats(
   const reviews = new Map<string, MemoryReview[]>();
   for (const session of sessions) {
     for (const [questionId, result] of Object.entries(session.results)) {
-      if (!questionIds.includes(questionId)) continue;
+      if (!questionIds.includes(questionId) || new Date(result.at) > at)
+        continue;
       const list = reviews.get(questionId) ?? [];
       list.push({ at: result.at, rating: result.rating as 1 | 2 | 3 | 4 });
       reviews.set(questionId, list);
@@ -53,7 +54,10 @@ export function memoryStats(
     accuracy: (() => {
       const results = sessions.flatMap((session) =>
         Object.entries(session.results)
-          .filter(([id]) => questionIds.includes(id))
+          .filter(
+            ([id, result]) =>
+              questionIds.includes(id) && new Date(result.at) <= at,
+          )
           .map(([, result]) => result),
       );
       return results.length

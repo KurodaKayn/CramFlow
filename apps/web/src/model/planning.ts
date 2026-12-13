@@ -85,6 +85,7 @@ export function plan(
       return {
         id: b.id,
         score: Math.round(score),
+        targetDate: dateKey(target),
         completed: completed.filter((q) => q.bankId === b.id).length,
         candidates,
       };
@@ -106,12 +107,15 @@ export function plan(
       day,
       queue,
       completed: completed.length,
-      projects: projects.map(({ id, score, completed, candidates }) => ({
-        id,
-        score,
-        completed,
-        remaining: candidates.filter((q) => selected.has(q.id)).length,
-      })),
+      projects: projects.map(
+        ({ id, score, completed, candidates, targetDate }) => ({
+          targetDate,
+          id,
+          score,
+          completed,
+          remaining: candidates.filter((q) => selected.has(q.id)).length,
+        }),
+      ),
     };
   });
 }

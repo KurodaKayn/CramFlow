@@ -189,9 +189,9 @@ function Week() {
           const stop = days.find((d) => d.day === b.examDate) ?? days[span];
           return (
             <span key={b.id}>
-              {b.name} · {stop.day}{" "}
-              {stop.day === b.examDate ? "考期" : "目标时点"}预测{" "}
-              {stop.projects[i].score} 分
+              {b.name} · {stop.projects[i].targetDate}{" "}
+              {stop.projects[i].targetDate === b.examDate ? "考期" : "目标时点"}
+              预测 {stop.projects[i].score} 分
             </span>
           );
         })}

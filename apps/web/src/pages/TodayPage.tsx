@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarDays, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -10,15 +10,31 @@ import type { Question } from "@/model/mock-data";
 export function TodayPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { banks, questions, dailyMinutes, loadProjects } = useAppStore();
-  const [plan] = usePlan();
+  const { banks, questions, dailyMinutes, refresh, loadQuestions } =
+    useAppStore();
+  const { data: planDays } = usePlan();
+  const today = planDays?.[0];
   const [active, start] = useState<Question[]>([]);
   const [error, setError] = useState("");
   const byId = new Map(questions.map((q) => [q.id, q]));
-  const queue = plan.queue.map((q) => byId.get(q.id)!);
-  async function refresh() {
+  // 题目按需加载：只拉需要的题干内容，计划本身来自服务端
+  const rows = (today?.queue ?? []).flatMap((item) => {
+    const question = byId.get(item.id);
+    return question ? [{ question, isNew: item.isNew }] : [];
+  });
+  const queue = rows.map((row) => row.question);
+  useEffect(() => {
+    void (async () => {
+      try {
+        await loadQuestions();
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    })();
+  }, [loadQuestions]);
+  async function refreshPlan() {
     try {
-      await loadProjects();
+      await refresh();
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -33,7 +49,7 @@ export function TodayPage() {
         questions={active}
         title={t("study.today.sessionTitle")}
         subtitle={t("study.today.sessionSubtitle", { n: active.length })}
-        onExit={refresh}
+        onExit={refreshPlan}
       />
     );
   return (
@@ -41,7 +57,7 @@ export function TodayPage() {
       <PageHeader
         title={t("study.today.title")}
         description={t("study.today.description", {
-          day: plan.day,
+          day: today?.day ?? "",
           minutes: dailyMinutes,
         })}
         actions={
@@ -52,7 +68,7 @@ export function TodayPage() {
         }
       />
       {error ? (
-        <Button onClick={refresh}>
+        <Button onClick={refreshPlan}>
           {t("study.today.errorRetry", { error })}
         </Button>
       ) : (
@@ -60,7 +76,7 @@ export function TodayPage() {
           <section className="bg-muted p-6 rounded-lg">
             <p className="text-xs">
               {t("study.today.progress", {
-                done: plan.completed,
+                done: today?.completed ?? 0,
                 minutes: Math.ceil(queue.length * 1.5),
               })}
             </p>
@@ -68,7 +84,7 @@ export function TodayPage() {
               {queue.length
                 ? t("study.today.queueHeading", {
                     n: queue.length,
-                    fresh: plan.queue.filter((q) => q.isNew).length,
+                    fresh: rows.filter((row) => row.isNew).length,
                   })
                 : t("study.today.emptyQueue")}
             </h2>
@@ -79,17 +95,20 @@ export function TodayPage() {
               </Button>
               <Button
                 variant="outline"
-                disabled={!plan.queue.some((q) => !q.isNew)}
+                disabled={!rows.some((row) => !row.isNew)}
                 onClick={() =>
-                  start(queue.filter((_, i) => !plan.queue[i].isNew))
+                  start(
+                    rows.flatMap((row) => (row.isNew ? [] : [row.question])),
+                  )
                 }
               >
                 {t("study.today.reviewOnly")}
               </Button>
             </div>
           </section>
-          {plan.projects.map((p) => {
-            const b = banks.find((b) => b.id === p.id)!;
+          {(today?.projects ?? []).map((p) => {
+            const b = banks.find((bank) => bank.id === p.id);
+            if (!b) return null;
             return (
               <div
                 key={p.id}

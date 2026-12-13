@@ -13,9 +13,12 @@ import { useAppStore } from "@/model/store";
 import type { Question } from "@/model/mock-data";
 export function AssistantPage() {
   const { t } = useTranslation();
-  const { questions, owner } = useAppStore();
+  const { questions, owner, loadQuestions } = useAppStore();
   const [params, setParams] = useSearchParams();
   const q = questions.find((q) => q.id === params.get("question"));
+  useEffect(() => {
+    void loadQuestions();
+  }, [loadQuestions]);
   return (
     <section className="mx-auto max-w-3xl text-sm">
       <select

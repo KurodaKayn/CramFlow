@@ -1,41 +1,21 @@
-import { useMemo, useState, useEffect } from "react";
-import { plan, type Activity, dateKey } from "./planning";
-export function usePlan(days = 1) {
-  const { banks, questions, activity, dailyMinutes, moves } = useAppStore();
-  const [day, setDay] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const now = new Date();
-      if (dateKey(now) !== dateKey(day)) setDay(now);
-    }, 30000);
-    return () => clearInterval(timer);
-  }, [day]);
-  return useMemo(
-    () =>
-      plan(
-        banks,
-        questions,
-        activity,
-        dailyMinutes,
-        moves,
-        days,
-        new Date(
-          activity.reduce(
-            (t, r) => Math.max(t, Date.parse(r.at)),
-            day.getTime(),
-          ),
-        ),
-      ),
-    [banks, questions, activity, dailyMinutes, moves, days, day],
-  );
-}
+import { useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
-import { type Bank, type PlanDay, type Question } from "@/model/mock-data";
-
+import type { Bank, PlanDay, Question } from "@/model/mock-data";
 import { api } from "@/lib/api";
 import { applyLanguage, currentLanguage, type Language } from "@/lib/i18n";
 import { localDb, queueSignature, type PendingMutation } from "@/lib/local-db";
+import { planQuery } from "@/lib/queries";
+import { queryClient } from "@/lib/query-client";
 import { syncQueue } from "@/lib/sync";
+import type { Activity } from "./planning";
+
+// 计划在服务端按全量作答历史推演，前端只传本地偏好（时长、手动排期）
+export function usePlan(days = 1) {
+  const owner = useAppStore((state) => state.owner);
+  const dailyMinutes = useAppStore((state) => state.dailyMinutes);
+  const moves = useAppStore((state) => state.moves);
+  return useQuery(planQuery(owner, days, dailyMinutes, moves));
+}
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -63,6 +43,7 @@ interface AppState {
   move: (moves: Record<string, string>) => void;
   loadProjects: (owner?: string) => Promise<void>;
   loadQuestions: () => Promise<void>;
+  refresh: () => Promise<void>;
   addBank: (bank: Bank) => Promise<void>;
   updateBank: (id: string, patch: Partial<Bank>) => Promise<void>;
   deleteBank: (id: string) => Promise<void>;
@@ -181,6 +162,8 @@ async function refreshFromServer(
     // 事务内发现队列在取数后又变了，放弃本轮写入
     if (!written) return;
     useAppStore.setState(merged);
+    // 作答历史或题目变了，服务端计划需要重新推演
+    void queryClient.invalidateQueries({ queryKey: ["plan"] });
   } catch (error) {
     if (throwOnError) throw error;
   }
@@ -270,6 +253,11 @@ export const useAppStore = create<AppState>((set) => ({
     const merged = mergeEntities(server, useAppStore.getState().questions, ops);
     await localDb.replaceQuestions(owner, merged);
     useAppStore.setState({ questions: merged });
+  },
+  // 练习结算后需要等服务端把新的作答写进 activity，再做页面级刷新
+  refresh: async () => {
+    const owner = requireOwner(useAppStore.getState().owner);
+    await refreshFromServer(owner, true);
   },
   theme: "light",
   language: currentLanguage(),

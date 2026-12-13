@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
 import {
   activityQuery,
+  planQuery,
   preferencesQuery,
   projectsQuery,
   queryKeys,
@@ -36,4 +37,29 @@ test("each query hits its own endpoint", async () => {
   expect(api).toHaveBeenNthCalledWith(2, "/questions");
   expect(api).toHaveBeenNthCalledWith(3, "/activity");
   expect(api).toHaveBeenNthCalledWith(4, "/preferences");
+});
+
+test("the plan key covers every simulation input", () => {
+  const base = queryKeys.plan("user-a", 7, 45, { q1: "2026-12-20" });
+  expect(base).not.toEqual(
+    queryKeys.plan("user-b", 7, 45, { q1: "2026-12-20" }),
+  );
+  expect(base).not.toEqual(
+    queryKeys.plan("user-a", 8, 45, { q1: "2026-12-20" }),
+  );
+  expect(base).not.toEqual(
+    queryKeys.plan("user-a", 7, 90, { q1: "2026-12-20" }),
+  );
+  expect(base).not.toEqual(queryKeys.plan("user-a", 7, 45, {}));
+  expect(planQuery("", 1, 45, {}).enabled).toBe(false);
+});
+
+test("the plan query posts its simulation inputs", async () => {
+  const moves = { q1: "2026-12-20" };
+  await planQuery("user-a", 7, 45, moves).queryFn!({} as never);
+  expect(api).toHaveBeenLastCalledWith("/plan", "POST", {
+    days: 7,
+    minutes: 45,
+    moves,
+  });
 });

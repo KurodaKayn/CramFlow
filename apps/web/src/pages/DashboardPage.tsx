@@ -29,12 +29,15 @@ import { after, dateKey } from "@/model/planning";
 export function DashboardPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { banks, questions, activity } = useAppStore();
-  const [today] = usePlan();
+  const { banks, activity } = useAppStore();
+  const { data: planDays } = usePlan();
+  const today = planDays?.[0];
+  const [fallbackDay] = useState(() => new Date().toISOString().slice(0, 10));
+  const day = today?.day ?? fallbackDay;
   const [range, setRange] = useState(7);
-  const start = new Date(`${today.day}T12:00:00`);
+  const start = new Date(`${day}T12:00:00`);
   const next = banks
-    .filter((b) => b.examDate >= today.day)
+    .filter((b) => b.examDate >= day)
     .sort((a, b) => a.examDate.localeCompare(b.examDate))[0];
   const weighted = banks.reduce(
     (s, b) => s + b.predictedScore * b.questionCount,
@@ -55,12 +58,13 @@ export function DashboardPage() {
   const mastered = banks.reduce((s, b) => s + b.mastered, 0);
   const risk = banks.reduce((s, b) => s + b.highRisk, 0);
   const studied = new Set(activity.map((r) => r.id));
-  const fresh = questions.filter((q) => !studied.has(q.id)).length;
+  const totalQuestions = banks.reduce((s, b) => s + b.questionCount, 0);
+  const fresh = Math.max(0, totalQuestions - studied.size);
   return (
     <main className="page-enter">
       <PageHeader
         title={t("study.dashboard.title")}
-        description={today.day}
+        description={day}
         actions={
           <>
             <Button variant="outline" onClick={() => navigate("/plan")}>
@@ -79,8 +83,8 @@ export function DashboardPage() {
           icon={Target}
           label={t("study.dashboard.weightedScore")}
           value={
-            questions.length
-              ? (weighted / questions.length).toFixed(1)
+            totalQuestions
+              ? (weighted / totalQuestions).toFixed(1)
               : t("common.none")
           }
           note={t("study.dashboard.weightedNote")}
@@ -94,8 +98,10 @@ export function DashboardPage() {
         <StatCard
           icon={ListChecks}
           label={t("study.dashboard.todayQueue")}
-          value={today.queue.length}
-          note={t("study.dashboard.practicedToday", { n: today.completed })}
+          value={today?.queue.length ?? 0}
+          note={t("study.dashboard.practicedToday", {
+            n: today?.completed ?? 0,
+          })}
         />
         <StatCard
           icon={CircleAlert}
@@ -148,18 +154,18 @@ export function DashboardPage() {
         <section className="bg-muted p-5 rounded-lg">
           <h2 className="font-semibold">
             {t("study.dashboard.memoryDistribution", {
-              n: questions.length,
+              n: totalQuestions,
             })}
           </h2>
           {Object.entries({
             stable: mastered,
-            borderline: questions.length - mastered - risk - fresh,
+            borderline: totalQuestions - mastered - risk - fresh,
             high_risk: risk,
             unseen: fresh,
           }).map(([key, n]) => (
             <div className="mt-5 text-xs" key={key}>
               {t(`question.status.${key}`)} · {n}
-              <ProgressBar value={(100 * n) / (questions.length || 1)} />
+              <ProgressBar value={(100 * n) / (totalQuestions || 1)} />
             </div>
           ))}
         </section>
@@ -177,7 +183,9 @@ export function DashboardPage() {
           <BankMark name={b.name} color={b.color} />
           <span className="flex-1">{b.name}</span>
           <span>
-            {t("study.dashboard.remaining", { n: today.projects[i].remaining })}
+            {t("study.dashboard.remaining", {
+              n: today?.projects[i]?.remaining ?? 0,
+            })}
           </span>
           <span>
             {t("study.dashboard.expectedVsTarget", {

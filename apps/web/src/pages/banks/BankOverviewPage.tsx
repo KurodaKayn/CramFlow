@@ -44,7 +44,8 @@ export function BankOverviewPage() {
   const questions = allQuestions.filter(
     (question) => question.bankId === bankId,
   );
-  const progress = usePlan()[0].projects.find((p) => p.id === bankId);
+  const { data: planDays } = usePlan();
+  const progress = planDays?.[0]?.projects.find((p) => p.id === bankId);
   const ids = new Set(questions.map((q) => q.id));
   const last = useAppStore((s) => s.activity)
     .filter((r) => ids.has(r.id))

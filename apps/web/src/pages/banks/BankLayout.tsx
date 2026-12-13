@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ArrowLeft, Play, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
@@ -13,6 +14,11 @@ export function BankLayout() {
   const bank = useAppStore((state) =>
     state.banks.find((item) => item.id === bankId),
   );
+  const loadQuestions = useAppStore((state) => state.loadQuestions);
+  // 题库子页面都要读题目内容，进入项目时按需加载一次
+  useEffect(() => {
+    void loadQuestions();
+  }, [loadQuestions]);
 
   if (!bank) {
     return (

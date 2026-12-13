@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarDays, Target, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -102,12 +102,23 @@ function ProjectGoal({ bank }: { bank: Bank }) {
 
 function Week() {
   const { t } = useTranslation();
-  const { questions, banks, dailyMinutes, setDailyMinutes, moves, move } =
-    useAppStore();
+  const {
+    questions,
+    banks,
+    dailyMinutes,
+    setDailyMinutes,
+    moves,
+    move,
+    loadQuestions,
+  } = useAppStore();
   const [span, setSpan] = useState(7);
-  const days = usePlan(span + 1);
+  const { data } = usePlan(span + 1);
+  const days = data ?? [];
   const week = days.slice(0, 7);
   const stems = new Map(questions.map((q) => [q.id, q.stem]));
+  useEffect(() => {
+    void loadQuestions();
+  }, [loadQuestions]);
   return (
     <section className="mb-6 border-y py-5 text-xs">
       <div className="flex flex-wrap gap-4 items-center">
@@ -193,16 +204,18 @@ function Week() {
         </select>
         {banks.map((b, i) => {
           const stop = days.find((d) => d.day === b.examDate) ?? days[span];
+          const project = stop?.projects[i];
+          if (!stop || !project) return null;
           return (
             <span key={b.id}>
               {t("study.plan.bankPrediction", {
                 name: b.name,
-                date: stop.projects[i].targetDate,
+                date: project.targetDate,
                 kind:
-                  stop.projects[i].targetDate === b.examDate
+                  project.targetDate === b.examDate
                     ? t("study.plan.examKind.exam")
                     : t("study.plan.examKind.target"),
-                score: stop.projects[i].score,
+                score: project.score,
               })}
             </span>
           );

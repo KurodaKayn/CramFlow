@@ -7,9 +7,9 @@ import {
 import type { Practice } from "../types/practice";
 import { InputError } from "./workspace";
 
-// 计划里的“天”统一按 UTC 计算，与 /today、/projects 的既有口径保持一致。
-export function dayKey(at: Date) {
-  return at.toISOString().slice(0, 10);
+// 计划里的“天”按客户端时区切日：offset 为东区分钟数，默认 0（UTC）。
+export function dayKey(at: Date, offset = 0) {
+  return new Date(at.getTime() + offset * 60_000).toISOString().slice(0, 10);
 }
 
 function after(now: Date, days: number) {
@@ -22,6 +22,7 @@ export interface PlanOptions {
   minutes?: number;
   moves?: Record<string, string>;
   days?: number;
+  offset?: number;
   now?: Date;
 }
 
@@ -37,9 +38,10 @@ export function planDays(
   const minutes = options.minutes ?? 45;
   const moves = options.moves ?? {};
   const days = options.days ?? 1;
+  const offset = options.offset ?? 0;
   const histories = new Map<string, MemoryReview[]>();
   const done = new Set<string>();
-  const today = dayKey(now);
+  const today = dayKey(now, offset);
   for (const session of sessions) {
     for (const [id, result] of Object.entries(session.results)) {
       const at = new Date(result.at);
@@ -47,7 +49,7 @@ export function planDays(
       const history = histories.get(id) ?? [];
       history.push({ at: result.at, rating: result.rating as 1 | 2 | 3 | 4 });
       histories.set(id, history);
-      if (dayKey(at) === today) done.add(id);
+      if (dayKey(at, offset) === today) done.add(id);
     }
   }
   const items = questions.map(({ id, bankId }) => ({
@@ -66,7 +68,7 @@ export function planDays(
   const capacity = Math.floor(minutes / 1.5);
   return Array.from({ length: days }, (_, index) => {
     const at = after(now, index);
-    const day = dayKey(at);
+    const day = dayKey(at, offset);
     const completed = items.filter((item) => !index && done.has(item.id));
     const daily = groups.map((group) => {
       const target =
@@ -98,7 +100,10 @@ export function planDays(
             moves[item.id] &&
             !histories
               .get(item.id)
-              ?.some((review) => dayKey(new Date(review.at)) >= moves[item.id]);
+              ?.some(
+                (review) =>
+                  dayKey(new Date(review.at), offset) >= moves[item.id],
+              );
           return {
             id: item.id,
             bankId: item.bankId,
@@ -110,7 +115,7 @@ export function planDays(
       return {
         id: group.id,
         score: Math.round(score),
-        targetDate: dayKey(target),
+        targetDate: dayKey(target, offset),
         completed: completed.filter((item) => item.bankId === group.id).length,
         candidates,
       };
@@ -152,6 +157,7 @@ export interface PlanRequest {
   days: number;
   minutes: number;
   moves: Record<string, string>;
+  offset: number;
 }
 
 // 只接受有限范围内的参数，避免前端传入 1e9 天或负数分钟把服务端拖死
@@ -162,6 +168,7 @@ export function planRequest(input: unknown): PlanRequest {
   const days = value.days ?? 1;
   const minutes = value.minutes ?? 45;
   const moves = value.moves ?? {};
+  const offset = value.offset ?? 0;
   if (!Number.isInteger(days) || (days as number) < 1 || (days as number) > 90)
     throw new InputError("error.plan_invalid");
   if (
@@ -169,6 +176,8 @@ export function planRequest(input: unknown): PlanRequest {
     (minutes as number) < 1 ||
     (minutes as number) > 600
   )
+    throw new InputError("error.plan_invalid");
+  if (!Number.isInteger(offset) || Math.abs(offset as number) > 840)
     throw new InputError("error.plan_invalid");
   if (!moves || typeof moves !== "object" || Array.isArray(moves))
     throw new InputError("error.plan_invalid");
@@ -181,5 +190,6 @@ export function planRequest(input: unknown): PlanRequest {
     days: days as number,
     minutes: minutes as number,
     moves: moves as Record<string, string>,
+    offset: offset as number,
   };
 }

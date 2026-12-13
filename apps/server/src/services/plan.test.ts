@@ -116,8 +116,23 @@ test("projects score against the exam date or a week ahead", () => {
   assert.equal(days[0].projects[1].targetDate, "2026-12-19");
 });
 
-test("dayKey stays on UTC so it matches /today", () => {
+test("dayKey stays on UTC by default so it matches /today", () => {
   assert.equal(dayKey(new Date("2026-12-12T23:30:00Z")), "2026-12-12");
+});
+
+test("day keys follow the client timezone offset", () => {
+  const late = new Date("2026-12-12T23:30:00Z");
+  assert.equal(dayKey(late, 480), "2026-12-13");
+  assert.equal(dayKey(late, -300), "2026-12-12");
+  const days = planDays(questions(2), [{ id: "a" }], [], {
+    days: 2,
+    offset: 480,
+    now: late,
+  });
+  assert.deepEqual(
+    days.map((day) => day.day),
+    ["2026-12-13", "2026-12-14"],
+  );
 });
 
 test("planRequest defaults and rejects out-of-range input", () => {
@@ -125,19 +140,27 @@ test("planRequest defaults and rejects out-of-range input", () => {
     days: 1,
     minutes: 45,
     moves: {},
+    offset: 0,
   });
   assert.deepEqual(
-    planRequest({ days: 7, minutes: 90, moves: { q1: "2026-12-20" } }),
+    planRequest({
+      days: 7,
+      minutes: 90,
+      moves: { q1: "2026-12-20" },
+      offset: 480,
+    }),
     {
       days: 7,
       minutes: 90,
       moves: { q1: "2026-12-20" },
+      offset: 480,
     },
   );
   assert.throws(() => planRequest({ days: 0 }), /error\.plan_invalid/);
   assert.throws(() => planRequest({ days: 91 }), /error\.plan_invalid/);
   assert.throws(() => planRequest({ minutes: 0 }), /error\.plan_invalid/);
   assert.throws(() => planRequest({ minutes: 601 }), /error\.plan_invalid/);
+  assert.throws(() => planRequest({ offset: 900 }), /error\.plan_invalid/);
   assert.throws(() => planRequest({ moves: [] }), /error\.plan_invalid/);
   assert.throws(
     () => planRequest({ moves: { q1: "12/20" } }),

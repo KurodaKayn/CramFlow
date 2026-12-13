@@ -57,9 +57,14 @@ test("the plan key covers every simulation input", () => {
 test("the plan query posts its simulation inputs", async () => {
   const moves = { q1: "2026-12-20" };
   await planQuery("user-a", 7, 45, moves).queryFn!({} as never);
-  expect(api).toHaveBeenLastCalledWith("/plan", "POST", {
-    days: 7,
-    minutes: 45,
-    moves,
-  });
+  expect(api).toHaveBeenLastCalledWith(
+    "/plan",
+    "POST",
+    expect.objectContaining({
+      days: 7,
+      minutes: 45,
+      moves,
+      offset: -new Date().getTimezoneOffset(),
+    }),
+  );
 });

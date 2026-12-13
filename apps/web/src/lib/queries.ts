@@ -82,7 +82,14 @@ export function planQuery(
 ) {
   return queryOptions({
     queryKey: queryKeys.plan(owner, days, minutes, moves),
-    queryFn: () => api<PlanDay[]>("/plan", "POST", { days, minutes, moves }),
+    // 服务端按这个偏移切日，保证“今天”和用户本地日期一致
+    queryFn: () =>
+      api<PlanDay[]>("/plan", "POST", {
+        days,
+        minutes,
+        moves,
+        offset: -new Date().getTimezoneOffset(),
+      }),
     staleTime: MINUTE,
     enabled: Boolean(owner),
     placeholderData: keepPreviousData,

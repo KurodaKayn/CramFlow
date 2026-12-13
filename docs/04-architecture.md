@@ -16,9 +16,9 @@
 ### 2.1 前端（`apps/web`）
 - **构建与框架**：Vite + React 19 + TypeScript（支持纯静态构建，可直接用于 Web 部署或作为 Tauri 的 `frontendDist`）
 - **UI 与样式**：Tailwind CSS + **Base UI (`@base-ui/react`) + shadcn/ui**
-- **状态管理**：Zustand
+- **状态管理**：Zustand（UI、练习会话与临时编辑状态）+ TanStack Query（远程同步、请求去重与后台重验）
 - **数据可视化**：Recharts（趋势与遗忘衰减曲线、分布图）+ 定制 SVG（考场预期得分仪表盘）
-- **本地存储**：`IndexedDB` / `localStorage`（用于缓存题库数据、存放“本地模式”的 API Key 以及当前选用的 Key 配置）
+- **本地存储**：`IndexedDB`（`Dexie` 封装，作为本地主数据源与待同步队列）+ `localStorage`（主题、字号、动效等轻量偏好）
 
 ### 2.2 后端（`apps/server`）
 - **运行时与语言**：**Node.js 20 + TypeScript**（匹配 TRAE「一键部署」单端口单进程契约，生产环境同时托管前端 `dist/` 与 `/api/*`）
@@ -31,14 +31,54 @@
 
 ---
 
-## 3. 面向 Tauri 迁移的抽象层设计
+## 3. 前端数据层：抽象契约 + 本地优先缓存
 
-前端通过 `RuntimeAdapter` 接口隔离底层传输方式，业务 Store（如 `useQuizStore`、`useMemoryStore`）只依赖抽象接口：
+前端数据层分两部分设计：**RuntimeAdapter** 隔离底层传输方式，**Zustand + Dexie + TanStack Query** 三层协作实现本地优先读写。两层之间没有耦合，业务代码只接触抽象接口和本地状态。
 
-![RuntimeAdapter 抽象层架构](./assets/runtime-adapter.svg)
+### 3.1 抽象契约（RuntimeAdapter）
 
-- **比赛期间**：默认使用 `WebHttpAdapter` 对接独立后端 HTTP 服务，本地 `IndexedDB` / `localStorage` 负责本地缓存、本地 Key 及当前选用 Key 的偏好设置。
-- **未来迁移 Tauri 时**：只需新增 `TauriIpcAdapter` 实现相同的接口契约，前端页面与交互组件无需重写。
+前端所有数据读写与 AI 调用统一通过 `RuntimeAdapter` 接口发出，UI 组件不直接 `fetch` 或 `invoke`：
+
+![RuntimeAdapter + 本地优先缓存层架构](./assets/runtime-adapter.svg)
+
+五层自顶向下：
+
+| 层 | 组件 | 职责 |
+| --- | --- | --- |
+| 界面层 | UI Components / Pages | 渲染与交互 |
+| 内存态 | Zustand | 刷题会话、选中选项、弹窗/筛选等瞬时状态 |
+| 远程同步 | TanStack Query | 请求去重、后台重验、按 Key 精细失效 |
+| 本地持久化 | Dexie (IndexedDB) | 本地主库 + mutation_queue |
+| 抽象边界 | RuntimeAdapter → 三种适配器 | 统一契约，实现可替换 |
+
+三种适配器：
+
+- **WebHttpAdapter**：当前比赛交付形态，对接独立后端 HTTP API + MySQL。
+- **LocalStoreAdapter**：Dexie IndexedDB + localStorage，承载本地题库、mutation_queue、Key 配置。
+- **TauriIpcAdapter**（预留）：后续桌面端迁移形态，`invoke()` + 本地 SQLite。
+
+迁移 Tauri 时只需新增适配器实现，上层页面和组件零改动。
+
+### 3.2 本地优先缓存（Dexie + TanStack Query）
+
+不引入 Redis。前端以 Dexie 作为本地主数据源，TanStack Query 负责远程同步，Zustand 负责内存态。读写链路如下：
+
+![本地优先读写链路](./assets/local-first-flow.svg)
+
+**读链路（先本地，后远程）**：
+
+1. 启动时先读 Dexie 快照写入 Zustand，页面立即渲染。
+2. 首屏只加载 projects、今日计划、最近 activity 和 preferences；questions 按题库或练习按需加载，Dashboard 不全量拉取。
+3. TanStack Query 在后台静默拉取服务端最新数据（stale-while-revalidate），写回 Dexie 并更新 Zustand。
+
+**写链路（先本地提交，后台异步同步）**：
+
+1. 用户操作（答题、修改题目、调整计划）→ 立即更新 Zustand + Dexie → 追加 mutation_queue → 界面完成反馈。
+2. 增删改后只局部更新对应实体，精细失效 Query Key（如 `["questions", { bankId }]`），不再全量 reload。
+3. TanStack Mutation 异步消费 mutation_queue：成功则删除队列项；失败则保留等待重试，全局同步状态入口提示。
+4. 同一实体的连续修改在队列内合并（多次 update 合并为一次补丁，update 后紧跟 delete 则只保留 delete）。
+
+**必须等服务端确认的操作**不走乐观提交：登录注册、权限校验、AI 流式请求、OCR 识图、唯一性校验。这些直接等待服务端返回。
 
 ---
 
@@ -140,5 +180,6 @@ PORT=3000 NODE_ENV=production node apps/server/dist/serve.js
 | 命令面板与快捷键 | `cmdk`（配合 shadcn `Command`）、`react-hotkeys-hook` | `web` | 命令注册表的面板与按键绑定实现 |
 | 文件拖拽上传 | `react-dropzone` | `web` | 题库文件与 OCR 截图的拖拽上传与类型过滤 |
 | 图表 | `recharts` | `web` | 正确率趋势、遗忘衰减曲线、题型分布 |
-| 浏览器存储 | `dexie` | `web` | 封装 `IndexedDB`：本地缓存、录题草稿自动保存、本地 Key |
+| 浏览器存储 | `dexie` | `web` | 封装 `IndexedDB`：本地主数据源、待同步队列（`mutation_queue`）、录题草稿、本地 Key |
+| 远程同步与请求缓存 | `@tanstack/react-query` | `web` | 请求去重、stale-while-revalidate 后台重验、按 Key 精细失效、异步 Mutation 重试 |
 | 鉴权与加密 | Hono 内置 `hono/jwt` + `node:crypto` | `server` | JWT 签发校验（存于 `httpOnly`、`SameSite=Lax` Cookie）；`scrypt` 密码哈希；AES-256-GCM 加密远端 Key |

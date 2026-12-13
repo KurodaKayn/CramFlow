@@ -1,53 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 420" width="820" height="420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 520" width="880" height="520" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
     </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
   </defs>
 
-  <rect width="820" height="420" rx="12" fill="#f8fafc"/>
-  <text x="410" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">RuntimeAdapter 抽象层架构</text>
+  <rect width="880" height="520" rx="12" fill="#f8fafc"/>
+  <text x="440" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">前端数据层架构（RuntimeAdapter + 本地优先缓存）</text>
 
   <!-- Layer 1: UI -->
-  <rect x="230" y="56" width="360" height="48" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text x="410" y="85" text-anchor="middle" font-size="14" font-weight="600" fill="#1e293b">UI Components / Pages</text>
+  <rect x="240" y="56" width="400" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="440" y="84" text-anchor="middle" font-size="14" font-weight="600" fill="#1e293b">UI Components / Pages</text>
 
-  <line x1="410" y1="104" x2="410" y2="128" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="440" y1="100" x2="440" y2="122" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
 
   <!-- Layer 2: Zustand -->
-  <rect x="230" y="132" width="360" height="48" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
-  <text x="410" y="161" text-anchor="middle" font-size="14" font-weight="600" fill="#1d4ed8">Zustand Stores（业务状态）</text>
+  <rect x="240" y="126" width="400" height="44" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="440" y="154" text-anchor="middle" font-size="14" font-weight="600" fill="#1d4ed8">Zustand — 内存态 / 刷题会话 / UI 状态</text>
 
-  <line x1="410" y1="180" x2="410" y2="204" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="440" y1="170" x2="440" y2="192" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
 
-  <!-- Layer 3: Client Services -->
-  <rect x="200" y="208" width="420" height="52" rx="8" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
-  <text x="410" y="232" text-anchor="middle" font-size="14" font-weight="600" fill="#047857">Client Services (Repository / AI / Scheduler)</text>
-  <text x="410" y="250" text-anchor="middle" font-size="11.5" fill="#065f46">统一调用 RuntimeAdapter 契约接口</text>
+  <!-- Layer 3: TanStack Query -->
+  <rect x="240" y="196" width="400" height="44" rx="8" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="440" y="224" text-anchor="middle" font-size="14" font-weight="600" fill="#b45309">TanStack Query — 远程同步 / 请求去重 / 后台重验</text>
+
+  <line x1="440" y1="240" x2="440" y2="262" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Layer 4: Dexie + Client Services -->
+  <rect x="240" y="266" width="400" height="52" rx="8" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="440" y="290" text-anchor="middle" font-size="14" font-weight="600" fill="#047857">Dexie (IndexedDB) — 本地主库 / mutation_queue</text>
+  <text x="440" y="308" text-anchor="middle" font-size="11.5" fill="#065f46">Client Services / Repository / Scheduler 统一调用 RuntimeAdapter 契约接口</text>
 
   <!-- Branches -->
-  <path d="M 300 260 L 300 284 L 145 284 L 145 308" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <line x1="410" y1="260" x2="410" y2="308" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <path d="M 520 260 L 520 284 L 675 284 L 675 308" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M 300 318 L 300 344 L 155 344 L 155 370" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="440" y1="318" x2="440" y2="370" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M 580 318 L 580 344 L 725 344 L 725 370" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
 
   <!-- Adapter 1 -->
-  <rect x="30" y="312" width="230" height="80" rx="8" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
-  <rect x="30" y="312" width="230" height="26" rx="8" fill="#dbeafe"/>
-  <text x="145" y="330" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e40af">WebHttpAdapter</text>
-  <text x="145" y="356" text-anchor="middle" font-size="12" fill="#334155">独立后端 HTTP API</text>
-  <text x="145" y="376" text-anchor="middle" font-size="11" fill="#64748b">当前比赛 Web 交付形态</text>
+  <rect x="30" y="374" width="250" height="88" rx="8" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+  <rect x="30" y="374" width="250" height="28" rx="8" fill="#dbeafe"/>
+  <text x="155" y="393" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">WebHttpAdapter</text>
+  <text x="155" y="420" text-anchor="middle" font-size="12" fill="#334155">当前比赛交付形态</text>
+  <text x="155" y="440" text-anchor="middle" font-size="11" fill="#64748b">独立后端 HTTP API + MySQL</text>
 
   <!-- Adapter 2 -->
-  <rect x="295" y="312" width="230" height="80" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.5"/>
-  <rect x="295" y="312" width="230" height="26" rx="8" fill="#d1fae5"/>
-  <text x="410" y="330" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">LocalStorageAdapter</text>
-  <text x="410" y="356" text-anchor="middle" font-size="12" fill="#334155">IndexedDB / localStorage</text>
-  <text x="410" y="376" text-anchor="middle" font-size="11" fill="#64748b">本地 Key / 选中偏好 / 离线缓存</text>
+  <rect x="315" y="374" width="250" height="88" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.5"/>
+  <rect x="315" y="374" width="250" height="28" rx="8" fill="#d1fae5"/>
+  <text x="440" y="393" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">LocalStoreAdapter（当前启用）</text>
+  <text x="440" y="420" text-anchor="middle" font-size="12" fill="#334155">Dexie IndexedDB + localStorage</text>
+  <text x="440" y="440" text-anchor="middle" font-size="11" fill="#64748b">本地题库 / mutation_queue / Key 配置</text>
 
   <!-- Adapter 3 -->
-  <rect x="560" y="312" width="230" height="80" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,3"/>
-  <rect x="560" y="312" width="230" height="26" rx="8" fill="#fef3c7"/>
-  <text x="675" y="330" text-anchor="middle" font-size="12.5" font-weight="700" fill="#92400e">TauriIpcAdapter（预留）</text>
-  <text x="675" y="356" text-anchor="middle" font-size="12" fill="#334155">Tauri invoke() + 本地 SQLite</text>
-  <text x="675" y="376" text-anchor="middle" font-size="11" fill="#64748b">后续桌面端迁移形态</text>
+  <rect x="600" y="374" width="250" height="88" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <rect x="600" y="374" width="250" height="28" rx="8" fill="#fef3c7"/>
+  <text x="725" y="393" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">TauriIpcAdapter（预留）</text>
+  <text x="725" y="420" text-anchor="middle" font-size="12" fill="#334155">Tauri invoke() + 本地 SQLite</text>
+  <text x="725" y="440" text-anchor="middle" font-size="11" fill="#64748b">后续桌面端迁移形态</text>
+
+  <!-- Legend -->
+  <rect x="30" y="476" width="820" height="32" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="54" cy="492" r="4" fill="#3b82f6"/>
+  <text x="66" y="496" font-size="11.5" fill="#475569">当前使用</text>
+  <circle cx="150" cy="492" r="4" fill="#10b981"/>
+  <text x="162" y="496" font-size="11.5" fill="#475569">本地持久化</text>
+  <circle cx="280" cy="492" r="4" fill="#f59e0b"/>
+  <text x="292" y="496" font-size="11.5" fill="#475569">预留 / 未来迁移</text>
+  <rect x="440" y="484" width="14" height="14" rx="3" fill="#dbeafe" stroke="#3b82f6" stroke-width="1"/>
+  <text x="460" y="496" font-size="11.5" fill="#475569">RuntimeAdapter 契约边界</text>
+
 </svg>

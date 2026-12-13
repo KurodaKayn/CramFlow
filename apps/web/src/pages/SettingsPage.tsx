@@ -87,9 +87,14 @@ export function SettingsPage() {
   const dailyMinutes = useAppStore((state) => state.dailyMinutes);
   const setDailyMinutes = useAppStore((state) => state.setDailyMinutes);
 
-  const [shuffleQuestions, setShuffleQuestions] = useState(true);
-  const [shuffleOptions, setShuffleOptions] = useState(false);
-  const [autoNext, setAutoNext] = useState(false);
+  const {
+    practice: { shuffleQuestions, shuffleOptions, autoNext },
+    configure,
+  } = useAppStore();
+  const setShuffleQuestions = (v: boolean) =>
+    configure({ shuffleQuestions: v });
+  const setShuffleOptions = (v: boolean) => configure({ shuffleOptions: v });
+  const setAutoNext = (v: boolean) => configure({ autoNext: v });
   const [notice, setNotice] = useState("");
   const [keyOpen, setKeyOpen] = useState(false);
   const [keyBusy, setKeyBusy] = useState(false);

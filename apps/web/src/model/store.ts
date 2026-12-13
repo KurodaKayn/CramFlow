@@ -40,6 +40,12 @@ interface AppState {
   banks: Bank[];
   questions: Question[];
   planDays: PlanDay[];
+  practice: {
+    shuffleQuestions: boolean;
+    shuffleOptions: boolean;
+    autoNext: boolean;
+  };
+  configure: (change: Partial<AppState["practice"]>) => void;
   theme: ThemeMode;
   fontScale: number;
   reduceMotion: boolean;
@@ -73,6 +79,13 @@ export const useAppStore = create<AppState>((set) => ({
   banks: [],
   questions: [],
   planDays: [],
+  practice: { shuffleQuestions: true, shuffleOptions: true, autoNext: false },
+  configure: (change) =>
+    set((state) => {
+      const practice = { ...state.practice, ...change };
+      localStorage.setItem(`practice:${state.owner}`, JSON.stringify(practice));
+      return { practice };
+    }),
   owner: "",
   activity: [],
   moves: {},
@@ -92,6 +105,15 @@ export const useAppStore = create<AppState>((set) => ({
     ]);
     set({
       owner,
+      practice: {
+        shuffleQuestions: true,
+        shuffleOptions: true,
+        autoNext: false,
+        ...JSON.parse(localStorage.getItem(`practice:${owner}`) ?? "{}"),
+      },
+      theme: (localStorage.getItem(`theme:${owner}`) as ThemeMode) || "light",
+      fontScale: Number(localStorage.getItem(`font:${owner}`)) || 100,
+      reduceMotion: localStorage.getItem(`motion:${owner}`) === "true",
       activity,
       moves: JSON.parse(localStorage.getItem(`moves:${owner}`) ?? "{}"),
       dailyMinutes: Number(localStorage.getItem(`minutes:${owner}`)) || 45,
@@ -150,9 +172,24 @@ export const useAppStore = create<AppState>((set) => ({
     return result;
   },
   setPlanDays: (planDays) => set({ planDays }),
-  setTheme: (theme) => set({ theme }),
-  setFontScale: (fontScale) => set({ fontScale }),
-  setReduceMotion: (reduceMotion) => set({ reduceMotion }),
+  setTheme: (theme) => {
+    localStorage.setItem(`theme:${useAppStore.getState().owner}`, theme);
+    set({ theme });
+  },
+  setFontScale: (fontScale) => {
+    localStorage.setItem(
+      `font:${useAppStore.getState().owner}`,
+      String(fontScale),
+    );
+    set({ fontScale });
+  },
+  setReduceMotion: (reduceMotion) => {
+    localStorage.setItem(
+      `motion:${useAppStore.getState().owner}`,
+      String(reduceMotion),
+    );
+    set({ reduceMotion });
+  },
   setWrongThreshold: async (wrongThreshold) => {
     await api("/preferences", "PATCH", { wrongThreshold });
     await useAppStore.getState().loadProjects();

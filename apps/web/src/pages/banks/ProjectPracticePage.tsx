@@ -33,7 +33,9 @@ export function ProjectPracticePage() {
   );
   const [activeSession, setActiveSession] = useState<PracticeData>();
   const [resumable, setResumable] = useState<PracticeData>();
-  const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [shuffleOptions, setShuffleOptions] = useState(
+    () => useAppStore.getState().practice.shuffleOptions,
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const refresh = () =>
@@ -51,7 +53,9 @@ export function ProjectPracticePage() {
   }, [bankId]);
   const [count, setCount] = useState(10);
   const [type, setType] = useState<"混合题型" | QuestionType>("混合题型");
-  const [shuffle, setShuffle] = useState(true);
+  const [shuffle, setShuffle] = useState(
+    () => useAppStore.getState().practice.shuffleQuestions,
+  );
   const [wrongFirst, setWrongFirst] = useState(
     searchParams.get("mode") === "mistakes",
   );

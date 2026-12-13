@@ -39,6 +39,7 @@ interface PracticeSessionProps {
   initialSession?: PracticeData;
   daily?: boolean;
 }
+import { useAppStore } from "@/model/store";
 export function PracticeSession({
   questions,
   title,
@@ -129,6 +130,12 @@ export function PracticeSession({
       setBusy(false);
     }
   }, [session, question, result]);
+  const autoNext = useAppStore((s) => s.practice.autoNext);
+  useEffect(() => {
+    if (!autoNext || !result?.correct || busy || error || !question) return;
+    const timer = setTimeout(() => void next(), 1500);
+    return () => clearTimeout(timer);
+  }, [autoNext, result, busy, error, question, next]);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (

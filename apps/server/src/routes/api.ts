@@ -8,6 +8,7 @@ import { mountQuestions } from "./questions";
 import type { PracticeRepository } from "../repositories/mysql/practice";
 import { mountPractice } from "./practice";
 import { dailyQueue, memoryStats } from "../services/practice";
+import { planDays, planRequest } from "../services/plan";
 import { aiService } from "../services/ai";
 
 type Env = { Variables: { user: { id: string; email: string; name: string } } };
@@ -118,6 +119,17 @@ export function createApi(
       practice.list(userId),
     ]);
     return c.json(dailyQueue(items, projects, sessions, new Date()));
+  });
+  // 计划推演需要全量题目与作答历史，放到服务端算，前端首屏不必拉题目
+  api.post("/plan", async (c) => {
+    const userId = c.get("user").id;
+    const request = planRequest(await c.req.json().catch(() => ({})));
+    const [items, sessions, projects] = await Promise.all([
+      questions.list(userId),
+      practice.list(userId),
+      repo.projects(userId),
+    ]);
+    return c.json(planDays(items, projects, sessions, request));
   });
   api.get("/projects", async (c) => {
     const userId = c.get("user").id;

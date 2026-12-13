@@ -5,14 +5,23 @@ import {
   randomBytes,
   randomUUID,
 } from "node:crypto";
-import { questionSchema } from "@cramflow/shared";
+import {
+  questionSchema,
+  complete,
+  conversionPrompt,
+  messagesSchema,
+} from "@cramflow/shared";
 import type { WorkspaceRepository } from "../repositories/interfaces";
 import { InputError } from "./workspace";
 
-const key = () =>
-  createHash("sha256")
-    .update(process.env.AI_CONFIG_SECRET ?? "cramflow-development-secret")
+function key() {
+  const secret = process.env.AI_CONFIG_SECRET;
+  if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32))
+    throw new InputError("请配置至少 32 位 AI_CONFIG_SECRET");
+  return createHash("sha256")
+    .update(secret || "cramflow-development-secret")
     .digest();
+}
 function encrypt(value: string) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), iv);
@@ -46,9 +55,7 @@ export function aiService(repo: WorkspaceRepository) {
         throw new InputError("模型配置无效");
       const value = input as Record<string, unknown>;
       const provider =
-        value.provider === "openai-compatible"
-          ? value.provider
-          : "openai-compatible";
+        value.provider === "anthropic" ? value.provider : "openai-compatible";
       const model = typeof value.model === "string" ? value.model.trim() : "";
       const baseUrl =
         typeof value.baseUrl === "string"
@@ -58,8 +65,9 @@ export function aiService(repo: WorkspaceRepository) {
         typeof value.apiKey === "string" ? value.apiKey.trim() : "";
       if (!model || !baseUrl || !apiKey)
         throw new InputError("模型、接口地址和 API Key 均不能为空");
-      const id =
-        typeof value.id === "string" && value.id ? value.id : randomUUID();
+      if (!URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:")
+        throw new InputError("远端接口需要 HTTPS");
+      const id = randomUUID();
       await repo.saveModelConfig(userId, {
         id,
         provider,
@@ -72,41 +80,36 @@ export function aiService(repo: WorkspaceRepository) {
     async deleteConfig(userId: string, id: string) {
       await repo.deleteModelConfig(userId, id);
     },
-    async convert(userId: string, configId: string, text: string) {
-      if (!text.trim() || text.length > 100_000)
-        throw new InputError("文本不能为空且不能超过 100000 字符");
+    async chat(
+      userId: string,
+      configId: string,
+      input: unknown,
+      system?: string,
+    ) {
+      const messages = messagesSchema.safeParse(input);
+      if (!messages.success || typeof configId !== "string")
+        throw new InputError("消息格式或长度无效");
       const config = await repo.modelConfig(userId, configId);
       if (!config) throw new InputError("模型配置不存在", 404);
-      let response: Response;
       try {
-        response = await fetch(`${config.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${decrypt(config.apiKey)}`,
-          },
-          body: JSON.stringify({
-            model: config.model,
-            temperature: 0.2,
-            messages: [
-              {
-                role: "system",
-                content:
-                  "将输入转换为 JSON 数组。每项必须符合：type 为单选题、多选题、判断题、填空题或简答题；包含 stem、options、answer、explanation、tags、difficulty。只输出 JSON，不要 Markdown。",
-              },
-              { role: "user", content: text },
-            ],
-          }),
-        });
+        return {
+          content: await complete(
+            { ...config, apiKey: decrypt(config.apiKey) },
+            messages.data,
+            system,
+          ),
+        };
       } catch {
-        throw new InputError("模型服务连接失败", 502);
+        throw new InputError("模型调用失败，请检查配置", 502);
       }
-      if (!response.ok) throw new InputError("模型服务请求失败", 502);
-      const data = (await response.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const content = data.choices?.[0]?.message?.content?.trim();
-      if (!content) throw new InputError("模型未返回题目");
+    },
+    async convert(userId: string, configId: string, text: string) {
+      const { content } = await this.chat(
+        userId,
+        configId,
+        [{ role: "user", content: text }],
+        conversionPrompt,
+      );
       let parsed: unknown;
       try {
         parsed = JSON.parse(content.replace(/^```json\s*|\s*```$/g, ""));

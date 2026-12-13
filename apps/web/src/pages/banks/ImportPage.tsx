@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { previewQuestions, type ImportPreview } from "@cramflow/shared";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared";
+import { models, convert, type Model } from "@/lib/models";
 import { useAppStore } from "@/model/store";
 import { api } from "@/lib/api";
 
@@ -36,13 +37,15 @@ export function ImportPage() {
     imported: number;
     skipped: number;
   } | null>(null);
+  const [configs, setConfigs] = useState<Model[]>([]);
   const [aiConfigId, setAiConfigId] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const previewVersion = useRef(0);
   useEffect(() => {
     const load = async () => {
       try {
-        const configs = await api<Array<{ id: string }>>("/ai/configs");
+        const configs = await models(useAppStore.getState().owner);
+        setConfigs(configs);
         setAiConfigId(configs[0]?.id ?? "");
       } catch (error) {
         setError((error as Error).message);
@@ -56,10 +59,9 @@ export function ImportPage() {
     const requestVersion = ++previewVersion.current;
     setError("");
     try {
-      const converted = await api<{ questions: ImportPreview["question"][] }>(
-        "/ai/convert",
-        "POST",
-        { configId: aiConfigId, text },
+      const converted = await convert(
+        configs.find((c) => c.id === aiConfigId)!,
+        text,
       );
       const convertedText = JSON.stringify(converted.questions, null, 2);
       const preview = previewQuestions(
@@ -150,7 +152,21 @@ export function ImportPage() {
       )}
       {!result && !rows.length && (
         <div className="space-y-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <select
+              aria-label="转换模型"
+              className="border p-2 text-xs max-w-full"
+              value={aiConfigId}
+              disabled={aiBusy}
+              onChange={(e) => setAiConfigId(e.target.value)}
+            >
+              {!configs.length && <option>请先在设置中添加模型</option>}
+              {configs.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.model} · {c.storage} · {c.id.slice(0, 6)}
+                </option>
+              ))}
+            </select>
             <Button
               variant="outline"
               disabled={!aiConfigId || aiBusy}

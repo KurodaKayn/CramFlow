@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+
 import {
   Bot,
   CheckCircle2,
@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { useAppStore, type ThemeMode } from "@/model/store";
 import { cn } from "@/lib/utils";
 
+import { models, removeModel, saveModel } from "@/lib/models";
 interface ModelKey {
   id: string;
   provider: string;
@@ -97,17 +98,7 @@ export function SettingsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const configs = await api<
-          Array<{
-            id: string;
-            provider: string;
-            model: string;
-            baseUrl: string;
-          }>
-        >("/ai/configs");
-        setKeys(
-          configs.map((config) => ({ ...config, key: "", storage: "remote" })),
-        );
+        setKeys(await models(useAppStore.getState().owner));
       } catch (error) {
         setNotice((error as Error).message);
       }
@@ -363,7 +354,7 @@ export function SettingsPage() {
                   size="icon-sm"
                   className="hover:text-destructive"
                   onClick={() => {
-                    void api(`/ai/configs/${item.id}`, "DELETE", {})
+                    void removeModel(useAppStore.getState().owner, item)
                       .then(() => {
                         setKeys((current) =>
                           current.filter((key) => key.id !== item.id),
@@ -381,8 +372,8 @@ export function SettingsPage() {
           ))}
           <div className="rounded-md bg-muted/40 p-3 text-[11px] leading-5 text-muted-foreground">
             <ShieldCheck className="mr-1.5 inline size-3" />
-            本地 Key
-            只应保存在浏览器；选择远端存储即表示允许服务端托管。本演示不会真实保存。
+            本地 Key 保存在浏览器 IndexedDB，直接请求模型服务。远端 Key
+            由服务端加密托管。
           </div>
         </div>
       </section>
@@ -431,7 +422,17 @@ export function SettingsPage() {
               <select
                 value={keyForm.provider}
                 onChange={(event) =>
-                  setKeyForm({ ...keyForm, provider: event.target.value })
+                  setKeyForm({
+                    ...keyForm,
+                    key: "",
+                    model: "",
+                    provider: event.target.value,
+                    baseUrl:
+                      new Map([
+                        ["Anthropic Claude", "https://api.anthropic.com/v1"],
+                        ["OpenAI 兼容", "https://api.openai.com/v1"],
+                      ]).get(event.target.value) ?? "",
+                  })
                 }
                 className="h-9 w-full rounded-md border bg-background px-3 text-xs"
               >
@@ -475,6 +476,20 @@ export function SettingsPage() {
                 }
                 placeholder="sk-…"
               />
+              <select
+                aria-label="保存位置"
+                className="mt-3 border p-2 w-full"
+                value={keyForm.storage}
+                onChange={(e) =>
+                  setKeyForm({
+                    ...keyForm,
+                    storage: e.target.value === "local" ? "local" : "remote",
+                  })
+                }
+              >
+                <option value="local">本地 · 浏览器直连</option>
+                <option value="remote">远端 · 加密托管</option>
+              </select>
             </div>
           </div>
           <DialogFooter>
@@ -486,17 +501,9 @@ export function SettingsPage() {
               onClick={() => {
                 if (keyBusy) return;
                 setKeyBusy(true);
-                void api<ModelKey>("/ai/configs", "POST", {
-                  provider: "openai-compatible",
-                  model: keyForm.model,
-                  baseUrl: keyForm.baseUrl,
-                  apiKey: keyForm.key,
-                })
+                void saveModel(useAppStore.getState().owner, keyForm)
                   .then((config) => {
-                    setKeys((current) => [
-                      ...current,
-                      { ...config, key: "", storage: "remote" },
-                    ]);
+                    setKeys((current) => [...current, config]);
                     setKeyForm({ ...keyForm, key: "" });
                     setKeyOpen(false);
                     setNotice("模型配置已保存");

@@ -84,6 +84,12 @@ export function createApi(
     await ai.deleteConfig(c.get("user").id, c.req.param("id"));
     return c.json({ ok: true });
   });
+  api.post("/ai/chat", async (c) => {
+    const input = await c.req.json();
+    return c.json(
+      await ai.chat(c.get("user").id, input?.configId, input?.messages),
+    );
+  });
   api.post("/ai/convert", async (c) => {
     const input = await c.req.json();
     return c.json(

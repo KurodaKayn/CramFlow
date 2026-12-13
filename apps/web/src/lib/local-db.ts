@@ -34,12 +34,24 @@ export interface LocalSnapshot {
   syncedAt: number;
 }
 
+export interface PendingMutation {
+  seq?: number;
+  owner: string;
+  entity: "bank" | "question" | "preference";
+  entityId: string;
+  op: "create" | "update" | "delete";
+  payload: Record<string, unknown>;
+  createdAt: number;
+  retryCount: number;
+}
+
 export class CramFlowDatabase extends Dexie {
   banks!: Table<LocalBank, string>;
   questions!: Table<LocalQuestion, string>;
   activity!: Table<ActivityRecord, number>;
   preferences!: Table<LocalPreferences, string>;
   meta!: Table<LocalMeta, string>;
+  mutations!: Table<PendingMutation, number>;
 
   constructor(name = "cramflow") {
     super(name);
@@ -49,6 +61,14 @@ export class CramFlowDatabase extends Dexie {
       activity: "++seq, id, at, owner",
       preferences: "owner",
       meta: "owner",
+    });
+    this.version(2).stores({
+      banks: "id, owner",
+      questions: "id, bankId, owner",
+      activity: "++seq, id, at, owner",
+      preferences: "owner",
+      meta: "owner",
+      mutations: "++seq, owner, [entity+entityId]",
     });
   }
 }

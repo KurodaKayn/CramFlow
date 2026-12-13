@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Bot,
-  CalendarDays,
   CalendarRange,
   ChevronRight,
   Command,
@@ -29,7 +28,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useAuthStore } from "@/model/auth";
 import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +37,6 @@ const navigation: { label: string; to: string; icon: LucideIcon }[] = [
   { label: "复习规划", to: "/plan", icon: CalendarRange },
   { label: "复习项目", to: "/banks", icon: LibraryBig },
   { label: "AI 学习助手", to: "/assistant", icon: Bot },
-  { label: "设置", to: "/settings", icon: Settings },
 ];
 
 function Brand() {
@@ -49,24 +46,30 @@ function Brand() {
       className="flex items-center gap-2.5 px-2 text-foreground"
     >
       <svg
-        viewBox="0 0 24 24"
-        className="size-5"
-        fill="none"
+        viewBox="0 0 100 100"
+        className="size-6 text-[#0a0a0a] dark:text-[#f4f1eb]"
         aria-hidden="true"
       >
-        <path
-          d="M5 7.5h8.5a3.5 3.5 0 0 1 0 7H10"
+        <g
+          fill="none"
           stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="m13 11.5 3 3-3 3M5 17.5h2"
-          stroke="currentColor"
-          strokeWidth="1.8"
+          strokeWidth="9.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-        />
+        >
+          <path
+            id="cramflow-loop"
+            d="
+            M42 32 V22
+            C42 5 17 5 17 27
+            C5 32 4 46 12 55
+            C7 70 18 88 32 88
+            C43 88 48 76 37 68
+            C26 60 22 50 26 40"
+          />
+          <use href="#cramflow-loop" transform="rotate(180 50 50)" />
+        </g>
+        <circle cx="50" cy="50" r="8.75" fill="#f86322" />
       </svg>
       <span className="font-heading text-[16px] font-semibold tracking-[-0.035em]">
         CramFlow
@@ -76,8 +79,6 @@ function Brand() {
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const user = useAuthStore((state) => state.user);
-  const [error, setError] = useState("");
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center px-4">
@@ -111,28 +112,19 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </nav>
       </div>
-      <div className="mt-auto border-t border-sidebar-border p-4">
-        <div className="mb-2 truncate text-xs">{user?.name}</div>
-        <Button variant="ghost" size="sm" onClick={async () => {
-          try { await useAuthStore.getState().logout(); }
-          catch (error) { setError((error as Error).message); }
-        }}>退出登录</Button>
-        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      <div className="mt-auto px-3 pb-4">
         <NavLink
-          to="/plan"
+          to="/settings"
           onClick={onNavigate}
-          className="block rounded-md px-2 py-2 transition-colors hover:bg-sidebar-accent/60"
+          className={({ isActive }) =>
+            cn(
+              "group flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
+              isActive && "bg-sidebar-accent text-foreground",
+            )
+          }
         >
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <CalendarDays className="size-3.5" />
-            最近考试
-          </div>
-          <div className="mt-2 text-xs font-medium text-foreground">
-            计算机网络
-          </div>
-          <div className="mt-1 text-[11px] text-muted-foreground">
-            12 月 25 日 · 还有 14 天
-          </div>
+          <Settings className="size-4" />
+          <span>设置</span>
         </NavLink>
       </div>
     </div>

@@ -2,7 +2,7 @@
   role="img" aria-labelledby="cramflow-title">
   <title id="cramflow-title">CramFlow</title>
   <desc>两条回旋的曲线组成大脑轮廓，环绕中央的橙色记忆点。</desc>
-  <g fill="none" stroke="#2f2a26" stroke-width="9.5"
+  <g fill="none" stroke="#0a0a0a" stroke-width="9.5"
     stroke-linecap="round" stroke-linejoin="round">
     <path id="cramflow-loop" d="
       M42 32 V22

@@ -29,6 +29,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [registered, markRegistered] = useState(false);
+  const [project, keepProject] = useState("");
+  const [seeded, markSeeded] = useState(false);
   async function demo() {
     setLoading(true);
     setError("");
@@ -38,7 +41,6 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         password: crypto.randomUUID(),
         name: "体验用户",
       };
-      await api("/auth/register", "POST", credentials);
       const demoQuestions = [
         {
           type: "单选题",
@@ -83,14 +85,24 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           explanation: q.explanation + " 来源：RFC 9110",
         }),
       );
-      const id = (
-        await api<{ id: string }>("/projects", "POST", {
-          name: "HTTP 状态码",
-          description:
-            "原创练习 · https://www.rfc-editor.org/rfc/rfc9110#section-15",
-        })
-      ).id;
-      await api(`/projects/${id}/questions`, "POST", demoQuestions);
+      if (!registered) {
+        await api("/auth/register", "POST", credentials);
+        markRegistered(true);
+      }
+      const id =
+        project ||
+        (
+          await api<{ id: string }>("/projects", "POST", {
+            name: "HTTP 状态码",
+            description:
+              "原创练习 · https://www.rfc-editor.org/rfc/rfc9110#section-15",
+          })
+        ).id;
+      keepProject(id);
+      if (!seeded) {
+        await api(`/projects/${id}/questions`, "POST", demoQuestions);
+        markSeeded(true);
+      }
       await useAuthStore.getState().load();
       if (!useAuthStore.getState().user) throw new Error("体验空间加载失败");
       navigate("/today");

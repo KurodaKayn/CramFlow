@@ -27,7 +27,8 @@ import {
   SectionTitle,
   StatCard,
 } from "@/components/shared";
-import { useAppStore } from "@/model/store";
+import { dateKey } from "@/model/planning";
+import { useAppStore, usePlan } from "@/model/store";
 import { api } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 
@@ -41,6 +42,13 @@ export function BankOverviewPage() {
   const questions = allQuestions.filter(
     (question) => question.bankId === bankId,
   );
+  const progress = usePlan()[0].projects.find((p) => p.id === bankId);
+  const ids = new Set(questions.map((q) => q.id));
+  const last = useAppStore((s) => s.activity)
+    .filter((r) => ids.has(r.id))
+    .map((r) => dateKey(new Date(r.at)))
+    .sort()
+    .pop();
   const [response, setResponse] = useState<{
     date: string;
     bankId: string;
@@ -143,8 +151,8 @@ export function BankOverviewPage() {
         />
         <StatCard
           label="最近学习"
-          value={bank.lastStudy.split(" ")[0] ?? "今天"}
-          note={`今日已练 ${bank.todayDone} / ${bank.todayTotal} 题`}
+          value={last ?? "未练习"}
+          note={`今日已练 ${progress?.completed ?? 0} · 待练 ${progress?.remaining ?? 0} 题`}
           icon={Clock3}
           accent="#d18b38"
         />

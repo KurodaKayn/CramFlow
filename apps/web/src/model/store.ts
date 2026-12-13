@@ -81,6 +81,11 @@ interface AppState {
   setTargetScore: (score: number) => void;
 }
 
+function requireOwner(owner: string) {
+  if (!owner) throw new Error("尚未登录");
+  return owner;
+}
+
 function localPreferences(owner: string) {
   return {
     practice: {
@@ -173,7 +178,11 @@ async function refreshFromServer(owner: string, throwOnError: boolean) {
 
 async function flushPending(owner: string) {
   const result = await syncQueue.flush(owner);
-  if (result.synced) mutationEpoch += 1;
+  if (result.synced) {
+    mutationEpoch += 1;
+    // 服务端已接受改动，重新拉一次派生统计（题量、掌握度、预计分等）
+    void refreshFromServer(owner, false);
+  }
   useAppStore.setState({ pendingSync: await localDb.pendingCount(owner) });
 }
 
@@ -247,61 +256,68 @@ export const useAppStore = create<AppState>((set) => ({
   targetScore: 88,
   addBank: async (input) => {
     const bank = await api<Bank>("/projects", "POST", input);
-    const owner = useAppStore.getState().owner;
+    const owner = requireOwner(useAppStore.getState().owner);
     set((state) => ({ banks: [...state.banks, bank] }));
     await localDb.putBank(owner, bank);
   },
   updateBank: async (id, patch) => {
     const state = useAppStore.getState();
+    const owner = requireOwner(state.owner);
     const old = state.banks.find((bank) => bank.id === id);
-    if (!old) return;
+    if (!old) throw new Error("项目不存在");
     const next = { ...old, ...patch };
     set({ banks: state.banks.map((bank) => (bank.id === id ? next : bank)) });
-    await localDb.putBank(state.owner, next);
-    await queueChange(state.owner, "bank", id, "update", next);
+    await localDb.putBank(owner, next);
+    await queueChange(owner, "bank", id, "update", next);
   },
   deleteBank: async (id) => {
     const state = useAppStore.getState();
+    const owner = requireOwner(state.owner);
     set({
       banks: state.banks.filter((bank) => bank.id !== id),
       questions: state.questions.filter((q) => q.bankId !== id),
     });
-    await localDb.removeBank(state.owner, id);
-    await queueChange(state.owner, "bank", id, "delete", {});
+    await localDb.removeBank(owner, id);
+    await queueChange(owner, "bank", id, "delete", {});
   },
   addQuestion: async (question) => {
+    const owner = requireOwner(useAppStore.getState().owner);
     const result = await api<{ imported: number }>(
       `/projects/${question.bankId}/questions`,
       "POST",
       [question],
     );
     if (!result.imported) throw new Error("项目内已有完全相同的题目");
-    await useAppStore.getState().loadProjects();
+    // 服务端已确认写入，直接取最新列表，不能被旧快照或队列守卫挡回去
+    await refreshFromServer(owner, true);
   },
   updateQuestion: async (id, patch) => {
     const state = useAppStore.getState();
+    const owner = requireOwner(state.owner);
     const old = state.questions.find((q) => q.id === id);
-    if (!old) return;
+    if (!old) throw new Error("题目不存在");
     const next = { ...old, ...patch };
     set({
       questions: state.questions.map((q) => (q.id === id ? next : q)),
     });
-    await localDb.putQuestion(state.owner, next);
-    await queueChange(state.owner, "question", id, "update", next);
+    await localDb.putQuestion(owner, next);
+    await queueChange(owner, "question", id, "update", next);
   },
   deleteQuestion: async (id) => {
     const state = useAppStore.getState();
+    const owner = requireOwner(state.owner);
     set({ questions: state.questions.filter((q) => q.id !== id) });
-    await localDb.removeQuestion(state.owner, id);
-    await queueChange(state.owner, "question", id, "delete", {});
+    await localDb.removeQuestion(owner, id);
+    await queueChange(owner, "question", id, "delete", {});
   },
   importQuestions: async (questions) => {
+    const owner = requireOwner(useAppStore.getState().owner);
     const result = await api<{ imported: number; skipped: number }>(
       `/projects/${questions[0].bankId}/questions`,
       "POST",
       questions,
     );
-    await useAppStore.getState().loadProjects();
+    await refreshFromServer(owner, true);
     return result;
   },
   setPlanDays: (planDays) => set({ planDays }),
@@ -329,9 +345,10 @@ export const useAppStore = create<AppState>((set) => ({
   },
   setWrongThreshold: async (wrongThreshold) => {
     const state = useAppStore.getState();
+    const owner = requireOwner(state.owner);
     set({ wrongThreshold });
-    await localDb.setWrongThreshold(state.owner, wrongThreshold);
-    await queueChange(state.owner, "preference", "wrongThreshold", "update", {
+    await localDb.setWrongThreshold(owner, wrongThreshold);
+    await queueChange(owner, "preference", "wrongThreshold", "update", {
       wrongThreshold,
     });
   },

@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { api } from "@/lib/api";
 import { localDb } from "@/lib/local-db";
+import { useAuthStore } from "@/model/auth";
 import { useAppStore } from "@/model/store";
 import type { Bank, Question } from "@/model/mock-data";
 
@@ -170,7 +171,9 @@ test("drops a refresh whose response was fetched before a local edit", async () 
   const serverActivity = [
     { id: "q-1", at: "2026-12-14T02:00:00.000Z", rating: 1, correct: false },
   ];
-  mockedApi.mockImplementation(async (path: string) => {
+  mockedApi.mockImplementation(async (path: string, method?: string) => {
+    // PATCH 失败保持待同步状态，避免命中“同步成功后重新拉取”的另一条路径
+    if (method === "PATCH") throw new Error("offline");
     if (path === "/projects") return [{ ...bank, name: "服务端旧名称" }];
     if (path === "/questions") {
       await gate;
@@ -194,4 +197,113 @@ test("drops a refresh whose response was fetched before a local edit", async () 
   expect(useAppStore.getState().questions[0].stem).toBe("本地新题干");
   expect(useAppStore.getState().banks[0].name).toBe("计算机网络");
   expect(useAppStore.getState().activity).toEqual(serverActivity);
+});
+
+test("question edits land in Dexie and the sync queue", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  mockedApi.mockRejectedValue(new Error("offline"));
+  await useAppStore.getState().loadProjects("user-a");
+
+  await useAppStore.getState().updateQuestion("q-1", { stem: "修改后的题干" });
+
+  expect((await localDb.read("user-a"))?.questions[0].stem).toBe(
+    "修改后的题干",
+  );
+  expect(
+    (await localDb.pendingMutations("user-a")).map(
+      (mutation) => mutation.entityId,
+    ),
+  ).toEqual(["q-1"]);
+});
+
+test("editing a missing entity fails instead of pretending to save", async () => {
+  useAppStore.setState({ owner: "user-a" });
+  await expect(
+    useAppStore.getState().updateQuestion("missing", { stem: "x" }),
+  ).rejects.toThrow("题目不存在");
+});
+
+test("logout clears the previous owner's snapshot and queue", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  await localDb.mutateQueue("user-a", () => [
+    {
+      owner: "user-a",
+      entity: "question",
+      entityId: "q-1",
+      op: "update",
+      payload: {},
+      createdAt: 1,
+      retryCount: 0,
+    },
+  ]);
+  useAppStore.setState({ owner: "user-a" });
+  mockedApi.mockImplementation(async () => ({ ok: true }));
+
+  await useAuthStore.getState().logout();
+
+  expect(await localDb.read("user-a")).toBeNull();
+  expect(await localDb.pendingCount("user-a")).toBe(0);
+  expect(useAppStore.getState().owner).toBe("");
+});
+
+test("a confirmed question import replaces the stale snapshot", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  mockedApi.mockRejectedValue(new Error("offline"));
+  await useAppStore.getState().loadProjects("user-a");
+
+  const created = { ...question, id: "q-2", stem: "新导入的题目" };
+  mockedApi.mockImplementation(async (path: string, method?: string) => {
+    if (method === "POST") return { imported: 1, skipped: 0 };
+    if (path === "/questions") return [created];
+    if (path === "/projects") return [{ ...bank, questionCount: 1 }];
+    if (path === "/activity") return [];
+    return { wrongThreshold: 2 };
+  });
+
+  await useAppStore.getState().addQuestion(created);
+
+  expect(useAppStore.getState().questions.map((item) => item.id)).toEqual([
+    "q-2",
+  ]);
+  expect(useAppStore.getState().banks[0].questionCount).toBe(1);
+});
+
+test("a successful sync refreshes server-derived bank statistics", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  mockedApi.mockRejectedValue(new Error("offline"));
+  await useAppStore.getState().loadProjects("user-a");
+
+  mockedApi.mockImplementation(async (path: string, method?: string) => {
+    if (method === "PATCH") return {};
+    if (path === "/questions") return [{ ...question, stem: "改好的题干" }];
+    if (path === "/projects") return [{ ...bank, questionCount: 7 }];
+    if (path === "/activity") return [];
+    return { wrongThreshold: 2 };
+  });
+
+  await useAppStore.getState().updateQuestion("q-1", { stem: "改好的题干" });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  expect(useAppStore.getState().banks[0].questionCount).toBe(7);
+  expect(useAppStore.getState().pendingSync).toBe(0);
 });

@@ -90,29 +90,33 @@ test("rewriting replaces rows instead of duplicating them", async () => {
 });
 
 test("preserves bank order from the server response", async () => {
+  // id 倒序排列，若退化为按 id 排序会得到 ["bank-2", "bank-9"]
+  const first = { ...bank, id: "bank-9" };
   const second = { ...bank, id: "bank-2", name: "操作系统" };
   await store.write("user-a", {
-    banks: [bank, second],
+    banks: [first, second],
     questions: [],
     activity: [],
     wrongThreshold: 2,
   });
   const snapshot = await store.read("user-a");
-  expect(snapshot?.banks.map((item) => item.id)).toEqual(["bank-1", "bank-2"]);
+  expect(snapshot?.banks.map((item) => item.id)).toEqual(["bank-9", "bank-2"]);
 });
 
 test("stores an empty snapshot instead of reporting none", async () => {
-  await store.write("user-a", {
+  await store.write(
+    "user-a",
+    { banks: [], questions: [], activity: [], wrongThreshold: 2 },
+    2000,
+  );
+  expect(await store.read("user-a")).toEqual({
     banks: [],
     questions: [],
     activity: [],
     wrongThreshold: 2,
+    syncedAt: 2000,
   });
-  expect(await store.read("user-a")).toMatchObject({
-    banks: [],
-    questions: [],
-    activity: [],
-  });
+  expect(await database.meta.count()).toBe(1);
 });
 
 test("clearing one owner keeps other owners intact", async () => {
@@ -131,8 +135,11 @@ test("clearing one owner keeps other owners intact", async () => {
   expect(await store.read("user-b")).not.toBeNull();
   await store.clear("user-a");
   expect(await store.read("user-a")).toBeNull();
+  expect(await database.meta.count()).toBe(1);
   const snapshot = await store.read("user-b");
   expect(snapshot?.banks.map((item) => item.id)).toEqual(["bank-2"]);
+  expect(await store.pendingCount("user-b")).toBe(0);
+  expect((await store.read("user-b"))?.wrongThreshold).toBe(2);
 });
 
 test("putBank keeps positions and appends new banks", async () => {

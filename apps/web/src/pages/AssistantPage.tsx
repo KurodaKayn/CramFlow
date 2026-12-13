@@ -89,10 +89,16 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
           : m,
       );
       const content = await chat(model, messages);
-      store([...next, { role: "assistant", content }]);
+      store([
+        ...history,
+        { role: "user", content: prompt },
+        { role: "assistant", content },
+      ]);
       input("");
-      setVariant(generate);
-      edit(generate ? content.replace(/^```json\s*|\s*```$/g, "") : content);
+      if (generate || !draft) {
+        setVariant(generate);
+        edit(generate ? content.replace(/^```json\s*|\s*```$/g, "") : content);
+      }
     } catch (e) {
       show((e as Error).message);
     } finally {

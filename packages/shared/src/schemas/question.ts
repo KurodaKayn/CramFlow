@@ -46,58 +46,76 @@ export const questionSchema = z
   .superRefine((q, ctx) => {
     const issue = (code: string, message: string) =>
       ctx.addIssue({ code: "custom", params: { i18n: code }, message });
-    if (q.type === "single" || q.type === "multiple") {
-      if (q.options.length < 2)
-        issue(
-          "validation.choice.need_options",
-          "choice questions need at least two options",
-        );
-      if (q.type === "single" && q.answer.length !== 1)
-        issue(
-          "validation.single.one_answer",
-          "single choice accepts exactly one answer",
-        );
-      if (q.type === "multiple" && q.answer.length < 2)
-        issue(
-          "validation.multiple.at_least_two",
-          "multiple choice needs at least two answers",
-        );
-      if (
-        q.answer.some(
-          (a) => !/^[A-Z]$/.test(a) || a.charCodeAt(0) - 65 >= q.options.length,
+    switch (q.type) {
+      case "single":
+      case "multiple": {
+        if (q.options.length < 2)
+          issue(
+            "validation.choice.need_options",
+            "choice questions need at least two options",
+          );
+        if (q.type === "single" && q.answer.length !== 1)
+          issue(
+            "validation.single.one_answer",
+            "single choice accepts exactly one answer",
+          );
+        if (q.type === "multiple" && q.answer.length < 2)
+          issue(
+            "validation.multiple.at_least_two",
+            "multiple choice needs at least two answers",
+          );
+        if (
+          q.answer.some(
+            (a) =>
+              !/^[A-Z]$/.test(a) || a.charCodeAt(0) - 65 >= q.options.length,
+          )
         )
-      )
-        issue(
-          "validation.choice.invalid_letter",
-          "answer must be a valid option letter",
-        );
-      if (new Set(q.answer).size !== q.answer.length)
-        issue("validation.choice.duplicate", "answers must not repeat");
-    } else if (q.type === "truefalse") {
-      if (q.answer.length !== 1 || !["T", "F"].includes(q.answer[0]))
-        issue(
-          "validation.truefalse.T_or_F",
-          "true/false answer must be T or F",
-        );
-      if (
-        q.options.length &&
-        JSON.stringify(q.options) !== JSON.stringify(["T", "F"])
-      )
-        issue(
-          "validation.truefalse.options",
-          "true/false options must be T and F",
-        );
-    } else if (q.options.length) {
-      issue(
-        "validation.no_options",
-        "blank and essay questions take no options",
-      );
+          issue(
+            "validation.choice.invalid_letter",
+            "answer must be a valid option letter",
+          );
+        if (new Set(q.answer).size !== q.answer.length)
+          issue("validation.choice.duplicate", "answers must not repeat");
+        break;
+      }
+      case "truefalse": {
+        if (q.answer.length !== 1 || !["T", "F"].includes(q.answer[0]))
+          issue(
+            "validation.truefalse.T_or_F",
+            "true/false answer must be T or F",
+          );
+        if (
+          q.options.length &&
+          JSON.stringify(q.options) !== JSON.stringify(["T", "F"])
+        )
+          issue(
+            "validation.truefalse.options",
+            "true/false options must be T and F",
+          );
+        break;
+      }
+      case "blank": {
+        if (q.options.length)
+          issue(
+            "validation.no_options",
+            "blank and essay questions take no options",
+          );
+        break;
+      }
+      case "essay": {
+        if (q.options.length)
+          issue(
+            "validation.no_options",
+            "blank and essay questions take no options",
+          );
+        if (q.answer.length !== 1)
+          issue(
+            "validation.essay.one_answer",
+            "essay questions take a single reference answer",
+          );
+        break;
+      }
     }
-    if (q.type === "essay" && q.answer.length !== 1)
-      issue(
-        "validation.essay.one_answer",
-        "essay questions take a single reference answer",
-      );
   });
 
 export type QuestionInput = z.infer<typeof questionSchema>;

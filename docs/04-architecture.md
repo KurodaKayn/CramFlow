@@ -68,15 +68,18 @@
 **读链路（先本地，后远程）**：
 
 1. 启动时先读 Dexie 快照写入 Zustand，页面立即渲染。
-2. 首屏只加载 projects、今日计划、最近 activity 和 preferences；questions 按题库或练习按需加载，Dashboard 不全量拉取。
-3. TanStack Query 在后台静默拉取服务端最新数据（stale-while-revalidate），写回 Dexie 并更新 Zustand。
+2. 首屏只加载 projects、今日计划、最近 activity 和 preferences；questions 按页面按需加载（今日练习、题目管理、AI 助手），Dashboard 不全量拉取。
+3. TanStack Query 在后台静默拉取服务端最新数据（stale-while-revalidate），写回 Dexie 并更新 Zustand。刷新按实体合并：有未同步改动的 bank/question 保留本地值，其余实体直接采用服务端结果；activity 不入队列，始终跟随服务端。
+4. 写入快照前在同一事务里比对队列签名，取数期间若又产生了编辑，整轮刷新作废，交给下一轮，避免旧数据覆盖刚做的修改。
+
+**计划计算归属**：`POST /plan` 接收 `{ days, minutes, moves }`，服务端用全量题目与作答记录按 FSRS 收益和目标分权重排出每日队列，并支持多日模拟；日界线按 UTC，与 `/today`、`/projects` 口径一致。前端 `usePlan` 只带本地偏好（每日时长、手动排期）缓存结果，题目内容与计划解耦。
 
 **写链路（先本地提交，后台异步同步）**：
 
 1. 用户操作（答题、修改题目、调整计划）→ 立即更新 Zustand + Dexie → 追加 mutation_queue → 界面完成反馈。
-2. 增删改后只局部更新对应实体，精细失效 Query Key（如 `["questions", { bankId }]`），不再全量 reload。
-3. TanStack Mutation 异步消费 mutation_queue：成功则删除队列项；失败则保留等待重试，全局同步状态入口提示。
-4. 同一实体的连续修改在队列内合并（多次 update 合并为一次补丁，update 后紧跟 delete 则只保留 delete）。
+2. 增删改后只局部更新对应实体，并按 Query Key 失效（`["questions", owner]`、`["plan", ...]`），不再全量 reload。
+3. 同步 worker 异步消费 mutation_queue：成功则删除队列项；暂时性失败保持顺序等待重试；4xx 拒绝跳过该条但保留在队列；重试耗尽的条目同样保留，侧栏显示待同步条数。
+4. 同一实体的连续修改在队列内合并（多次 update 合并为一次补丁，update 后紧跟 delete 则只保留 delete）；发送期间又有新编辑时，仅在队列行未变化时才删除，避免丢掉新 payload。
 
 **必须等服务端确认的操作**不走乐观提交：登录注册、权限校验、AI 流式请求、OCR 识图、唯一性校验。这些直接等待服务端返回。
 
@@ -109,6 +112,7 @@
 | 题库与项目规划 | `GET /api/banks`, `POST /api/banks`, `DELETE /api/banks/:id` | 多项目（题库）隔离 CRUD、复习规划与错题连对阈值设置 |
 | 题目与导入导出 | `POST /api/banks/:id/questions/import`, `GET /api/banks/:id/export`, `POST /api/ocr` | 接收前端解析好的题目草稿，服务端再校验、查重后批量入库；JSON / CSV 导出；VLM OCR |
 | 练习与提交 | `GET /api/banks/:id/study-queue?targetAt=...`, `POST /api/practice/submit` | 按目标日期和 `FSRS` 优先级获取待刷队列；支持提前交卷与更新 `MemoryState` |
+| 复习计划 | `POST /api/plan` | 服务端用全量题目与作答历史推演每日队列（多日模拟、手动排期、每日时长）；前端首屏无需加载题目 |
 | 预测与统计 | `GET /api/banks/:id/forecast?targetAt=...`, `GET /api/banks/:id/stats` | 返回预期得分、正确率趋势、题型分布与活动时间线（预测与前端时间滑块共用 `packages/shared` 同一套函数） |
 | AI 服务 | `POST /api/ai/convert`, `POST /api/ai/explain`, `POST /api/ai/chat` (SSE) | 使用远端 Key（按 ID 读取）或本地 Key（随单次请求在请求头传入），支持流式转换、解析与多轮辅导对话 |
 | 健康检查 | `GET /api/health` | 用于部署探活与状态监控 |

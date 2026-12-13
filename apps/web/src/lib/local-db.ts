@@ -77,6 +77,49 @@ export class CramFlowDatabase extends Dexie {
 
 export const db = new CramFlowDatabase();
 
+// 队列签名用于事务内校验：取数期间队列若变化，整次刷新放弃，交由下一轮
+export function queueSignature(mutations: PendingMutation[]) {
+  return mutations
+    .map((mutation) => `${mutation.entity}:${mutation.entityId}:${mutation.op}`)
+    .sort()
+    .join("|");
+}
+
+async function writeSnapshot(
+  database: CramFlowDatabase,
+  owner: string,
+  snapshot: {
+    banks: Bank[];
+    questions: Question[];
+    activity: Activity[];
+    wrongThreshold: number;
+  },
+  syncedAt: number,
+) {
+  await Promise.all([
+    database.banks.where("owner").equals(owner).delete(),
+    database.questions.where("owner").equals(owner).delete(),
+    database.activity.where("owner").equals(owner).delete(),
+  ]);
+  await Promise.all([
+    database.banks.bulkAdd(
+      snapshot.banks.map((bank, order) => ({ ...bank, owner, order })),
+    ),
+    database.questions.bulkAdd(
+      snapshot.questions.map((question) => ({ ...question, owner })),
+    ),
+    database.activity.bulkAdd(
+      snapshot.activity.map((review) => ({ ...review, owner })),
+    ),
+  ]);
+  await database.preferences.put({
+    owner,
+    wrongThreshold: snapshot.wrongThreshold,
+    updatedAt: syncedAt,
+  });
+  await database.meta.put({ owner, syncedAt });
+}
+
 export function localStore(database: CramFlowDatabase = db) {
   return {
     async read(owner: string): Promise<LocalSnapshot | null> {
@@ -135,31 +178,52 @@ export function localStore(database: CramFlowDatabase = db) {
           database.preferences,
           database.meta,
         ],
+        () => writeSnapshot(database, owner, snapshot, syncedAt),
+      );
+    },
+
+    // 写入前在同一个事务里比对队列签名，避免“检查完队列又冒出编辑”的窗口
+    async writeIfQueueUnchanged(
+      owner: string,
+      snapshot: {
+        banks: Bank[];
+        questions: Question[];
+        activity: Activity[];
+        wrongThreshold: number;
+      },
+      expected: string,
+      syncedAt = Date.now(),
+    ): Promise<boolean> {
+      return database.transaction(
+        "rw",
+        [
+          database.banks,
+          database.questions,
+          database.activity,
+          database.preferences,
+          database.meta,
+          database.mutations,
+        ],
         async () => {
-          await Promise.all([
-            database.banks.where("owner").equals(owner).delete(),
-            database.questions.where("owner").equals(owner).delete(),
-            database.activity.where("owner").equals(owner).delete(),
-          ]);
-          await Promise.all([
-            database.banks.bulkAdd(
-              snapshot.banks.map((bank, order) => ({ ...bank, owner, order })),
-            ),
-            database.questions.bulkAdd(
-              snapshot.questions.map((question) => ({ ...question, owner })),
-            ),
-            database.activity.bulkAdd(
-              snapshot.activity.map((review) => ({ ...review, owner })),
-            ),
-          ]);
-          await database.preferences.put({
-            owner,
-            wrongThreshold: snapshot.wrongThreshold,
-            updatedAt: syncedAt,
-          });
-          await database.meta.put({ owner, syncedAt });
+          const current = await database.mutations
+            .where("owner")
+            .equals(owner)
+            .toArray();
+          if (queueSignature(current) !== expected) return false;
+          await writeSnapshot(database, owner, snapshot, syncedAt);
+          return true;
         },
       );
+    },
+
+    // 活动记录不入同步队列，刷新时可以直接整表替换
+    async replaceActivity(owner: string, activity: Activity[]): Promise<void> {
+      await database.transaction("rw", database.activity, async () => {
+        await database.activity.where("owner").equals(owner).delete();
+        await database.activity.bulkAdd(
+          activity.map((review) => ({ ...review, owner })),
+        );
+      });
     },
 
     async clear(owner: string): Promise<void> {

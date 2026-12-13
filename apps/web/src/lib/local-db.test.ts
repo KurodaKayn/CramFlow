@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { CramFlowDatabase, localStore } from "@/lib/local-db";
+import { CramFlowDatabase, localStore, queueSignature } from "@/lib/local-db";
 import type { Bank, Question } from "@/model/mock-data";
 import type { Activity } from "@/model/planning";
 
@@ -229,4 +229,44 @@ test("removing every queued row for one owner spares the other", async () => {
   await store.mutateQueue("user-a", () => []);
   expect(await store.pendingCount("user-a")).toBe(0);
   expect(await store.pendingCount("user-b")).toBe(1);
+});
+
+test("refuses a snapshot write when the queue changed while fetching", async () => {
+  await store.mutateQueue("user-a", () => [pending("user-a", "q-1")]);
+  const signature = queueSignature(await store.pendingMutations("user-a"));
+  // 模拟取数期间用户又编辑了一个题目
+  await store.mutateQueue("user-a", (queue) => [
+    ...queue,
+    pending("user-a", "q-2"),
+  ]);
+  const snapshot = {
+    banks: [bank],
+    questions: [question],
+    activity,
+    wrongThreshold: 2,
+  };
+  expect(await store.writeIfQueueUnchanged("user-a", snapshot, signature)).toBe(
+    false,
+  );
+  expect(await store.read("user-a")).toBeNull();
+
+  const latest = queueSignature(await store.pendingMutations("user-a"));
+  expect(await store.writeIfQueueUnchanged("user-a", snapshot, latest)).toBe(
+    true,
+  );
+  expect((await store.read("user-a"))?.banks).toHaveLength(1);
+});
+
+test("replaceActivity leaves banks and questions untouched", async () => {
+  await store.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  await store.replaceActivity("user-a", activity);
+  const snapshot = await store.read("user-a");
+  expect(snapshot?.activity).toHaveLength(1);
+  expect(snapshot?.banks).toHaveLength(1);
+  expect(snapshot?.questions).toHaveLength(1);
 });

@@ -34,7 +34,7 @@ import { type Bank, type PlanDay, type Question } from "@/model/mock-data";
 
 import { api } from "@/lib/api";
 import { applyLanguage, currentLanguage, type Language } from "@/lib/i18n";
-import { localDb } from "@/lib/local-db";
+import { localDb, queueSignature, type PendingMutation } from "@/lib/local-db";
 import { syncQueue } from "@/lib/sync";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -97,8 +97,33 @@ function localPreferences(owner: string) {
   };
 }
 
+// 队列每发生一次入队或成功上传就自增，用来判断“取数期间本地是否又改过”
+let mutationEpoch = 0;
+
+type EntityOp = PendingMutation["op"];
+
+function mergeEntities<T extends { id: string }>(
+  server: T[],
+  local: T[],
+  ops: Map<string, EntityOp>,
+): T[] {
+  const localById = new Map(local.map((item) => [item.id, item]));
+  const merged = server.flatMap((item) => {
+    const op = ops.get(item.id);
+    if (op === "delete") return [];
+    if (op) return [localById.get(item.id) ?? item];
+    return [item];
+  });
+  const remoteIds = new Set(server.map((item) => item.id));
+  for (const item of local)
+    if (ops.get(item.id) === "create" && !remoteIds.has(item.id))
+      merged.push(item);
+  return merged;
+}
+
 // 服务端拉取成功后写回本地快照，下次启动即可直接渲染
 async function refreshFromServer(owner: string, throwOnError: boolean) {
+  const epoch = mutationEpoch;
   try {
     const [activity, banks, questions, preferences] = await Promise.all([
       api<Activity[]>("/activity"),
@@ -106,27 +131,49 @@ async function refreshFromServer(owner: string, throwOnError: boolean) {
       api<Question[]>("/questions"),
       api<{ wrongThreshold: number }>("/preferences"),
     ]);
-    // 有未同步的本地修改时，服务端数据可能是旧的，先不覆盖
-    if ((await localDb.pendingCount(owner)) > 0) return;
-    await localDb.write(owner, {
-      banks,
-      questions,
+    // 活动记录从不入队，无论队列状态如何都应该更新
+    await localDb.replaceActivity(owner, activity);
+    if (epoch !== mutationEpoch) {
+      // 取数期间用户又改了数据，这一轮的服务端结果可能已经过期
+      useAppStore.setState({ activity });
+      return;
+    }
+    const pending = await localDb.pendingMutations(owner);
+    const bankOps = new Map<string, EntityOp>();
+    const questionOps = new Map<string, EntityOp>();
+    let thresholdPending = false;
+    for (const mutation of pending) {
+      if (mutation.entity === "bank")
+        bankOps.set(mutation.entityId, mutation.op);
+      else if (mutation.entity === "question")
+        questionOps.set(mutation.entityId, mutation.op);
+      else thresholdPending = true;
+    }
+    const local = useAppStore.getState();
+    const merged = {
+      banks: mergeEntities(banks, local.banks, bankOps),
+      questions: mergeEntities(questions, local.questions, questionOps),
       activity,
-      wrongThreshold: preferences.wrongThreshold,
-    });
-    useAppStore.setState({
-      banks,
-      questions,
-      activity,
-      wrongThreshold: preferences.wrongThreshold,
-    });
+      wrongThreshold: thresholdPending
+        ? local.wrongThreshold
+        : preferences.wrongThreshold,
+    };
+    const written = await localDb.writeIfQueueUnchanged(
+      owner,
+      merged,
+      queueSignature(pending),
+    );
+    // 事务内发现队列在取数后又变了，放弃本轮写入
+    if (!written) return;
+    useAppStore.setState(merged);
   } catch (error) {
     if (throwOnError) throw error;
   }
 }
 
 async function flushPending(owner: string) {
-  await syncQueue.flush(owner);
+  const result = await syncQueue.flush(owner);
+  if (result.synced) mutationEpoch += 1;
   useAppStore.setState({ pendingSync: await localDb.pendingCount(owner) });
 }
 
@@ -137,6 +184,7 @@ async function queueChange(
   op: "create" | "update" | "delete",
   payload: Record<string, unknown>,
 ) {
+  mutationEpoch += 1;
   await syncQueue.enqueue({
     owner,
     entity,

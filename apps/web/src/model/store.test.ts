@@ -112,19 +112,22 @@ test("question edits update state immediately", async () => {
   expect(useAppStore.getState().questions[0].stem).toBe("修改后的题干");
 });
 
-test("a background refresh does not overwrite pending edits", async () => {
+test("a background refresh merges pending edits and still applies server activity", async () => {
   await localDb.write("user-a", {
     banks: [bank],
     questions: [question],
     activity: [],
     wrongThreshold: 2,
   });
+  const serverActivity = [
+    { id: "q-1", at: "2026-12-14T01:00:00.000Z", rating: 3, correct: true },
+  ];
   // PATCH 挂起不回包，保证刷新返回时队列里仍有未同步修改
   mockedApi.mockImplementation(async (path: string, method?: string) => {
     if (method === "PATCH") return new Promise(() => {});
-    if (path === "/projects") return [{ ...bank, name: "服务端旧名称" }];
+    if (path === "/projects") return [{ ...bank, name: "服务端新名称" }];
     if (path === "/questions") return [{ ...question, stem: "服务端旧题干" }];
-    if (path === "/activity") return [];
+    if (path === "/activity") return serverActivity;
     return { wrongThreshold: 2 };
   });
   await localDb.mutateQueue("user-a", () => [
@@ -142,8 +145,53 @@ test("a background refresh does not overwrite pending edits", async () => {
   await useAppStore.getState().loadProjects("user-a");
   await new Promise((resolve) => setTimeout(resolve, 20));
 
+  // 有未同步编辑的实体保留本地值，其余实体照常吃服务端结果
   expect(useAppStore.getState().questions[0].stem).toBe(
     "TCP 第二次握手的标志位？",
   );
+  expect(useAppStore.getState().banks[0].name).toBe("服务端新名称");
+  expect(useAppStore.getState().activity).toEqual(serverActivity);
+});
+
+test("drops a refresh whose response was fetched before a local edit", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  mockedApi.mockRejectedValue(new Error("offline"));
+  await useAppStore.getState().loadProjects("user-a");
+
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const serverActivity = [
+    { id: "q-1", at: "2026-12-14T02:00:00.000Z", rating: 1, correct: false },
+  ];
+  mockedApi.mockImplementation(async (path: string) => {
+    if (path === "/projects") return [{ ...bank, name: "服务端旧名称" }];
+    if (path === "/questions") {
+      await gate;
+      return [{ ...question, stem: "服务端旧题干" }];
+    }
+    if (path === "/activity") {
+      await gate;
+      return serverActivity;
+    }
+    return { wrongThreshold: 2 };
+  });
+
+  const loading = useAppStore.getState().loadProjects("user-a");
+  await loading;
+  // 后台刷新还卡在网络上时，用户先完成了一次编辑
+  await useAppStore.getState().updateQuestion("q-1", { stem: "本地新题干" });
+  release();
+  await gate;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(useAppStore.getState().questions[0].stem).toBe("本地新题干");
   expect(useAppStore.getState().banks[0].name).toBe("计算机网络");
+  expect(useAppStore.getState().activity).toEqual(serverActivity);
 });

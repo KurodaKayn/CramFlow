@@ -181,3 +181,37 @@ test("setWrongThreshold updates only the preferences row", async () => {
   await store.setWrongThreshold("user-a", 5);
   expect((await store.read("user-a"))?.wrongThreshold).toBe(5);
 });
+
+function pending(owner: string, entityId: string) {
+  return {
+    owner,
+    entity: "question" as const,
+    entityId,
+    op: "update" as const,
+    payload: {},
+    createdAt: 1,
+    retryCount: 0,
+  };
+}
+
+test("queues are isolated per owner and cleared with the owner", async () => {
+  await store.mutateQueue("user-a", () => [pending("user-a", "q-1")]);
+  await store.mutateQueue("user-b", () => [pending("user-b", "q-2")]);
+  expect(await store.pendingCount("user-a")).toBe(1);
+  expect(await store.pendingCount("user-b")).toBe(1);
+  await store.clear("user-a");
+  expect(await store.pendingCount("user-a")).toBe(0);
+  expect(await store.pendingCount("user-b")).toBe(1);
+});
+
+test("mutateQueue applies the reducer inside one transaction", async () => {
+  await store.mutateQueue("user-a", () => [
+    pending("user-a", "q-1"),
+    pending("user-a", "q-2"),
+  ]);
+  const reduced = await store.mutateQueue("user-a", (queue) =>
+    queue.filter((item) => item.entityId !== "q-1"),
+  );
+  expect(reduced.map((item) => item.entityId)).toEqual(["q-2"]);
+  expect(await store.pendingCount("user-a")).toBe(1);
+});

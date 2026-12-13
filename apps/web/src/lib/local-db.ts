@@ -194,15 +194,34 @@ export function localStore(database: CramFlowDatabase = db) {
       return database.mutations.where("owner").equals(owner).count();
     },
 
-    async replaceMutations(
+    // 读改写必须在同一事务内完成，否则并发 enqueue/flush 会互相覆盖
+    async mutateQueue(
       owner: string,
-      queue: PendingMutation[],
-    ): Promise<void> {
-      await database.transaction("rw", database.mutations, async () => {
-        await database.mutations.where("owner").equals(owner).delete();
-        await database.mutations.bulkAdd(
-          queue.map(({ seq: _seq, ...mutation }) => mutation),
+      reduce: (queue: PendingMutation[]) => PendingMutation[],
+    ): Promise<PendingMutation[]> {
+      return database.transaction("rw", database.mutations, async () => {
+        const current = await database.mutations
+          .where("owner")
+          .equals(owner)
+          .sortBy("seq");
+        const next = reduce(current);
+        const kept = new Map(
+          next
+            .filter((mutation) => mutation.seq !== undefined)
+            .map((mutation) => [mutation.seq!, mutation]),
         );
+        const removed = current
+          .map((mutation) => mutation.seq!)
+          .filter((seq) => !kept.has(seq));
+        if (removed.length) await database.mutations.bulkDelete(removed);
+        for (const mutation of kept.values()) {
+          await database.mutations.put(mutation);
+        }
+        for (const mutation of next) {
+          if (mutation.seq === undefined)
+            await database.mutations.add(mutation);
+        }
+        return next;
       });
     },
 

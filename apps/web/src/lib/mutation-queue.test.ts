@@ -71,6 +71,25 @@ test("keeps a delete even when more edits arrive", () => {
   expect(queue[0].op).toBe("delete");
 });
 
+test("merges in place without reordering other entities", () => {
+  const queue = mergeMutation(
+    [
+      mutation({ entity: "bank", entityId: "b-1", op: "create" }),
+      mutation({ entityId: "q-1", op: "create" }),
+    ],
+    mutation({ entity: "bank", entityId: "b-1", payload: { name: "改名" } }),
+  );
+  expect(queue.map((item) => item.entityId)).toEqual(["b-1", "q-1"]);
+});
+
+test("a new edit resets the retry count", () => {
+  const queue = mergeMutation(
+    [mutation({ retryCount: 3 })],
+    mutation({ payload: { stem: "B" } }),
+  );
+  expect(queue[0].retryCount).toBe(0);
+});
+
 let database: CramFlowDatabase;
 let store: ReturnType<typeof localStore>;
 
@@ -117,11 +136,15 @@ test("flush stops at the first failure and records a retry", async () => {
   expect(pending[1].retryCount).toBe(0);
 });
 
-test("flush skips entities that exhausted their retries", async () => {
-  const send = vi.fn(async () => {});
-  const queue = createMutationQueue(store, send);
-  await queue.enqueue(mutation({ retryCount: 3 }));
+test("flush drops exhausted mutations so later work can sync", async () => {
+  const sent: string[] = [];
+  const queue = createMutationQueue(store, async (item) => {
+    sent.push(item.entityId);
+  });
+  await queue.enqueue(mutation({ entityId: "q-1", retryCount: 3 }));
+  await queue.enqueue(mutation({ entityId: "q-2" }));
   const result = await queue.flush("user-a", { maxRetries: 3 });
-  expect(result).toEqual({ synced: 0, failed: 1 });
-  expect(send).not.toHaveBeenCalled();
+  expect(result).toEqual({ synced: 1, failed: 1 });
+  expect(sent).toEqual(["q-2"]);
+  expect(await store.pendingCount("user-a")).toBe(0);
 });

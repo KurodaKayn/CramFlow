@@ -10,28 +10,32 @@ function sameTarget(a: PendingMutation, b: PendingMutation) {
   );
 }
 
-function mergePayload(
-  current: PendingMutation,
-  next: PendingMutation,
-): Record<string, unknown> {
-  return { ...current.payload, ...next.payload };
-}
-
 function combine(
   current: PendingMutation,
   next: PendingMutation,
 ): PendingMutation | null {
+  // 新的编辑意味着用户重试意愿，重试计数归零
+  const retryCount = next.retryCount;
   if (current.op === "delete") return current;
   if (next.op === "delete") {
     // 尚未上传的创建直接撤销，否则降级为删除
     return current.op === "create"
       ? null
-      : { ...current, op: "delete", payload: {} };
+      : { ...current, op: "delete", payload: {}, retryCount };
   }
   if (current.op === "create") {
-    return { ...current, payload: mergePayload(current, next) };
+    return {
+      ...current,
+      payload: { ...current.payload, ...next.payload },
+      retryCount,
+    };
   }
-  return { ...current, op: "update", payload: mergePayload(current, next) };
+  return {
+    ...current,
+    op: "update",
+    payload: { ...current.payload, ...next.payload },
+    retryCount,
+  };
 }
 
 export function mergeMutation(
@@ -41,16 +45,15 @@ export function mergeMutation(
   const index = queue.findIndex((item) => sameTarget(item, next));
   if (index === -1) return [...queue, next];
   const merged = combine(queue[index], next);
-  const rest = queue.filter((_, position) => position !== index);
-  return merged ? [...rest, merged] : rest;
+  if (!merged) return queue.filter((_, position) => position !== index);
+  // 合并结果留在原位置，避免打乱跨实体的依赖顺序
+  return queue.map((item, position) => (position === index ? merged : item));
 }
 
 export function createMutationQueue(store: LocalStore, send: SendMutation) {
   return {
     async enqueue(mutation: PendingMutation): Promise<void> {
-      const pending = await store.pendingMutations(mutation.owner);
-      await store.replaceMutations(
-        mutation.owner,
+      await store.mutateQueue(mutation.owner, (pending) =>
         mergeMutation(pending, mutation),
       );
     },
@@ -66,19 +69,21 @@ export function createMutationQueue(store: LocalStore, send: SendMutation) {
       for (const mutation of pending) {
         if (mutation.seq === undefined) continue;
         if (mutation.retryCount >= maxRetries) {
+          // 重试耗尽的条目移出队列，避免永久阻塞后续同步
+          await store.dropMutation(mutation.seq);
           failed += 1;
-          break;
+          continue;
         }
         try {
           await send(mutation);
-          await store.dropMutation(mutation.seq);
-          synced += 1;
         } catch {
           await store.markRetry(mutation.seq);
           failed += 1;
           // 保持顺序，后续操作等本轮失败项成功后再执行
           break;
         }
+        synced += 1;
+        await store.dropMutation(mutation.seq);
       }
       return { synced, failed };
     },

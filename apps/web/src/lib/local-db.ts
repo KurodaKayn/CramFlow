@@ -9,6 +9,7 @@ export interface ActivityRecord extends Activity {
 
 export interface LocalBank extends Bank {
   owner: string;
+  order: number;
 }
 
 export interface LocalQuestion extends Question {
@@ -34,24 +35,13 @@ export interface LocalSnapshot {
   syncedAt: number;
 }
 
-export interface PendingMutation {
-  seq?: number;
-  owner: string;
-  entity: "bank" | "question" | "preference";
-  entityId: string;
-  op: "create" | "update" | "delete";
-  payload: Record<string, unknown>;
-  createdAt: number;
-  retryCount: number;
-}
-
+// 实体 ID 由服务端生成且全局唯一，owner 只作为索引隔离，不参与主键。
 export class CramFlowDatabase extends Dexie {
   banks!: Table<LocalBank, string>;
   questions!: Table<LocalQuestion, string>;
   activity!: Table<ActivityRecord, number>;
   preferences!: Table<LocalPreferences, string>;
   meta!: Table<LocalMeta, string>;
-  mutations!: Table<PendingMutation, number>;
 
   constructor(name = "cramflow") {
     super(name);
@@ -62,14 +52,6 @@ export class CramFlowDatabase extends Dexie {
       preferences: "owner",
       meta: "owner",
     });
-    this.version(2).stores({
-      banks: "id, owner",
-      questions: "id, bankId, owner",
-      activity: "++seq, id, at, owner",
-      preferences: "owner",
-      meta: "owner",
-      mutations: "++seq, owner, [entity+entityId]",
-    });
   }
 }
 
@@ -78,27 +60,40 @@ export const db = new CramFlowDatabase();
 export function localStore(database: CramFlowDatabase = db) {
   return {
     async read(owner: string): Promise<LocalSnapshot | null> {
-      const [banks, questions, activity, preferences, meta] = await Promise.all(
+      return database.transaction(
+        "r",
         [
-          database.banks.where("owner").equals(owner).toArray(),
-          database.questions.where("owner").equals(owner).toArray(),
-          database.activity.where("owner").equals(owner).toArray(),
-          database.preferences.get(owner),
-          database.meta.get(owner),
+          database.banks,
+          database.questions,
+          database.activity,
+          database.preferences,
+          database.meta,
         ],
+        async () => {
+          const [banks, questions, activity, preferences, meta] =
+            await Promise.all([
+              database.banks.where("owner").equals(owner).toArray(),
+              database.questions.where("owner").equals(owner).toArray(),
+              database.activity.where("owner").equals(owner).toArray(),
+              database.preferences.get(owner),
+              database.meta.get(owner),
+            ]);
+          if (!meta) return null;
+          return {
+            banks: banks
+              .sort((a, b) => a.order - b.order)
+              .map(({ owner: _owner, order: _order, ...bank }) => bank as Bank),
+            questions: questions.map(
+              ({ owner: _owner, ...question }) => question as Question,
+            ),
+            activity: activity.map(
+              ({ owner: _owner, seq: _seq, ...review }) => review,
+            ),
+            wrongThreshold: preferences?.wrongThreshold ?? 2,
+            syncedAt: meta.syncedAt,
+          };
+        },
       );
-      if (!meta) return null;
-      return {
-        banks: banks.map(({ owner: _owner, ...bank }) => bank as Bank),
-        questions: questions.map(
-          ({ owner: _owner, ...question }) => question as Question,
-        ),
-        activity: activity.map(
-          ({ owner: _owner, seq: _seq, ...review }) => review,
-        ),
-        wrongThreshold: preferences?.wrongThreshold ?? 2,
-        syncedAt: meta.syncedAt,
-      };
     },
 
     async write(
@@ -128,7 +123,7 @@ export function localStore(database: CramFlowDatabase = db) {
           ]);
           await Promise.all([
             database.banks.bulkAdd(
-              snapshot.banks.map((bank) => ({ ...bank, owner })),
+              snapshot.banks.map((bank, order) => ({ ...bank, owner, order })),
             ),
             database.questions.bulkAdd(
               snapshot.questions.map((question) => ({ ...question, owner })),

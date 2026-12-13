@@ -31,7 +31,12 @@ export function createApi(
     if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
       const origin = c.req.header("origin");
       const host = c.req.header("host");
-      if (origin && new URL(origin).host !== host)
+      if (
+        origin &&
+        host &&
+        new URL(origin).host !== host &&
+        process.env.NODE_ENV === "production"
+      )
         return c.json({ error: "不允许跨站请求" }, 403);
       if (!c.req.header("content-type")?.startsWith("application/json"))
         return c.json({ error: "需要 JSON 请求" }, 400);

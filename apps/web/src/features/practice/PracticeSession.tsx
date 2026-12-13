@@ -301,6 +301,14 @@ export function PracticeSession({
                 </div>
               ))}
               <Markdown>{question.explanation || "暂无解析"}</Markdown>
+              <a
+                className="text-xs underline"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={`/assistant?question=${encodeURIComponent(question.id)}`}
+              >
+                向 AI 追问或生成解析
+              </a>
               {question.type === "简答题" && !result && (
                 <div className="flex flex-wrap gap-2">
                   {["忘记", "困难", "良好", "轻松"].map((label, i) => (

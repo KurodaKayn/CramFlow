@@ -16,16 +16,26 @@ export type Model = {
   storage: "local" | "remote";
 };
 export async function models(owner: string) {
-  const remote = await api<Model[]>("/ai/configs");
-  const local = await Promise.all(
-    (await keys())
-      .filter((k) => String(k).startsWith(`model:${owner}:`))
-      .map((k) => get<Model>(k)),
-  );
-  return [
-    ...remote.map((m): Model => ({ ...m, key: "", storage: "remote" })),
-    ...local.filter((m): m is Model => !!m),
-  ];
+  async function local() {
+    return Promise.all(
+      (await keys())
+        .filter((k) => String(k).startsWith(`model:${owner}:`))
+        .map((k) => get<Model>(k)),
+    );
+  }
+  const [hosted, device] = await Promise.allSettled([
+    api<Model[]>("/ai/configs"),
+    local(),
+  ]);
+  const result: Model[] = [];
+  if (hosted.status === "fulfilled")
+    result.push(
+      ...hosted.value.map((m): Model => ({ ...m, key: "", storage: "remote" })),
+    );
+  if (device.status === "fulfilled")
+    result.push(...device.value.filter((m): m is Model => !!m));
+  if (!result.length && hosted.status === "rejected") throw hosted.reason;
+  return result;
 }
 export async function saveModel(
   owner: string,

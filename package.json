@@ -11,6 +11,7 @@
     "build": "pnpm -r build",
     "build:prod": "pnpm --filter @cramflow/shared build && pnpm --filter @cramflow/web build && pnpm --filter @cramflow/server build && mkdir -p apps/server/dist/web-dist && cp -r apps/web/dist/* apps/server/dist/web-dist/",
     "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test",
     "lint": "pnpm -r lint",
     "format": "pnpm -r format",
     "format:check": "pnpm -r format:check",

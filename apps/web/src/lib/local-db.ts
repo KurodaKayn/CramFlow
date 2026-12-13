@@ -35,6 +35,17 @@ export interface LocalSnapshot {
   syncedAt: number;
 }
 
+export interface PendingMutation {
+  seq?: number;
+  owner: string;
+  entity: "bank" | "question" | "preference";
+  entityId: string;
+  op: "create" | "update" | "delete";
+  payload: Record<string, unknown>;
+  createdAt: number;
+  retryCount: number;
+}
+
 // 实体 ID 由服务端生成且全局唯一，owner 只作为索引隔离，不参与主键。
 export class CramFlowDatabase extends Dexie {
   banks!: Table<LocalBank, string>;
@@ -42,6 +53,7 @@ export class CramFlowDatabase extends Dexie {
   activity!: Table<ActivityRecord, number>;
   preferences!: Table<LocalPreferences, string>;
   meta!: Table<LocalMeta, string>;
+  mutations!: Table<PendingMutation, number>;
 
   constructor(name = "cramflow") {
     super(name);
@@ -51,6 +63,14 @@ export class CramFlowDatabase extends Dexie {
       activity: "++seq, id, at, owner",
       preferences: "owner",
       meta: "owner",
+    });
+    this.version(2).stores({
+      banks: "id, owner",
+      questions: "id, bankId, owner",
+      activity: "++seq, id, at, owner",
+      preferences: "owner",
+      meta: "owner",
+      mutations: "++seq, owner, [entity+entityId]",
     });
   }
 }
@@ -151,6 +171,7 @@ export function localStore(database: CramFlowDatabase = db) {
           database.activity,
           database.preferences,
           database.meta,
+          database.mutations,
         ],
         async () => {
           await Promise.all([
@@ -159,9 +180,43 @@ export function localStore(database: CramFlowDatabase = db) {
             database.activity.where("owner").equals(owner).delete(),
             database.preferences.delete(owner),
             database.meta.delete(owner),
+            database.mutations.where("owner").equals(owner).delete(),
           ]);
         },
       );
+    },
+
+    async pendingMutations(owner: string): Promise<PendingMutation[]> {
+      return database.mutations.where("owner").equals(owner).sortBy("seq");
+    },
+
+    async pendingCount(owner: string): Promise<number> {
+      return database.mutations.where("owner").equals(owner).count();
+    },
+
+    async replaceMutations(
+      owner: string,
+      queue: PendingMutation[],
+    ): Promise<void> {
+      await database.transaction("rw", database.mutations, async () => {
+        await database.mutations.where("owner").equals(owner).delete();
+        await database.mutations.bulkAdd(
+          queue.map(({ seq: _seq, ...mutation }) => mutation),
+        );
+      });
+    },
+
+    async dropMutation(seq: number): Promise<void> {
+      await database.mutations.delete(seq);
+    },
+
+    async markRetry(seq: number): Promise<void> {
+      await database.mutations
+        .where(":id")
+        .equals(seq)
+        .modify((mutation) => {
+          mutation.retryCount += 1;
+        });
     },
   };
 }

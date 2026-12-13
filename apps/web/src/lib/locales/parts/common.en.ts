@@ -15,6 +15,7 @@ export const commonEn: typeof import("./common.zh").commonZh = {
     questions: "{{n}} question(s)",
     daysLater: "in {{n}} day(s)",
     auto: "Auto",
+    syncPending: "{{n}} change(s) pending sync",
   },
   nav: {
     workspace: "Workspace",

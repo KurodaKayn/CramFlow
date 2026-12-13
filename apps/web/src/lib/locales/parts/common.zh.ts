@@ -15,6 +15,7 @@ export const commonZh = {
     questions: "{{n}} 题",
     daysLater: "{{n}} 天后",
     auto: "自动",
+    syncPending: "{{n}} 条改动待同步",
   },
   nav: {
     workspace: "工作区",

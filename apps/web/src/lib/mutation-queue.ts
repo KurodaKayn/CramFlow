@@ -10,6 +10,18 @@ function sameTarget(a: PendingMutation, b: PendingMutation) {
   );
 }
 
+// 4xx（超时/限流除外）表示服务端明确拒绝，原样重试不会成功
+function isPermanent(error: unknown) {
+  const status = (error as { status?: number } | null)?.status;
+  return (
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408 &&
+    status !== 429
+  );
+}
+
 function combine(
   current: PendingMutation,
   next: PendingMutation,
@@ -69,17 +81,20 @@ export function createMutationQueue(store: LocalStore, send: SendMutation) {
       for (const mutation of pending) {
         if (mutation.seq === undefined) continue;
         if (mutation.retryCount >= maxRetries) {
-          // 重试耗尽的条目移出队列，避免永久阻塞后续同步
-          await store.dropMutation(mutation.seq);
+          // 重试耗尽的条目保留在队列里，不能静默丢掉用户的编辑
           failed += 1;
           continue;
         }
         try {
           await send(mutation);
-        } catch {
+        } catch (error) {
           await store.markRetry(mutation.seq);
           failed += 1;
-          // 保持顺序，后续操作等本轮失败项成功后再执行
+          if (isPermanent(error)) {
+            // 服务端明确拒绝，跳过这一条，别让它挡住后面的编辑
+            continue;
+          }
+          // 暂时性失败：保持顺序，后续操作等下一轮再同步
           break;
         }
         synced += 1;

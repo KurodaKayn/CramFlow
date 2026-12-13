@@ -12,7 +12,13 @@ export async function api<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json();
-  if (!response.ok)
-    throw new Error(translateError(data.error ?? "error.server_unavailable"));
+  if (!response.ok) {
+    // 带上状态码，调用方才能区分“重试可能成功”和“重试也没用”
+    const error = new Error(
+      translateError(data.error ?? "error.server_unavailable"),
+    ) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
   return data as T;
 }

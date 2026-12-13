@@ -159,7 +159,7 @@ test("keeps edits that arrive while a mutation is in flight", async () => {
   expect(pending[0].payload).toEqual({ stem: "B" });
 });
 
-test("flush drops exhausted mutations so later work can sync", async () => {
+test("keeps exhausted mutations instead of dropping them", async () => {
   const sent: string[] = [];
   const queue = createMutationQueue(store, async (item) => {
     sent.push(item.entityId);
@@ -169,5 +169,26 @@ test("flush drops exhausted mutations so later work can sync", async () => {
   const result = await queue.flush("user-a", { maxRetries: 3 });
   expect(result).toEqual({ synced: 1, failed: 1 });
   expect(sent).toEqual(["q-2"]);
-  expect(await store.pendingCount("user-a")).toBe(0);
+  const pending = await store.pendingMutations("user-a");
+  expect(pending.map((item) => item.entityId)).toEqual(["q-1"]);
+});
+
+test("a permanently rejected mutation does not block later work", async () => {
+  const sent: string[] = [];
+  const queue = createMutationQueue(store, async (item) => {
+    if (item.entityId === "q-1") {
+      const error = new Error("项目不存在") as Error & { status?: number };
+      error.status = 404;
+      throw error;
+    }
+    sent.push(item.entityId);
+  });
+  await queue.enqueue(mutation({ entityId: "q-1" }));
+  await queue.enqueue(mutation({ entityId: "q-2" }));
+  const result = await queue.flush("user-a");
+  expect(result).toEqual({ synced: 1, failed: 1 });
+  expect(sent).toEqual(["q-2"]);
+  const pending = await store.pendingMutations("user-a");
+  expect(pending.map((item) => item.entityId)).toEqual(["q-1"]);
+  expect(pending[0].retryCount).toBe(1);
 });

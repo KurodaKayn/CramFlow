@@ -81,6 +81,7 @@ function Brand() {
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
+  const pendingSync = useAppStore((state) => state.pendingSync);
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center px-4">
@@ -115,6 +116,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </nav>
       </div>
       <div className="mt-auto px-3 pb-4">
+        {pendingSync > 0 && (
+          <p
+            role="status"
+            className="mb-2 px-3 text-[11px] text-muted-foreground"
+          >
+            {t("common.syncPending", { n: pendingSync })}
+          </p>
+        )}
         <NavLink
           to="/settings"
           onClick={onNavigate}

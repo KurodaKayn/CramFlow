@@ -134,3 +134,50 @@ test("clearing one owner keeps other owners intact", async () => {
   const snapshot = await store.read("user-b");
   expect(snapshot?.banks.map((item) => item.id)).toEqual(["bank-2"]);
 });
+
+test("putBank keeps positions and appends new banks", async () => {
+  await store.write("user-a", {
+    banks: [bank],
+    questions: [],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  await store.putBank("user-a", { ...bank, id: "bank-2", name: "操作系统" });
+  await store.putBank("user-a", { ...bank, name: "改名后的网络" });
+  const snapshot = await store.read("user-a");
+  expect(snapshot?.banks.map((item) => [item.id, item.name])).toEqual([
+    ["bank-1", "改名后的网络"],
+    ["bank-2", "操作系统"],
+  ]);
+});
+
+test("put and remove keep questions consistent", async () => {
+  await store.write("user-a", {
+    banks: [bank],
+    questions: [],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  await store.putQuestion("user-a", question);
+  await store.putQuestion("user-a", { ...question, id: "q-2" });
+  expect((await store.read("user-a"))?.questions).toHaveLength(2);
+  await store.removeQuestion("user-a", "q-1");
+  expect(
+    (await store.read("user-a"))?.questions.map((item) => item.id),
+  ).toEqual(["q-2"]);
+  await store.removeBank("user-a", "bank-1");
+  const snapshot = await store.read("user-a");
+  expect(snapshot?.banks).toEqual([]);
+  expect(snapshot?.questions).toEqual([]);
+});
+
+test("setWrongThreshold updates only the preferences row", async () => {
+  await store.write("user-a", {
+    banks: [],
+    questions: [],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  await store.setWrongThreshold("user-a", 5);
+  expect((await store.read("user-a"))?.wrongThreshold).toBe(5);
+});

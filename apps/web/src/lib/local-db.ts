@@ -218,6 +218,46 @@ export function localStore(database: CramFlowDatabase = db) {
           mutation.retryCount += 1;
         });
     },
+
+    async putBank(owner: string, bank: Bank): Promise<void> {
+      const existing = await database.banks.get(bank.id);
+      const order =
+        existing?.order ??
+        (await database.banks.where("owner").equals(owner).count());
+      await database.banks.put({ ...bank, owner, order });
+    },
+
+    async putQuestion(owner: string, question: Question): Promise<void> {
+      await database.questions.put({ ...question, owner });
+    },
+
+    async removeBank(owner: string, id: string): Promise<void> {
+      await database.transaction(
+        "rw",
+        [database.banks, database.questions],
+        async () => {
+          await database.banks.delete(id);
+          await database.questions
+            .where("bankId")
+            .equals(id)
+            .and((question) => question.owner === owner)
+            .delete();
+        },
+      );
+    },
+
+    async removeQuestion(owner: string, id: string): Promise<void> {
+      const question = await database.questions.get(id);
+      if (question?.owner === owner) await database.questions.delete(id);
+    },
+
+    async setWrongThreshold(owner: string, value: number): Promise<void> {
+      await database.preferences.put({
+        owner,
+        wrongThreshold: value,
+        updatedAt: Date.now(),
+      });
+    },
   };
 }
 

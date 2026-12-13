@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Eye, EyeOff } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import logoLight from "@/assets/cramflow-logo.svg";
@@ -19,6 +20,7 @@ function Logo({ className = "h-14 w-14" }: { className?: string }) {
 }
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const isRegister = mode === "register";
   const [name, setName] = useState("");
@@ -39,37 +41,37 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       const credentials = {
         email: `demo-${crypto.randomUUID()}@example.invalid`,
         password: crypto.randomUUID(),
-        name: "体验用户",
+        name: t("auth.demoName"),
       };
       const demoQuestions = [
         {
-          type: "单选题",
+          type: "single",
           stem: "HTTP 资源未找到通常对应哪个状态码？",
           options: ["404", "200"],
           answer: ["A"],
           explanation: "404 Not Found，见 §15.5.5。",
         },
         {
-          type: "多选题",
+          type: "multiple",
           stem: "哪些状态码属于成功响应？",
           options: ["200", "204", "404"],
           answer: ["A", "B"],
           explanation: "2xx 为成功响应，见 §15.3。",
         },
         {
-          type: "判断题",
+          type: "truefalse",
           stem: "HTTP 204 响应可以包含消息内容。",
-          answer: ["错误"],
+          answer: ["F"],
           explanation: "204 No Content 不包含内容，见 §15.3.5。",
         },
         {
-          type: "填空题",
+          type: "blank",
           stem: "HTTP OK 的状态码是 ____。",
           answer: ["200"],
           explanation: "见 §15.3.1。",
         },
         {
-          type: "简答题",
+          type: "essay",
           stem: "HTTP 401 与 403 有何区别？",
           answer: [
             "401 表示缺少有效认证凭据，403 表示服务器理解请求但拒绝执行。",
@@ -80,7 +82,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         questionSchema.parse({
           options: [],
           tags: ["HTTP"],
-          difficulty: "简单",
+          difficulty: "medium",
           ...q,
           explanation: q.explanation + " 来源：RFC 9110",
         }),
@@ -93,9 +95,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         project ||
         (
           await api<{ id: string }>("/projects", "POST", {
-            name: "HTTP 状态码",
-            description:
-              "原创练习 · https://www.rfc-editor.org/rfc/rfc9110#section-15",
+            name: t("auth.demoProjectName"),
+            description: t("auth.demoProjectDescription"),
           })
         ).id;
       keepProject(id);
@@ -104,7 +105,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         markSeeded(true);
       }
       await useAuthStore.getState().load();
-      if (!useAuthStore.getState().user) throw new Error("体验空间加载失败");
+      if (!useAuthStore.getState().user) throw new Error(t("auth.demoFailed"));
       navigate("/today");
     } catch (e) {
       setError((e as Error).message);
@@ -112,26 +113,27 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       setLoading(false);
     }
   }
-  let submitLabel = "登录";
-  if (isRegister) submitLabel = "创建账号";
-  if (loading) submitLabel = isRegister ? "正在创建…" : "正在登录…";
+  let submitLabel = t("auth.login");
+  if (isRegister) submitLabel = t("auth.register");
+  if (loading)
+    submitLabel = isRegister ? t("auth.creating") : t("auth.loggingIn");
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!email.includes("@")) {
-      setError("邮箱格式不对");
+      setError(t("auth.errorEmail"));
       return;
     }
     if (password.length < 8) {
-      setError("密码至少 8 位");
+      setError(t("auth.errorPassword"));
       return;
     }
     if (isRegister && !name.trim()) {
-      setError("请填写昵称");
+      setError(t("auth.errorName"));
       return;
     }
     if (isRegister && password !== confirm) {
-      setError("两次密码不一致");
+      setError(t("auth.errorConfirm"));
       return;
     }
     setError("");
@@ -159,9 +161,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="昵称"
+              placeholder={t("auth.name")}
               autoComplete="name"
-              aria-label="昵称"
+              aria-label={t("auth.name")}
               className="h-11 rounded-lg border-border bg-transparent px-4 text-sm placeholder:text-muted-foreground"
             />
           )}
@@ -170,9 +172,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="邮箱"
+            placeholder={t("auth.email")}
             autoComplete="email"
-            aria-label="邮箱"
+            aria-label={t("auth.email")}
             className="h-11 rounded-lg border-border bg-transparent px-4 text-sm placeholder:text-muted-foreground"
           />
 
@@ -181,15 +183,17 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="密码"
+              placeholder={t("auth.password")}
               autoComplete={isRegister ? "new-password" : "current-password"}
-              aria-label="密码"
+              aria-label={t("auth.password")}
               className="h-11 rounded-lg border-border bg-transparent pr-11 pl-4 text-sm placeholder:text-muted-foreground"
             />
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? "隐藏密码" : "显示密码"}
+              aria-label={
+                showPassword ? t("auth.hidePassword") : t("auth.showPassword")
+              }
               className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
             >
               {showPassword ? (
@@ -205,9 +209,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
               type="password"
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}
-              placeholder="确认密码"
+              placeholder={t("auth.confirmPassword")}
               autoComplete="new-password"
-              aria-label="确认密码"
+              aria-label={t("auth.confirmPassword")}
               className="h-11 rounded-lg border-border bg-transparent px-4 text-sm placeholder:text-muted-foreground"
             />
           )}
@@ -236,36 +240,36 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             disabled={loading}
             onClick={demo}
           >
-            体验示例题库（退出后无法找回）
+            {t("auth.demoButton")}
           </Button>
         )}
 
         <p className="mt-7 text-center text-sm text-muted-foreground">
           {isRegister ? (
             <>
-              已有账号？
+              {t("auth.haveAccount")}
               <Link
                 to="/login"
                 className="ml-1 font-medium text-foreground underline underline-offset-4 hover:text-foreground/80"
               >
-                去登录
+                {t("auth.goLogin")}
               </Link>
             </>
           ) : (
             <>
-              还没有账号？
+              {t("auth.noAccount")}
               <Link
                 to="/register"
                 className="ml-1 font-medium text-foreground underline underline-offset-4 hover:text-foreground/80"
               >
-                注册
+                {t("auth.goRegister")}
               </Link>
               <span className="mx-1.5 text-muted-foreground/60">·</span>
               <a
                 href="#"
                 className="font-medium text-muted-foreground hover:text-foreground"
               >
-                了解更多
+                {t("auth.learnMore")}
               </a>
             </>
           )}

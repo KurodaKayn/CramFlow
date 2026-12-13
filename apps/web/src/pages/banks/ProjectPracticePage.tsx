@@ -10,6 +10,7 @@ import {
   Shuffle,
   Upload,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
 
 export function ProjectPracticePage() {
+  const { t } = useTranslation();
   const { bankId = "" } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -52,7 +54,7 @@ export function ProjectPracticePage() {
     void refresh();
   }, [bankId]);
   const [count, setCount] = useState(10);
-  const [type, setType] = useState<"混合题型" | QuestionType>("混合题型");
+  const [type, setType] = useState<"mixed" | QuestionType>("mixed");
   const [shuffle, setShuffle] = useState(
     () => useAppStore.getState().practice.shuffleQuestions,
   );
@@ -67,7 +69,7 @@ export function ProjectPracticePage() {
     setBusy(true);
     setError("");
     let pool =
-      type === "混合题型"
+      type === "mixed"
         ? [...questions]
         : questions.filter((question) => question.type === type);
     if (mode === "mistakes")
@@ -96,14 +98,19 @@ export function ProjectPracticePage() {
   };
 
   if (sessionQuestions.length > 0) {
-    let sessionSubtitle = `${sessionQuestions.length} 道题 · 作答与进度自动保存`;
-    if (mode === "mistakes") sessionSubtitle = "错题优先 · 连对后自动巩固";
+    let sessionSubtitle = t("banks.practice.sessionSubtitle", {
+      n: sessionQuestions.length,
+    });
+    if (mode === "mistakes")
+      sessionSubtitle = t("banks.practice.mistakesSubtitle");
     else if (mode === "confusables")
-      sessionSubtitle = "易混题交替出现 · 强化差异边界";
+      sessionSubtitle = t("banks.practice.confusablesSubtitle");
     return (
       <PracticeSession
         questions={sessionQuestions}
-        title={`${bank?.name ?? "项目"} · 抽题练习`}
+        title={t("banks.practice.sessionTitle", {
+          name: bank?.name ?? t("banks.practice.defaultBankName"),
+        })}
         subtitle={sessionSubtitle}
         initialSession={activeSession}
         onExit={() => {
@@ -119,8 +126,8 @@ export function ProjectPracticePage() {
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
-        title="项目抽题练习"
-        description="这是临时练习，不改变全局今日计划。抽题范围只来自当前复习项目。"
+        title={t("banks.practice.title")}
+        description={t("banks.practice.description")}
       />
       {resumable && (
         <Button
@@ -131,8 +138,10 @@ export function ProjectPracticePage() {
             setSessionQuestions(resumable.questions);
           }}
         >
-          继续上次练习（{Object.keys(resumable.results).length}/
-          {resumable.questions.length}）
+          {t("banks.practice.resume", {
+            done: Object.keys(resumable.results).length,
+            total: resumable.questions.length,
+          })}
         </Button>
       )}
       {error && (
@@ -149,18 +158,22 @@ export function ProjectPracticePage() {
             <div>
               <div className="text-sm font-semibold">{bank?.name}</div>
               <div className="mt-1 text-xs text-muted-foreground">
-                可练习明细 {questions.length} 道 · 项目总题量{" "}
-                {bank?.questionCount ?? 0} 道
+                {t("banks.practice.availableInfo", {
+                  n: questions.length,
+                  total: bank?.questionCount ?? 0,
+                })}
               </div>
             </div>
             <Badge variant="secondary" className="ml-auto">
-              临时练习
+              {t("banks.practice.temporary")}
             </Badge>
           </div>
           <div className="mt-7">
             <div className="flex items-center justify-between text-sm">
-              <span className="font-medium">抽题数量</span>
-              <span className="text-primary">{count} 道</span>
+              <span className="font-medium">{t("banks.practice.count")}</span>
+              <span className="text-primary">
+                {t("banks.practice.countValue", { n: count })}
+              </span>
             </div>
             <input
               type="range"
@@ -172,24 +185,26 @@ export function ProjectPracticePage() {
               className="mt-4 w-full accent-[var(--primary)]"
             />
             <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-              <span>2 道</span>
-              <span>20 道</span>
+              <span>{t("banks.practice.countValue", { n: 2 })}</span>
+              <span>{t("banks.practice.countValue", { n: 20 })}</span>
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              按实际可用题量开始，不重复抽取。
+              {t("banks.practice.countHint")}
             </p>
           </div>
           <div className="mt-7">
-            <div className="text-sm font-medium">题目类型</div>
+            <div className="text-sm font-medium">
+              {t("banks.practice.typeLabel")}
+            </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {(
                 [
-                  "混合题型",
-                  "单选题",
-                  "多选题",
-                  "判断题",
-                  "填空题",
-                  "简答题",
+                  "mixed",
+                  "single",
+                  "multiple",
+                  "truefalse",
+                  "blank",
+                  "essay",
                 ] as const
               ).map((item) => (
                 <button
@@ -203,7 +218,9 @@ export function ProjectPracticePage() {
                   )}
                 >
                   {type === item && <Check className="size-3.5" />}
-                  {item}
+                  {item === "mixed"
+                    ? t("banks.practice.mixed")
+                    : t(`question.type.${item}`)}
                 </button>
               ))}
             </div>
@@ -219,9 +236,11 @@ export function ProjectPracticePage() {
             >
               <Shuffle className="size-4 text-primary" />
               <div className="flex-1">
-                <div className="text-xs font-medium">随机打乱顺序</div>
+                <div className="text-xs font-medium">
+                  {t("banks.practice.shuffleTitle")}
+                </div>
                 <div className="mt-1 text-[10px] text-muted-foreground">
-                  降低位置记忆的影响
+                  {t("banks.practice.shuffleHint")}
                 </div>
               </div>
               <span
@@ -248,9 +267,11 @@ export function ProjectPracticePage() {
             >
               <RotateCcw className="size-4 text-primary" />
               <div className="flex-1">
-                <div className="text-xs font-medium">错题优先</div>
+                <div className="text-xs font-medium">
+                  {t("banks.practice.wrongFirst")}
+                </div>
                 <div className="mt-1 text-[10px] text-muted-foreground">
-                  先处理历史答错题目
+                  {t("banks.practice.wrongFirstHint")}
                 </div>
               </div>
               <span
@@ -274,12 +295,12 @@ export function ProjectPracticePage() {
               checked={shuffleOptions}
               onChange={(e) => setShuffleOptions(e.target.checked)}
             />
-            独立打乱选择题选项（答案同步映射）
+            {t("banks.practice.shuffleOptions")}
           </label>
           {questions.length === 0 ? (
             <div className="mt-7 rounded-xl border border-dashed p-6 text-center">
               <p className="text-xs text-muted-foreground">
-                这个项目还没有可练习的明细题
+                {t("banks.practice.empty")}
               </p>
               <Button
                 variant="outline"
@@ -287,7 +308,7 @@ export function ProjectPracticePage() {
                 onClick={() => navigate(`/banks/${bankId}/import`)}
               >
                 <Upload />
-                先导入题目
+                {t("banks.practice.importFirst")}
               </Button>
             </div>
           ) : (
@@ -298,14 +319,14 @@ export function ProjectPracticePage() {
               onClick={() => void start()}
             >
               <Play />
-              开始抽题练习
+              {t("banks.practice.start")}
             </Button>
           )}
         </CardContent>
       </Card>
       <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
         <Settings2 className="size-3.5" />
-        题目与选项乱序、自动判题和错题阈值可在全局设置中调整
+        {t("banks.practice.settingsHint")}
       </div>
     </div>
   );

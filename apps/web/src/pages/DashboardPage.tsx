@@ -6,6 +6,7 @@ import {
   Play,
   Target,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
   LineChart,
@@ -26,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { useAppStore, usePlan } from "@/model/store";
 import { after, dateKey } from "@/model/planning";
 export function DashboardPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { banks, questions, activity } = useAppStore();
   const [today] = usePlan();
@@ -44,12 +46,12 @@ export function DashboardPage() {
     const results = dates.filter((r) => r.date === date);
     return {
       date: date.slice(5),
-      作答: results.length,
-      答对: results.filter((r) => r.correct).length,
+      answered: results.length,
+      correct: results.filter((r) => r.correct).length,
     };
   });
-  const count = trend.reduce((s, t) => s + t.作答, 0);
-  const right = trend.reduce((s, t) => s + t.答对, 0);
+  const count = trend.reduce((s, r) => s + r.answered, 0);
+  const right = trend.reduce((s, r) => s + r.correct, 0);
   const mastered = banks.reduce((s, b) => s + b.mastered, 0);
   const risk = banks.reduce((s, b) => s + b.highRisk, 0);
   const studied = new Set(activity.map((r) => r.id));
@@ -57,17 +59,17 @@ export function DashboardPage() {
   return (
     <main className="page-enter">
       <PageHeader
-        title="学习概览"
+        title={t("study.dashboard.title")}
         description={today.day}
         actions={
           <>
             <Button variant="outline" onClick={() => navigate("/plan")}>
               <CalendarClock />
-              管理规划
+              {t("study.dashboard.managePlan")}
             </Button>
             <Button onClick={() => navigate("/today")}>
               <Play />
-              今日练习
+              {t("study.dashboard.todayPractice")}
             </Button>
           </>
         }
@@ -75,47 +77,54 @@ export function DashboardPage() {
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 border-y">
         <StatCard
           icon={Target}
-          label="综合预期得分"
+          label={t("study.dashboard.weightedScore")}
           value={
-            questions.length ? (weighted / questions.length).toFixed(1) : "暂无"
+            questions.length
+              ? (weighted / questions.length).toFixed(1)
+              : t("common.none")
           }
-          note="按项目题量加权"
+          note={t("study.dashboard.weightedNote")}
         />
         <StatCard
           icon={CalendarClock}
-          label="最近考试"
-          value={next?.examDate || "未设置"}
-          note={next?.name || "可在规划中设置考期"}
+          label={t("study.dashboard.nextExam")}
+          value={next?.examDate || t("common.notSet")}
+          note={next?.name || t("study.dashboard.nextExamNote")}
         />
         <StatCard
           icon={ListChecks}
-          label="今日待练"
+          label={t("study.dashboard.todayQueue")}
           value={today.queue.length}
-          note={`已练 ${today.completed} 题`}
+          note={t("study.dashboard.practicedToday", { n: today.completed })}
         />
         <StatCard
           icon={CircleAlert}
-          label="高危遗忘"
+          label={t("study.dashboard.highRisk")}
           value={risk}
-          note={`已掌握 ${mastered} · 未练 ${fresh}`}
+          note={t("study.dashboard.masteredUnseen", { mastered, fresh })}
         />
       </div>
       <div className="grid gap-8 py-8 lg:grid-cols-[2fr_1fr]">
         <section className="min-w-0">
           <div className="flex justify-between items-center">
-            <h2 className="font-semibold">学习活动</h2>
+            <h2 className="font-semibold">{t("study.dashboard.activity")}</h2>
             <select
-              aria-label="统计周期"
+              aria-label={t("study.dashboard.rangeLabel")}
               value={range}
               onChange={(e) => setRange(+e.target.value)}
             >
-              <option value={7}>近 7 天</option>
-              <option value={30}>近 30 天</option>
+              <option value={7}>{t("study.dashboard.last7Days")}</option>
+              <option value={30}>{t("study.dashboard.last30Days")}</option>
             </select>
           </div>
           <p className="my-4 text-xs text-muted-foreground">
-            共作答 {count} 次 · 答对 {right} 次 · 正确率{" "}
-            {count ? `${Math.round((right / count) * 100)}%` : "暂无"}
+            {t("study.dashboard.activitySummary", {
+              total: count,
+              right,
+              accuracy: count
+                ? `${Math.round((right / count) * 100)}%`
+                : t("common.none"),
+            })}
           </p>
           <ResponsiveContainer width="100%" height={230}>
             <LineChart data={trend}>
@@ -123,28 +132,40 @@ export function DashboardPage() {
               <XAxis dataKey="date" />
               <YAxis width={32} allowDecimals={false} />
               <Tooltip />
-              <Line dataKey="作答" stroke="var(--primary)" />
-              <Line dataKey="答对" stroke="#c59043" />
+              <Line
+                dataKey="answered"
+                name={t("study.dashboard.chartAnswered")}
+                stroke="var(--primary)"
+              />
+              <Line
+                dataKey="correct"
+                name={t("study.dashboard.chartCorrect")}
+                stroke="#c59043"
+              />
             </LineChart>
           </ResponsiveContainer>
         </section>
         <section className="bg-muted p-5 rounded-lg">
-          <h2 className="font-semibold">记忆分布 · {questions.length} 题</h2>
+          <h2 className="font-semibold">
+            {t("study.dashboard.memoryDistribution", {
+              n: questions.length,
+            })}
+          </h2>
           {Object.entries({
-            稳固: mastered,
-            临界: questions.length - mastered - risk - fresh,
-            高危: risk,
-            未练: fresh,
-          }).map(([label, n]) => (
-            <div className="mt-5 text-xs" key={label}>
-              {label} · {n}
+            stable: mastered,
+            borderline: questions.length - mastered - risk - fresh,
+            high_risk: risk,
+            unseen: fresh,
+          }).map(([key, n]) => (
+            <div className="mt-5 text-xs" key={key}>
+              {t(`question.status.${key}`)} · {n}
               <ProgressBar value={(100 * n) / (questions.length || 1)} />
             </div>
           ))}
         </section>
       </div>
       <Button variant="ghost" onClick={() => navigate("/banks")}>
-        全部项目
+        {t("study.dashboard.allProjects")}
       </Button>
       {banks.map((b, i) => (
         <button
@@ -155,9 +176,14 @@ export function DashboardPage() {
         >
           <BankMark name={b.name} color={b.color} />
           <span className="flex-1">{b.name}</span>
-          <span>待练 {today.projects[i].remaining} 题</span>
           <span>
-            预期 {b.predictedScore} / 目标 {b.targetScore}
+            {t("study.dashboard.remaining", { n: today.projects[i].remaining })}
+          </span>
+          <span>
+            {t("study.dashboard.expectedVsTarget", {
+              predicted: b.predictedScore,
+              target: b.targetScore,
+            })}
           </span>
         </button>
       ))}

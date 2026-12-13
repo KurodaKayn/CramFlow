@@ -41,11 +41,12 @@ export async function saveModel(
   owner: string,
   input: Omit<Model, "id">,
 ): Promise<Model> {
-  const provider =
-    input.provider === "Anthropic Claude" ? "anthropic" : "openai-compatible";
+  let provider = "openai";
+  if (input.provider === "anthropic" || input.provider === "custom")
+    provider = input.provider;
   const baseUrl = input.baseUrl.trim().replace(/\/$/, "");
   if (new URL(baseUrl).protocol !== "https:")
-    throw new Error("请使用 HTTPS 接口");
+    throw new Error("error.ai_https_required");
   const model = input.model.trim();
   if (input.storage === "local") {
     const item = {

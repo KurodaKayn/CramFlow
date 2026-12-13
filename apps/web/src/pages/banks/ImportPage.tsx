@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
 import { extract } from "@/lib/extract";
+import { translateError } from "@/lib/i18n";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { previewQuestions, type ImportPreview } from "@cramflow/shared";
 import { Button } from "@/components/ui/button";
@@ -12,19 +14,20 @@ import { api } from "@/lib/api";
 const example = JSON.stringify(
   [
     {
-      type: "单选题",
-      stem: "HTTP 默认端口是什么？",
+      type: "single",
+      stem: "What is the default port for HTTP?",
       options: ["80", "443", "22"],
       answer: ["A"],
-      explanation: "HTTP 默认端口为 80，HTTPS 为 443。",
-      tags: ["网络"],
-      difficulty: "简单",
+      explanation: "HTTP listens on port 80 by default; HTTPS uses 443.",
+      tags: ["Network"],
+      difficulty: "easy",
     },
   ],
   null,
   2,
 );
 export function ImportPage() {
+  const { t } = useTranslation();
   const { bankId = "" } = useParams();
   const navigate = useNavigate();
   const existing = useAppStore((state) => state.questions);
@@ -50,7 +53,7 @@ export function ImportPage() {
         setConfigs(configs);
         setAiConfigId(configs[0]?.id ?? "");
       } catch (error) {
-        setError((error as Error).message);
+        setError(translateError((error as Error).message));
       }
     };
     void load();
@@ -81,7 +84,7 @@ export function ImportPage() {
         ),
       );
     } catch (error) {
-      setError((error as Error).message);
+      setError(translateError((error as Error).message));
     } finally {
       setAiBusy(false);
     }
@@ -103,7 +106,7 @@ export function ImportPage() {
       setError("");
       setResult(null);
     } catch (error) {
-      setError((error as Error).message);
+      setError(translateError((error as Error).message));
       setRows([]);
     }
   };
@@ -121,16 +124,24 @@ export function ImportPage() {
       setResult(result);
       setRows([]);
     } catch (error) {
-      setError((error as Error).message);
+      setError(translateError((error as Error).message));
     } finally {
       setBusy(false);
     }
   };
+  const rowLabel = (row: ImportPreview) => {
+    if (!row.question)
+      return t("banks.import.rowLabelInvalid", { row: row.row });
+    const type = t(`question.type.${row.question.type}`);
+    return row.duplicate
+      ? t("banks.import.rowLabelDuplicate", { row: row.row, type })
+      : t("banks.import.rowLabel", { row: row.row, type });
+  };
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
-        title="导入题目"
-        description="JSON / CSV → 逐行校验与精确去重 → 确认入库。不会自动导入无效或重复题目。"
+        title={t("banks.import.title")}
+        description={t("banks.import.description")}
       />
       {error && (
         <p role="alert" className="mb-4 text-sm text-destructive">
@@ -139,16 +150,19 @@ export function ImportPage() {
       )}
       {result && (
         <div className="space-y-5 border-t py-8">
-          <h2 className="text-lg font-medium">导入完成</h2>
+          <h2 className="text-lg font-medium">{t("banks.import.done")}</h2>
           <p className="text-sm">
-            新增 {result.imported} 道，服务端跳过重复 {result.skipped} 道。
+            {t("banks.import.resultSummary", {
+              imported: result.imported,
+              skipped: result.skipped,
+            })}
           </p>
           <Button onClick={() => navigate(`/banks/${bankId}/questions`)}>
-            查看题库
+            {t("banks.import.viewQuestions")}
             <ArrowRight />
           </Button>
           <Button variant="outline" onClick={() => setResult(null)}>
-            继续导入
+            {t("banks.import.continue")}
           </Button>
         </div>
       )}
@@ -156,13 +170,13 @@ export function ImportPage() {
         <div className="space-y-4">
           <div className="flex items-center gap-3 flex-wrap">
             <select
-              aria-label="转换模型"
+              aria-label={t("banks.import.modelAria")}
               className="border p-2 text-xs max-w-full"
               value={aiConfigId}
               disabled={aiBusy}
               onChange={(e) => setAiConfigId(e.target.value)}
             >
-              {!configs.length && <option>请先在设置中添加模型</option>}
+              {!configs.length && <option>{t("banks.import.noModels")}</option>}
               {configs.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.model} · {c.storage} · {c.id.slice(0, 6)}
@@ -174,10 +188,10 @@ export function ImportPage() {
               disabled={!aiConfigId || aiBusy || extracting}
               onClick={() => void convertWithAi()}
             >
-              {aiBusy ? "AI 转换中…" : "AI 转换并预览"}
+              {aiBusy ? t("banks.import.aiBusy") : t("banks.import.aiConvert")}
             </Button>
             <select
-              aria-label="导入格式"
+              aria-label={t("banks.import.formatAria")}
               value={format}
               onChange={(e) => {
                 previewVersion.current++;
@@ -190,7 +204,9 @@ export function ImportPage() {
             </select>
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs">
               <Upload className="size-4" />
-              {extracting ? "提取中…" : "JSON、CSV、PDF、DOCX、XLSX 首表或截图"}
+              {extracting
+                ? t("banks.import.extracting")
+                : t("banks.import.fileHint")}
               <input
                 type="file"
                 className="sr-only"
@@ -201,7 +217,7 @@ export function ImportPage() {
                   const file = e.target.files?.[0];
                   if (!file) return;
                   if (file.size > 5_000_000) {
-                    setError("文件不能超过 5 MB");
+                    setError(t("import.too_large"));
                     return;
                   }
                   try {
@@ -211,14 +227,14 @@ export function ImportPage() {
                     const extracted = await extract(file);
                     if (version !== previewVersion.current) return;
                     if (!extracted.trim())
-                      throw new Error("没有可提取的文字，请使用截图识别");
+                      throw new Error(t("banks.import.noText"));
                     setText(extracted);
                     setFormat(
                       /\.(csv|xlsx)$/i.test(file.name) ? "csv" : "json",
                     );
                     setError("");
                   } catch (e) {
-                    setError((e as Error).message);
+                    setError(translateError((e as Error).message));
                   } finally {
                     setExtracting(false);
                   }
@@ -227,13 +243,10 @@ export function ImportPage() {
             </label>
           </div>
           <p className="text-xs leading-6 text-muted-foreground">
-            字段：type、stem、options、answer、explanation、tags、difficulty。CSV
-            中数组字段使用 JSON 数组或竖线 |
-            分隔；判断题答案为“正确”或“错误”，选择题答案为 A、B
-            等字母，填空答案按空排列，简答为一个完整参考答案。
+            {t("banks.import.fieldsHint")}
           </p>
           <textarea
-            aria-label="导入内容"
+            aria-label={t("banks.import.contentAria")}
             value={text}
             onChange={(e) => {
               previewVersion.current++;
@@ -243,7 +256,7 @@ export function ImportPage() {
           />
           <div className="flex justify-end">
             <Button onClick={parse}>
-              校验并预览
+              {t("banks.import.validate")}
               <ArrowRight />
             </Button>
           </div>
@@ -252,8 +265,10 @@ export function ImportPage() {
       {!result && rows.length > 0 && (
         <div className="space-y-4">
           <p className="text-sm">
-            共 {rows.length} 道，已选择 {selected.size}{" "}
-            道。无效项需返回修正后重新校验。
+            {t("banks.import.previewSummary", {
+              total: rows.length,
+              selected: selected.size,
+            })}
           </p>
           <div className="divide-y border-y">
             {rows.map((row) => (
@@ -274,8 +289,7 @@ export function ImportPage() {
                 />
                 <div className="min-w-0 flex-1 text-sm">
                   <div className="text-xs text-muted-foreground">
-                    第 {row.row} 题 · {row.question?.type ?? "校验失败"}
-                    {row.duplicate ? " · 完全重复，已跳过" : ""}
+                    {rowLabel(row)}
                   </div>
                   <p className="mt-2 whitespace-pre-wrap">
                     {row.question?.stem}
@@ -287,9 +301,16 @@ export function ImportPage() {
                   ))}
                   {row.question && (
                     <p className="mt-2 text-xs">
-                      答案：{row.question.answer.join("；")}
+                      {t("banks.import.answerLabel", {
+                        answers: row.question.answer.join(
+                          t("banks.import.answerSeparator"),
+                        ),
+                      })}
                       <br />
-                      解析：{row.question.explanation || "暂无"}
+                      {t("banks.import.explanationLabel", {
+                        explanation:
+                          row.question.explanation || t("common.none"),
+                      })}
                     </p>
                   )}
                   {row.errors.map((message, i) => (
@@ -304,11 +325,13 @@ export function ImportPage() {
           <div className="flex justify-between">
             <Button variant="outline" onClick={() => setRows([])}>
               <ArrowLeft />
-              返回修正
+              {t("banks.import.backToEdit")}
             </Button>
             <Button disabled={busy || !selected.size} onClick={confirm}>
               <Check />
-              {busy ? "保存中…" : `确认导入 ${selected.size} 道`}
+              {busy
+                ? t("banks.import.saving")
+                : t("banks.import.confirm", { n: selected.size })}
             </Button>
           </div>
         </div>

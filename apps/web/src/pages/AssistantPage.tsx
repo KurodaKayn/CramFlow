@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { Bot, Send, Trash2, Save } from "lucide-react";
 import {
@@ -11,6 +12,7 @@ import { models, chat, type Model } from "@/lib/models";
 import { useAppStore } from "@/model/store";
 import type { Question } from "@/model/mock-data";
 export function AssistantPage() {
+  const { t } = useTranslation();
   const { questions, owner } = useAppStore();
   const [params, setParams] = useSearchParams();
   const q = questions.find((q) => q.id === params.get("question"));
@@ -18,11 +20,11 @@ export function AssistantPage() {
     <section className="mx-auto max-w-3xl text-sm">
       <select
         className="w-full border-b py-3"
-        aria-label="关联题目"
+        aria-label={t("assistant.questionSelectAria")}
         value={q?.id ?? ""}
         onChange={(e) => setParams({ question: e.target.value })}
       >
-        <option value="">自由对话</option>
+        <option value="">{t("assistant.freeChat")}</option>
         {questions.map((q) => (
           <option value={q.id} key={q.id}>
             {q.stem.slice(0, 90)}
@@ -34,6 +36,7 @@ export function AssistantPage() {
   );
 }
 function Thread({ owner, q }: { owner: string; q?: Question }) {
+  const { t } = useTranslation();
   const key = `chat:${owner}:${q?.id ?? "general"}`;
   const presets = `prompts:${owner}`;
   const [prompts, setPrompts] = useState<string[]>(() =>
@@ -73,7 +76,9 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
     show("");
     try {
       const context = q
-        ? `题目：${JSON.stringify(questionSchema.parse(q))}\n`
+        ? t("assistant.prompt.questionContext", {
+            question: JSON.stringify(questionSchema.parse(q)),
+          })
         : "";
       const next: Messages = [
         ...history.slice(-20),
@@ -118,7 +123,7 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
         await addQuestion({ ...q, ...item });
       } else await updateQuestion(q.id, { explanation: draft });
       edit("");
-      show("已保存到题库");
+      show(t("assistant.saved"));
     } catch (e) {
       show((e as Error).message);
     } finally {
@@ -132,7 +137,7 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
         {configs.length ? (
           <select
             className="min-w-0"
-            aria-label="对话模型"
+            aria-label={t("assistant.modelAria")}
             value={id}
             onChange={(e) => choose(e.target.value)}
           >
@@ -143,7 +148,7 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
             ))}
           </select>
         ) : (
-          <Link to="/settings">添加模型</Link>
+          <Link to="/settings">{t("assistant.addModel")}</Link>
         )}
         <Button
           variant="ghost"
@@ -155,7 +160,7 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
           }}
         >
           <Trash2 />
-          清空记录
+          {t("assistant.clearHistory")}
         </Button>
       </div>
       {q && <p className="bg-muted p-4 rounded-md">{q.stem}</p>}
@@ -166,7 +171,9 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
             className="border-b py-4 whitespace-pre-wrap break-words leading-7"
           >
             <strong className="block text-xs text-muted-foreground">
-              {m.role === "user" ? "我" : "AI 助手"}
+              {m.role === "user"
+                ? t("assistant.roleUser")
+                : t("assistant.roleAssistant")}
             </strong>
             {m.content}
           </article>
@@ -175,7 +182,7 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
       {q && draft && (
         <details className="my-4">
           <summary className="cursor-pointer">
-            {variant ? "预览变式题 JSON" : "编辑解析草稿"}
+            {variant ? t("assistant.previewVariant") : t("assistant.editDraft")}
           </summary>
           <textarea
             className="border my-2 w-full p-3"
@@ -185,7 +192,9 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
           />
           <Button disabled={busy} onClick={save}>
             <Save />
-            {variant ? "确认新增变式题" : "确认覆盖原解析"}
+            {variant
+              ? t("assistant.confirmVariant")
+              : t("assistant.confirmExplanation")}
           </Button>
         </details>
       )}
@@ -200,16 +209,16 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
             <Button
               variant="outline"
               disabled={!id || busy}
-              onClick={() => send("解释本题的答案和关键步骤。")}
+              onClick={() => send(t("assistant.prompt.explain"))}
             >
-              生成解析
+              {t("assistant.generateExplanation")}
             </Button>
             <Button
               variant="outline"
               disabled={!id || busy}
-              onClick={() => send("出一道同知识点的变式题，仅返回一题。", true)}
+              onClick={() => send(t("assistant.prompt.variant"), true)}
             >
-              生成变式
+              {t("assistant.generateVariant")}
             </Button>
           </>
         )}
@@ -219,7 +228,7 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
               {p.slice(0, 14)}
             </Button>
             <Button
-              aria-label="删除预设"
+              aria-label={t("assistant.deletePreset")}
               variant="ghost"
               onClick={() => {
                 const next = prompts.filter((v) => v !== p);
@@ -233,7 +242,7 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
         ))}
       </div>
       <textarea
-        placeholder="输入问题…"
+        placeholder={t("assistant.placeholder")}
         className="border rounded-md w-full p-4"
         rows={4}
         value={text}
@@ -249,14 +258,14 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
             setPrompts([...prompts, text]);
           }}
         >
-          保存为预设
+          {t("assistant.savePreset")}
         </Button>
         <Button
           disabled={!id || busy || !text.trim()}
           onClick={() => send(text)}
         >
           <Send />
-          {busy ? "处理中…" : "发送"}
+          {busy ? t("assistant.sending") : t("assistant.send")}
         </Button>
       </div>
     </>

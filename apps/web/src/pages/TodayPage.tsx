@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CalendarDays, Play } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BankMark, PageHeader } from "@/components/shared";
@@ -7,6 +8,7 @@ import { PracticeSession } from "@/features/practice";
 import { useAppStore, usePlan } from "@/model/store";
 import type { Question } from "@/model/mock-data";
 export function TodayPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { banks, questions, dailyMinutes, loadProjects } = useAppStore();
   const [plan] = usePlan();
@@ -29,41 +31,51 @@ export function TodayPage() {
       <PracticeSession
         daily
         questions={active}
-        title="今日推荐练习"
-        subtitle={`${active.length} 道题`}
+        title={t("study.today.sessionTitle")}
+        subtitle={t("study.today.sessionSubtitle", { n: active.length })}
         onExit={refresh}
       />
     );
   return (
     <div className="page-enter">
       <PageHeader
-        title="今日练习"
-        description={`${plan.day} · 每日 ${dailyMinutes} 分钟 · 按考期记忆增益与目标差距排序`}
+        title={t("study.today.title")}
+        description={t("study.today.description", {
+          day: plan.day,
+          minutes: dailyMinutes,
+        })}
         actions={
           <Button variant="outline" onClick={() => navigate("/plan")}>
             <CalendarDays />
-            复习规划
+            {t("study.today.reviewPlan")}
           </Button>
         }
       />
       {error ? (
-        <Button onClick={refresh}>{error}，重试</Button>
+        <Button onClick={refresh}>
+          {t("study.today.errorRetry", { error })}
+        </Button>
       ) : (
         <>
           <section className="bg-muted p-6 rounded-lg">
             <p className="text-xs">
-              已练 {plan.completed} 题 · 剩余约 {Math.ceil(queue.length * 1.5)}{" "}
-              分钟
+              {t("study.today.progress", {
+                done: plan.completed,
+                minutes: Math.ceil(queue.length * 1.5),
+              })}
             </p>
             <h2 className="text-2xl my-4">
               {queue.length
-                ? `待练 ${queue.length} 题，其中新题 ${plan.queue.filter((q) => q.isNew).length} 道`
-                : "今日暂无待练任务"}
+                ? t("study.today.queueHeading", {
+                    n: queue.length,
+                    fresh: plan.queue.filter((q) => q.isNew).length,
+                  })
+                : t("study.today.emptyQueue")}
             </h2>
             <div className="flex flex-wrap gap-2">
               <Button disabled={!queue.length} onClick={() => start(queue)}>
                 <Play />
-                开始今日练习
+                {t("study.today.startToday")}
               </Button>
               <Button
                 variant="outline"
@@ -72,7 +84,7 @@ export function TodayPage() {
                   start(queue.filter((_, i) => !plan.queue[i].isNew))
                 }
               >
-                仅复习已学题
+                {t("study.today.reviewOnly")}
               </Button>
             </div>
           </section>
@@ -87,7 +99,10 @@ export function TodayPage() {
                 <div className="flex-1">
                   {b.name}
                   <p className="text-muted-foreground text-xs">
-                    已练 {p.completed} · 待练 {p.remaining}
+                    {t("study.today.projectProgress", {
+                      completed: p.completed,
+                      remaining: p.remaining,
+                    })}
                   </p>
                 </div>
                 <Button
@@ -95,7 +110,7 @@ export function TodayPage() {
                   disabled={!p.remaining}
                   onClick={() => start(queue.filter((q) => q.bankId === p.id))}
                 >
-                  练习此项目
+                  {t("study.today.practiceProject")}
                 </Button>
               </div>
             );

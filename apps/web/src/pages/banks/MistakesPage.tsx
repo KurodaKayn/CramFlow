@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, CheckCircle2, RotateCcw, Settings2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { PageHeader, ProgressBar } from "@/components/shared";
 import { useAppStore } from "@/model/store";
 
 export function MistakesPage() {
+  const { t } = useTranslation();
   const { bankId = "" } = useParams();
   const navigate = useNavigate();
   const allQuestions = useAppStore((state) => state.questions);
@@ -25,15 +27,15 @@ export function MistakesPage() {
   return (
     <div>
       <PageHeader
-        title="错题本"
-        description={`连续答对 ${threshold} 次后自动移出错题本。进度来自实际作答记录。`}
+        title={t("banks.mistakes.title")}
+        description={t("banks.mistakes.description", { n: threshold })}
         actions={
           <Button
             onClick={() => navigate(`/banks/${bankId}/practice?mode=mistakes`)}
             disabled={mistakes.length === 0}
           >
             <RotateCcw />
-            开始错题重刷
+            {t("banks.mistakes.start")}
           </Button>
         }
       />
@@ -46,7 +48,7 @@ export function MistakesPage() {
             className="ml-auto"
             onClick={() => setNotice("")}
           >
-            关闭
+            {t("common.close")}
           </button>
         </div>
       )}
@@ -56,32 +58,32 @@ export function MistakesPage() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索错题题干…"
+              placeholder={t("banks.mistakes.searchPlaceholder")}
               className="h-9 min-w-0 flex-1 rounded-lg border bg-background px-3 text-xs outline-none focus:border-primary"
             />
             <span className="text-xs text-muted-foreground">
-              共 <strong className="text-foreground">{mistakes.length}</strong>{" "}
-              道待巩固明细题
+              {t("banks.mistakes.count", { n: mistakes.length })}
             </span>
           </CardContent>
         </Card>
         <Card className="border-0 ring-border/80">
           <CardContent className="flex items-center gap-3 p-4">
             <Settings2 className="size-4 text-primary" />
-            <span className="text-xs">移出阈值</span>
+            <span className="text-xs">{t("banks.mistakes.threshold")}</span>
             <select
               value={threshold}
               onChange={(event) => {
                 void setThreshold(Number(event.target.value))
-                  .then(() => setNotice("错题移出阈值已保存"))
+                  .then(() => setNotice(t("banks.mistakes.thresholdSaved")))
                   .catch((error) => setNotice(error.message));
               }}
               className="ml-auto h-8 rounded-lg border bg-background px-2 text-xs"
             >
-              <option value="1">连对 1 次</option>
-              <option value="2">连对 2 次</option>
-              <option value="3">连对 3 次</option>
-              <option value="4">连对 4 次</option>
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  {t("banks.mistakes.streakOption", { n })}
+                </option>
+              ))}
             </select>
           </CardContent>
         </Card>
@@ -93,16 +95,22 @@ export function MistakesPage() {
               <div className="flex flex-col gap-4 md:flex-row md:items-start">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">{question.type}</Badge>
+                    <Badge variant="secondary">
+                      {t(`question.type.${question.type}`)}
+                    </Badge>
                     <Badge
                       variant={
-                        question.status === "高危" ? "destructive" : "outline"
+                        question.status === "high_risk"
+                          ? "destructive"
+                          : "outline"
                       }
                     >
-                      {question.status}
+                      {t(`question.status.${question.status}`)}
                     </Badge>
                     <span className="text-[10px] text-muted-foreground">
-                      累计答错 {question.wrongCount} 次
+                      {t("banks.mistakes.wrongCount", {
+                        n: question.wrongCount,
+                      })}
                     </span>
                   </div>
                   <h2 className="mt-3 text-sm leading-6 font-medium">
@@ -114,7 +122,9 @@ export function MistakesPage() {
                 </div>
                 <div className="w-full md:w-56">
                   <div className="mb-2 flex justify-between text-[11px]">
-                    <span className="text-muted-foreground">连续答对进度</span>
+                    <span className="text-muted-foreground">
+                      {t("banks.mistakes.streakProgress")}
+                    </span>
                     <span>
                       {Math.min(question.correctStreak, threshold)} /{" "}
                       {threshold}
@@ -131,7 +141,7 @@ export function MistakesPage() {
                         navigate(`/banks/${bankId}/practice?mode=mistakes`)
                       }
                     >
-                      练习
+                      {t("banks.mistakes.practice")}
                       <ArrowRight />
                     </Button>
                   </div>
@@ -144,9 +154,11 @@ export function MistakesPage() {
           <Card>
             <CardContent className="py-16 text-center">
               <CheckCircle2 className="mx-auto size-9 text-primary" />
-              <h2 className="mt-3 text-sm font-semibold">这里已经清空了</h2>
+              <h2 className="mt-3 text-sm font-semibold">
+                {t("banks.mistakes.emptyTitle")}
+              </h2>
               <p className="mt-2 text-xs text-muted-foreground">
-                没有匹配的错题，或者所有错题都已连续答对。
+                {t("banks.mistakes.emptyHint")}
               </p>
             </CardContent>
           </Card>

@@ -1,4 +1,5 @@
 import { ArrowLeft, Play, Upload } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -6,6 +7,7 @@ import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
 
 export function BankLayout() {
+  const { t } = useTranslation();
   const { bankId } = useParams();
   const navigate = useNavigate();
   const bank = useAppStore((state) =>
@@ -16,13 +18,15 @@ export function BankLayout() {
     return (
       <Card className="mx-auto mt-16 max-w-lg text-center">
         <CardContent className="p-10">
-          <h1 className="text-lg font-semibold">这个复习项目不存在</h1>
+          <h1 className="text-lg font-semibold">
+            {t("banks.layout.notFound")}
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            项目已删除或当前账号无权访问。
+            {t("banks.layout.notFoundHint")}
           </p>
           <Button className="mt-5" onClick={() => navigate("/banks")}>
             <ArrowLeft />
-            返回项目列表
+            {t("banks.layout.backToList")}
           </Button>
         </CardContent>
       </Card>
@@ -30,11 +34,31 @@ export function BankLayout() {
   }
 
   const tabs = [
-    { label: "概览", to: `/banks/${bank.id}`, end: true },
-    { label: "题库管理", to: `/banks/${bank.id}/questions`, end: false },
-    { label: "导入题目", to: `/banks/${bank.id}/import`, end: false },
-    { label: "错题本", to: `/banks/${bank.id}/mistakes`, end: false },
-    { label: "易混辨析", to: `/banks/${bank.id}/confusables`, end: false },
+    {
+      label: t("banks.layout.tabOverview"),
+      to: `/banks/${bank.id}`,
+      end: true,
+    },
+    {
+      label: t("banks.layout.tabQuestions"),
+      to: `/banks/${bank.id}/questions`,
+      end: false,
+    },
+    {
+      label: t("banks.layout.tabImport"),
+      to: `/banks/${bank.id}/import`,
+      end: false,
+    },
+    {
+      label: t("banks.layout.tabMistakes"),
+      to: `/banks/${bank.id}/mistakes`,
+      end: false,
+    },
+    {
+      label: t("banks.layout.tabConfusables"),
+      to: `/banks/${bank.id}/confusables`,
+      end: false,
+    },
   ];
 
   return (
@@ -65,14 +89,14 @@ export function BankLayout() {
             onClick={() => navigate(`/banks/${bank.id}/import`)}
           >
             <Upload />
-            导入题目
+            {t("banks.layout.importAction")}
           </Button>
           <Button
             size="sm"
             onClick={() => navigate(`/banks/${bank.id}/practice`)}
           >
             <Play />
-            抽题练习
+            {t("banks.layout.practiceAction")}
           </Button>
         </div>
       </div>

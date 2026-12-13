@@ -1,3 +1,5 @@
+import { translateError } from "@/lib/i18n";
+
 export async function api<T>(
   path: string,
   method = "GET",
@@ -10,6 +12,7 @@ export async function api<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? "请求失败");
+  if (!response.ok)
+    throw new Error(translateError(data.error ?? "error.server_unavailable"));
   return data as T;
 }

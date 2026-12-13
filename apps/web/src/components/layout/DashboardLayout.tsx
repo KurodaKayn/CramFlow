@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Bot,
   CalendarRange,
@@ -32,11 +33,11 @@ import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
 
 const navigation: { label: string; to: string; icon: LucideIcon }[] = [
-  { label: "总览", to: "/dashboard", icon: LayoutDashboard },
-  { label: "今日练习", to: "/today", icon: ListTodo },
-  { label: "复习规划", to: "/plan", icon: CalendarRange },
-  { label: "复习项目", to: "/banks", icon: LibraryBig },
-  { label: "AI 学习助手", to: "/assistant", icon: Bot },
+  { label: "nav.dashboard", to: "/dashboard", icon: LayoutDashboard },
+  { label: "nav.today", to: "/today", icon: ListTodo },
+  { label: "nav.plan", to: "/plan", icon: CalendarRange },
+  { label: "nav.banks", to: "/banks", icon: LibraryBig },
+  { label: "nav.assistant", to: "/assistant", icon: Bot },
 ];
 
 function Brand() {
@@ -79,6 +80,7 @@ function Brand() {
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const { t } = useTranslation();
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center px-4">
@@ -86,9 +88,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <div className="px-3 pt-4">
         <div className="mb-2 px-3 text-[10px] font-medium text-muted-foreground">
-          工作区
+          {t("nav.workspace")}
         </div>
-        <nav className="space-y-1" aria-label="主导航">
+        <nav className="space-y-1" aria-label={t("nav.mainNav")}>
           {navigation.map((item) => (
             <NavLink
               key={item.to}
@@ -102,7 +104,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               }
             >
               <item.icon className="size-4" />
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
               {item.to === "/today" && (
                 <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
                   21
@@ -124,7 +126,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           }
         >
           <Settings className="size-4" />
-          <span>设置</span>
+          <span>{t("nav.settings")}</span>
         </NavLink>
       </div>
     </div>
@@ -140,18 +142,24 @@ function CommandPalette({
 }) {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const banks = useAppStore((state) => state.banks);
   const actions = useMemo(
     () => [
-      ...navigation.map((item) => ({ ...item, group: "页面" })),
+      ...navigation.map((item) => ({
+        label: t(item.label),
+        to: item.to,
+        icon: item.icon,
+        group: t("nav.group.pages"),
+      })),
       ...banks.map((bank) => ({
         label: bank.name,
         to: `/banks/${bank.id}`,
         icon: LibraryBig,
-        group: "复习项目",
+        group: t("nav.group.banks"),
       })),
     ],
-    [banks],
+    [banks, t],
   );
   const filtered = actions.filter((item) =>
     item.label.toLowerCase().includes(query.toLowerCase()),
@@ -170,8 +178,8 @@ function CommandPalette({
         className="top-[22%] max-w-xl translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl"
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>全局命令面板</DialogTitle>
-          <DialogDescription>搜索页面或复习项目</DialogDescription>
+          <DialogTitle>{t("nav.commandPanel")}</DialogTitle>
+          <DialogDescription>{t("nav.commandDesc")}</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-3 border-b px-4">
           <Search className="size-4 text-muted-foreground" />
@@ -179,7 +187,7 @@ function CommandPalette({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索页面、项目或命令…"
+            placeholder={t("nav.commandPlaceholder")}
             className="h-14 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
           <kbd className="rounded-md border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
@@ -189,7 +197,7 @@ function CommandPalette({
         <div className="nice-scrollbar max-h-[360px] overflow-y-auto p-2">
           {filtered.length === 0 && (
             <div className="py-10 text-center text-sm text-muted-foreground">
-              没有找到匹配结果
+              {t("nav.noResults")}
             </div>
           )}
           {filtered.map((item) => (
@@ -216,23 +224,24 @@ function CommandPalette({
 }
 
 const pageTitles: Record<string, string> = {
-  "/dashboard": "总览",
-  "/today": "今日练习",
-  "/plan": "复习规划",
-  "/banks": "复习项目",
-  "/assistant": "AI 学习助手",
-  "/settings": "设置",
+  "/dashboard": "nav.dashboard",
+  "/today": "nav.today",
+  "/plan": "nav.plan",
+  "/banks": "nav.banks",
+  "/assistant": "nav.assistant",
+  "/settings": "nav.settings",
 };
 
 const bankSubPages: Record<string, string> = {
-  questions: "题目管理",
-  import: "导入题目",
-  mistakes: "错题本",
-  confusables: "易混辨析",
-  practice: "抽题练习",
+  questions: "breadcrumb.questions",
+  import: "breadcrumb.import",
+  mistakes: "breadcrumb.mistakes",
+  confusables: "breadcrumb.confusables",
+  practice: "breadcrumb.practice",
 };
 
 export function DashboardLayout() {
+  const { t } = useTranslation();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -244,20 +253,20 @@ export function DashboardLayout() {
   const subPage = location.pathname.match(/^\/banks\/[^/]+\/([^/]+)/)?.[1];
   const currentBank = banks.find((bank) => bank.id === bankId);
   let breadcrumbs: { label: string; to?: string }[] = [
-    { label: pageTitles[location.pathname] ?? "CramFlow" },
+    { label: t(pageTitles[location.pathname] ?? "CramFlow") },
   ];
   if (bankId) {
-    breadcrumbs = [{ label: "复习项目", to: "/banks" }];
+    breadcrumbs = [{ label: t("nav.banks"), to: "/banks" }];
     if (subPage) {
       breadcrumbs.push({
-        label: currentBank?.name ?? "复习项目",
+        label: currentBank?.name ?? t("nav.banks"),
         to: `/banks/${bankId}`,
       });
     }
     breadcrumbs.push({
       label: subPage
-        ? (bankSubPages[subPage] ?? "项目详情")
-        : (currentBank?.name ?? "项目详情"),
+        ? t(bankSubPages[subPage] ?? "breadcrumb.projectDetail")
+        : (currentBank?.name ?? t("breadcrumb.projectDetail")),
     });
   }
 
@@ -302,7 +311,7 @@ export function DashboardLayout() {
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
-            aria-label="关闭导航"
+            aria-label={t("nav.closeNav")}
             className="absolute inset-0 bg-black/35 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
@@ -312,7 +321,7 @@ export function DashboardLayout() {
               size="icon"
               onClick={() => setMobileOpen(false)}
               className="absolute top-5 right-3 z-10"
-              aria-label="关闭导航"
+              aria-label={t("nav.closeNav")}
             >
               <X />
             </Button>
@@ -328,12 +337,12 @@ export function DashboardLayout() {
             size="icon"
             className="lg:hidden"
             onClick={() => setMobileOpen(true)}
-            aria-label="打开导航"
+            aria-label={t("nav.openNav")}
           >
             <Menu />
           </Button>
           <nav
-            aria-label="页面路径"
+            aria-label={t("nav.breadcrumb")}
             className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:flex"
           >
             {breadcrumbs.map((item, index) => (
@@ -363,7 +372,7 @@ export function DashboardLayout() {
             className="ml-auto flex h-8 w-full max-w-[240px] items-center gap-2 rounded-md border border-transparent bg-muted/60 px-3 text-xs text-muted-foreground transition-colors hover:border-border sm:w-auto sm:min-w-[210px]"
           >
             <Search className="size-3.5" />
-            <span className="hidden sm:inline">搜索或快速跳转</span>
+            <span className="hidden sm:inline">{t("nav.searchOrJump")}</span>
             <span className="ml-auto hidden items-center gap-0.5 rounded-md border bg-background px-1.5 py-0.5 text-[10px] md:flex">
               <Command className="size-2.5" />K
             </span>

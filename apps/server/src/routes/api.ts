@@ -23,9 +23,9 @@ export function createApi(
     if (error instanceof InputError)
       return c.json({ error: error.message }, error.status);
     if (error instanceof SyntaxError)
-      return c.json({ error: "请求 JSON 无效" }, 400);
+      return c.json({ error: "error.invalid_json" }, 400);
     console.error(error);
-    return c.json({ error: "服务暂时不可用" }, 500);
+    return c.json({ error: "error.server_unavailable" }, 500);
   });
   api.use("*", async (c, next) => {
     if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
@@ -37,9 +37,9 @@ export function createApi(
         new URL(origin).host !== host &&
         process.env.NODE_ENV === "production"
       )
-        return c.json({ error: "不允许跨站请求" }, 403);
+        return c.json({ error: "error.cross_site_forbidden" }, 403);
       if (!c.req.header("content-type")?.startsWith("application/json"))
-        return c.json({ error: "需要 JSON 请求" }, 400);
+        return c.json({ error: "error.json_required" }, 400);
     }
     await next();
   });
@@ -48,7 +48,7 @@ export function createApi(
     api.post(`/auth/${action}`, async (c) => {
       const input = await c.req.json();
       if (!input || typeof input !== "object" || Array.isArray(input))
-        throw new InputError("需要 JSON 对象");
+        throw new InputError("error.json_object_required");
       const { token, user } = await service.authenticate(
         input,
         action === "register",
@@ -66,7 +66,7 @@ export function createApi(
   api.use("*", async (c, next) => {
     const token = getCookie(c, "session");
     const user = token ? await repo.session(tokenHash(token)) : undefined;
-    if (!user) return c.json({ error: "请先登录" }, 401);
+    if (!user) return c.json({ error: "error.unauthorized" }, 401);
     c.set("user", user);
     await next();
   });
@@ -105,7 +105,7 @@ export function createApi(
     const input = await c.req.json();
     const threshold = input?.wrongThreshold;
     if (!Number.isInteger(threshold) || threshold < 1 || threshold > 4)
-      throw new InputError("连对阈值需为 1–4");
+      throw new InputError("error.threshold_invalid");
     return c.json(await repo.setPreferences(c.get("user").id, threshold));
   });
   mountQuestions(api, questions, repo, practice);
@@ -150,7 +150,7 @@ export function createApi(
   api.get("/projects/:id/memory", async (c) => {
     const userId = c.get("user").id;
     const project = await repo.project(userId, c.req.param("id"));
-    if (!project) throw new InputError("项目不存在", 404);
+    if (!project) throw new InputError("error.project_not_found", 404);
     const items = (await questions.list(userId)).filter(
       (question) => question.bankId === c.req.param("id"),
     );
@@ -160,7 +160,7 @@ export function createApi(
         ? `${requestedAt}T23:59:59.999Z`
         : (requestedAt ?? new Date().toISOString()),
     );
-    if (Number.isNaN(at.getTime())) throw new InputError("日期格式无效");
+    if (Number.isNaN(at.getTime())) throw new InputError("error.invalid_date");
     return c.json(
       memoryStats(
         items.map((question) => question.id),
@@ -188,11 +188,11 @@ export function createApi(
   api.delete("/projects/:id", async (c) => {
     const userId = c.get("user").id;
     if (!(await repo.project(userId, c.req.param("id"))))
-      throw new InputError("项目不存在", 404);
+      throw new InputError("error.project_not_found", 404);
     await questions.removeBank(userId, c.req.param("id"));
     await repo.deleteProject(userId, c.req.param("id"));
     return c.json({ ok: true });
   });
-  api.notFound((c) => c.json({ error: "接口不存在" }, 404));
+  api.notFound((c) => c.json({ error: "error.not_found" }, 404));
   return api;
 }

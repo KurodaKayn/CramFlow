@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +40,7 @@ import { cn } from "@/lib/utils";
 const colors = ["#9a7448", "#ad8050", "#847b6d", "#9b7380", "#8a7b66"];
 
 export function BanksPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const banks = useAppStore((state) => state.banks);
   const addBank = useAppStore((state) => state.addBank);
@@ -85,13 +87,13 @@ export function BanksPage() {
     try {
       if (editing) {
         await updateBank(editing.id, form);
-        setNotice(`已保存「${form.name}」的设置`);
+        setNotice(t("banks.list.saved", { name: form.name }));
       } else {
         const bank: Bank = {
           id: `bank-${Date.now()}`,
           name: form.name,
           code: "NEW·BANK",
-          description: form.description || "还没有添加项目描述",
+          description: form.description || t("banks.list.defaultDescription"),
           color: colors[banks.length % colors.length]!,
           examDate: form.examDate,
           daysLeft: 20,
@@ -104,10 +106,10 @@ export function BanksPage() {
           todayTotal: 0,
           todayDone: 0,
           dailyMinutes: 15,
-          lastStudy: "尚未开始",
+          lastStudy: t("banks.list.notStarted"),
         };
         await addBank(bank);
-        setNotice(`已创建「${bank.name}」，现在可以导入题目`);
+        setNotice(t("banks.list.created", { name: bank.name }));
       }
       setEditorOpen(false);
     } catch (error) {
@@ -120,13 +122,13 @@ export function BanksPage() {
   return (
     <div className="page-enter">
       <PageHeader
-        eyebrow="Content library"
-        title="复习项目"
-        description="项目是题目的容器。每个项目独立管理题库与记忆状态，再由复习规划统一安排。"
+        eyebrow={t("banks.list.eyebrow")}
+        title={t("banks.list.title")}
+        description={t("banks.list.description")}
         actions={
           <Button onClick={() => openEditor()}>
             <Plus />
-            新建复习项目
+            {t("banks.list.newProject")}
           </Button>
         }
       />
@@ -138,7 +140,7 @@ export function BanksPage() {
             className="ml-auto"
             onClick={() => setNotice("")}
           >
-            关闭
+            {t("common.close")}
           </button>
         </div>
       )}
@@ -148,7 +150,7 @@ export function BanksPage() {
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索项目名称或描述…"
+            placeholder={t("banks.list.searchPlaceholder")}
             className="pl-9"
           />
         </div>
@@ -158,7 +160,7 @@ export function BanksPage() {
             size="icon-sm"
             onClick={() => setLayout("grid")}
             className={layout === "grid" ? "bg-muted" : ""}
-            aria-label="卡片视图"
+            aria-label={t("banks.list.gridView")}
           >
             <Grid2X2 />
           </Button>
@@ -167,7 +169,7 @@ export function BanksPage() {
             size="icon-sm"
             onClick={() => setLayout("list")}
             className={layout === "list" ? "bg-muted" : ""}
-            aria-label="列表视图"
+            aria-label={t("banks.list.listView")}
           >
             <List />
           </Button>
@@ -177,13 +179,15 @@ export function BanksPage() {
         <Card>
           <CardContent className="py-16 text-center">
             <BookOpen className="mx-auto size-8 text-muted-foreground" />
-            <h2 className="mt-3 text-sm font-semibold">没有找到复习项目</h2>
+            <h2 className="mt-3 text-sm font-semibold">
+              {t("banks.list.empty")}
+            </h2>
             <p className="mt-2 text-xs text-muted-foreground">
-              换个关键词，或创建一个新项目。
+              {t("banks.list.emptyHint")}
             </p>
             <Button className="mt-4" onClick={() => openEditor()}>
               <Plus />
-              新建项目
+              {t("banks.list.newProjectShort")}
             </Button>
           </CardContent>
         </Card>
@@ -222,8 +226,11 @@ export function BanksPage() {
                     <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                       <CalendarDays className="size-3.5" />
                       {bank.examDate
-                        ? `${bank.examDate} · ${bank.daysLeft} 天后`
-                        : "未加入考试规划"}
+                        ? t("banks.list.examInfo", {
+                            date: bank.examDate,
+                            days: bank.daysLeft,
+                          })
+                        : t("banks.list.noExamPlan")}
                     </div>
                   </div>
                   <DropdownMenu>
@@ -232,7 +239,7 @@ export function BanksPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label="项目操作"
+                          aria-label={t("banks.list.projectActions")}
                         />
                       }
                     >
@@ -241,20 +248,20 @@ export function BanksPage() {
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={() => openEditor(bank)}>
                         <Pencil />
-                        编辑项目
+                        {t("banks.list.editProject")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => navigate(`/banks/${bank.id}/import`)}
                       >
                         <Plus />
-                        导入题目
+                        {t("banks.list.importQuestions")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         variant="destructive"
                         onClick={() => setDeleting(bank)}
                       >
                         <Trash2 />
-                        删除项目
+                        {t("banks.list.deleteProject")}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -270,7 +277,7 @@ export function BanksPage() {
                       {bank.questionCount}
                     </div>
                     <div className="mt-0.5 text-[10px] text-muted-foreground">
-                      全部题目
+                      {t("banks.list.totalQuestions")}
                     </div>
                   </div>
                   <div className="border-l pl-3">
@@ -278,7 +285,7 @@ export function BanksPage() {
                       {bank.accuracy}%
                     </div>
                     <div className="mt-0.5 text-[10px] text-muted-foreground">
-                      作答正确率
+                      {t("banks.list.accuracy")}
                     </div>
                   </div>
                   <div className="border-l pl-3">
@@ -287,7 +294,7 @@ export function BanksPage() {
                       {bank.predictedScore}
                     </div>
                     <div className="mt-0.5 text-[10px] text-muted-foreground">
-                      预期得分
+                      {t("banks.list.predictedScore")}
                     </div>
                   </div>
                 </div>
@@ -298,7 +305,9 @@ export function BanksPage() {
                   )}
                 >
                   <div className="mb-2 flex items-center justify-between text-[11px]">
-                    <span className="text-muted-foreground">掌握进度</span>
+                    <span className="text-muted-foreground">
+                      {t("banks.list.masteryProgress")}
+                    </span>
                     <span>
                       {bank.questionCount
                         ? Math.round((bank.mastered / bank.questionCount) * 100)
@@ -319,7 +328,7 @@ export function BanksPage() {
                     className="mt-4 w-full group-hover:border-primary/30"
                     onClick={() => navigate(`/banks/${bank.id}`)}
                   >
-                    进入项目
+                    {t("banks.list.enterProject")}
                     <ArrowRight />
                   </Button>
                 </div>
@@ -336,10 +345,10 @@ export function BanksPage() {
                 <Plus className="size-5" />
               </span>
               <span className="mt-3 text-sm font-medium">
-                创建另一个复习项目
+                {t("banks.list.createAnother")}
               </span>
               <span className="mt-1 text-xs text-muted-foreground">
-                从文件、文本或截图快速开始
+                {t("banks.list.createAnotherHint")}
               </span>
             </button>
           )}
@@ -351,16 +360,18 @@ export function BanksPage() {
           <form onSubmit={save}>
             <DialogHeader>
               <DialogTitle>
-                {editing ? "编辑复习项目" : "新建复习项目"}
+                {editing
+                  ? t("banks.list.editTitle")
+                  : t("banks.list.createTitle")}
               </DialogTitle>
               <DialogDescription>
-                设置目标后，即可导入题目并加入全局复习规划。
+                {t("banks.list.dialogDescription")}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
                 <label className="mb-1.5 block text-xs font-medium">
-                  项目名称
+                  {t("banks.list.nameLabel")}
                 </label>
                 <Input
                   required
@@ -368,24 +379,24 @@ export function BanksPage() {
                   onChange={(event) =>
                     setForm({ ...form, name: event.target.value })
                   }
-                  placeholder="例如：数据结构"
+                  placeholder={t("banks.list.namePlaceholder")}
                 />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium">
-                  项目描述
+                  {t("banks.list.descriptionLabel")}
                 </label>
                 <textarea
                   value={form.description}
                   onChange={(event) =>
                     setForm({ ...form, description: event.target.value })
                   }
-                  placeholder="这门项目主要覆盖哪些内容？"
+                  placeholder={t("banks.list.descriptionPlaceholder")}
                   className="min-h-20 w-full rounded-lg border bg-background p-3 text-sm outline-none focus:border-primary"
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                创建后即可练习；考期与目标分数在复习规划中设置。
+                {t("banks.list.dialogHint")}
               </p>
             </div>
             <DialogFooter>
@@ -394,9 +405,11 @@ export function BanksPage() {
                 variant="outline"
                 onClick={() => setEditorOpen(false)}
               >
-                取消
+                {t("common.cancel")}
               </Button>
-              <Button type="submit">{editing ? "保存修改" : "创建项目"}</Button>
+              <Button type="submit">
+                {editing ? t("banks.list.saveChanges") : t("banks.list.create")}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -409,14 +422,16 @@ export function BanksPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>删除「{deleting?.name}」？</DialogTitle>
+            <DialogTitle>
+              {t("banks.list.deleteTitle", { name: deleting?.name })}
+            </DialogTitle>
             <DialogDescription>
-              项目和所属题目将被永久删除，此操作无法撤销。
+              {t("banks.list.deleteDescription")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleting(null)}>
-              取消
+              {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -424,7 +439,7 @@ export function BanksPage() {
                 if (deleting) {
                   try {
                     await deleteBank(deleting.id);
-                    setNotice(`已删除「${deleting.name}」`);
+                    setNotice(t("banks.list.deleted", { name: deleting.name }));
                     setDeleting(null);
                   } catch (error) {
                     setNotice((error as Error).message);
@@ -432,7 +447,7 @@ export function BanksPage() {
                 }
               }}
             >
-              确认删除
+              {t("banks.list.confirmDelete")}
             </Button>
           </DialogFooter>
         </DialogContent>

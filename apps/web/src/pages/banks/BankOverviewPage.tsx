@@ -8,6 +8,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Area,
@@ -33,6 +34,7 @@ import { api } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 
 export function BankOverviewPage() {
+  const { t } = useTranslation();
   const { bankId } = useParams();
   const navigate = useNavigate();
   const bank = useAppStore((state) =>
@@ -97,25 +99,32 @@ export function BankOverviewPage() {
               score: memory.currentRetention,
               retention: memory.currentRetention,
             },
-            ...(examDate ? [{ day: "考期", score: memory.examRetention }] : []),
+            ...(examDate
+              ? [
+                  {
+                    day: t("banks.overview.examDay"),
+                    score: memory.examRetention,
+                  },
+                ]
+              : []),
           ]
         : [],
-    [memory, at, examDate],
+    [memory, at, examDate, t],
   );
   if (!bank) return null;
 
   return (
     <div>
       <PageHeader
-        title="项目概览"
-        description="只看这个项目的内容与记忆状态；每日学习安排请在复习规划中统一管理。"
+        title={t("banks.overview.title")}
+        description={t("banks.overview.description")}
         actions={
           <Button
             variant="outline"
             onClick={() => navigate(`/banks/${bank.id}/practice`)}
           >
             <Play />
-            快速抽 10 题
+            {t("banks.overview.quickPractice")}
           </Button>
         }
       />
@@ -126,33 +135,43 @@ export function BankOverviewPage() {
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label={examDate ? "考期预期得分" : "当前预期得分"}
+          label={
+            examDate
+              ? t("banks.overview.examPredictedScore")
+              : t("banks.overview.currentPredictedScore")
+          }
           value={bank.predictedScore}
-          suffix="分"
-          note={`目标 ${bank.targetScore} 分 · 差距 ${Math.max(0, bank.targetScore - bank.predictedScore).toFixed(1)} 分`}
+          suffix={t("banks.overview.pointsSuffix")}
+          note={t("banks.overview.scoreNote", {
+            target: bank.targetScore,
+            gap: Math.max(0, bank.targetScore - bank.predictedScore).toFixed(1),
+          })}
           icon={Target}
           trend="up"
         />
         <StatCard
-          label="题目总量"
+          label={t("banks.overview.totalQuestions")}
           value={bank.questionCount}
-          suffix="题"
-          note={`已稳固掌握 ${bank.mastered} 题`}
+          suffix={t("banks.overview.questionSuffix")}
+          note={t("banks.overview.masteredNote", { n: bank.mastered })}
           icon={BookOpenCheck}
           accent="#8b8172"
         />
         <StatCard
-          label="高危遗忘"
+          label={t("banks.overview.highRisk")}
           value={bank.highRisk}
-          suffix="题"
-          note="建议在未来 24 小时内复习"
+          suffix={t("banks.overview.questionSuffix")}
+          note={t("banks.overview.highRiskNote")}
           icon={CircleAlert}
           accent="#ce7656"
         />
         <StatCard
-          label="最近学习"
-          value={last ?? "未练习"}
-          note={`今日已练 ${progress?.completed ?? 0} · 待练 ${progress?.remaining ?? 0} 题`}
+          label={t("banks.overview.lastStudy")}
+          value={last ?? t("banks.overview.notPracticed")}
+          note={t("banks.overview.todayNote", {
+            done: progress?.completed ?? 0,
+            remaining: progress?.remaining ?? 0,
+          })}
           icon={Clock3}
           accent="#d18b38"
         />
@@ -161,8 +180,8 @@ export function BankOverviewPage() {
         <Card className="border-0 ring-border/80">
           <CardContent className="p-5 md:p-6">
             <SectionTitle
-              title="记忆保留预测"
-              description="所选日期与考期的等权保留率（假设不再复习）"
+              title={t("banks.overview.retentionTitle")}
+              description={t("banks.overview.retentionDescription")}
               action={<Badge variant="secondary">FSRS</Badge>}
             />
             <div className="h-72">
@@ -203,7 +222,7 @@ export function BankOverviewPage() {
                   <Area
                     type="monotone"
                     dataKey="score"
-                    name="预期得分"
+                    name={t("banks.overview.projectedScore")}
                     stroke={bank.color}
                     strokeWidth={2.5}
                     fill="url(#bankScore)"
@@ -215,24 +234,33 @@ export function BankOverviewPage() {
         </Card>
         <Card className="border-0 ring-border/80">
           <CardContent className="p-5 md:p-6">
-            <SectionTitle title="掌握情况" description="根据练习情况自动更新" />
+            <SectionTitle
+              title={t("banks.overview.masteryTitle")}
+              description={t("banks.overview.masteryDescription")}
+            />
             <div className="mb-5 grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl bg-muted/60 p-3">
-                <div className="text-muted-foreground">所选日期保留率</div>
+                <div className="text-muted-foreground">
+                  {t("banks.overview.selectedRetention")}
+                </div>
                 <strong className="mt-1 block text-lg">
                   {memory?.currentRetention ?? "—"}%
                 </strong>
               </div>
               <div className="rounded-xl bg-muted/60 p-3">
-                <div className="text-muted-foreground">考期保留率</div>
+                <div className="text-muted-foreground">
+                  {t("banks.overview.examRetention")}
+                </div>
                 <strong className="mt-1 block text-lg">
-                  {examDate ? `${memory?.examRetention ?? "—"}%` : "未设置"}
+                  {examDate
+                    ? `${memory?.examRetention ?? "—"}%`
+                    : t("common.notSet")}
                 </strong>
               </div>
             </div>
             <div className="mb-5 space-y-2 text-xs">
               <label className="flex items-center justify-between gap-3">
-                <span>预测日期</span>
+                <span>{t("banks.overview.predictDate")}</span>
                 <Input
                   type="date"
                   min={today}
@@ -242,7 +270,7 @@ export function BankOverviewPage() {
                 />
               </label>
               <input
-                aria-label="预测日期滑块"
+                aria-label={t("banks.overview.predictDateSlider")}
                 type="range"
                 min={0}
                 max={Math.max(
@@ -278,20 +306,27 @@ export function BankOverviewPage() {
                 className="w-full accent-primary"
               />
               <div className="text-muted-foreground">
-                已练 {memory?.studied ?? 0} 题 · 未练{" "}
-                {memory?.unstudied ?? questions.length} 题
-                {examDate ? ` · 考试日 ${examDate}` : " · 尚未设置考期"}
+                {examDate
+                  ? t("banks.overview.studySummaryWithExam", {
+                      studied: memory?.studied ?? 0,
+                      unstudied: memory?.unstudied ?? questions.length,
+                      date: examDate,
+                    })
+                  : t("banks.overview.studySummary", {
+                      studied: memory?.studied ?? 0,
+                      unstudied: memory?.unstudied ?? questions.length,
+                    })}
               </div>
             </div>
             <div className="space-y-5">
               {[
                 {
-                  label: "稳固掌握",
+                  label: t("banks.overview.mastered"),
                   value: memory?.mastered ?? 0,
                   color: "#6e675a",
                 },
                 {
-                  label: "临界巩固",
+                  label: t("banks.overview.borderline"),
                   value: Math.max(
                     0,
                     (memory?.studied ?? 0) -
@@ -301,12 +336,12 @@ export function BankOverviewPage() {
                   color: "#d18b38",
                 },
                 {
-                  label: "高危遗忘",
+                  label: t("banks.overview.highRisk"),
                   value: memory?.highRisk ?? 0,
                   color: "#ce7656",
                 },
                 {
-                  label: "尚未练习",
+                  label: t("banks.overview.unpracticed"),
                   value: memory?.unstudied ?? questions.length,
                   color: "#8b8172",
                 },
@@ -320,7 +355,9 @@ export function BankOverviewPage() {
                       />
                       {item.label}
                     </span>
-                    <span className="font-medium">{item.value} 题</span>
+                    <span className="font-medium">
+                      {t("banks.overview.questionValue", { n: item.value })}
+                    </span>
                   </div>
                   <ProgressBar
                     value={
@@ -334,10 +371,10 @@ export function BankOverviewPage() {
               ))}
             </div>
             <div className="mt-7 rounded-xl bg-muted/60 p-4 text-xs leading-6 text-muted-foreground">
-              预测假设此后不再复习，按全部题目等权计算，未练习题记为零。预测不是实际考试分数保证。
+              {t("banks.overview.forecastNote")}
             </div>
             <Button className="mt-4 w-full" onClick={() => navigate("/today")}>
-              进入今日推荐队列
+              {t("banks.overview.goToday")}
               <ArrowRight />
             </Button>
           </CardContent>
@@ -346,15 +383,15 @@ export function BankOverviewPage() {
       <Card className="mt-5 border-0 ring-border/80">
         <CardContent className="p-5 md:p-6">
           <SectionTitle
-            title="需要关注的题目"
-            description="优先展示高风险与最近答错的题目"
+            title={t("banks.overview.attentionTitle")}
+            description={t("banks.overview.attentionDescription")}
             action={
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => navigate(`/banks/${bank.id}/questions`)}
               >
-                管理全部题目
+                {t("banks.overview.manageAll")}
               </Button>
             }
           />
@@ -366,7 +403,9 @@ export function BankOverviewPage() {
                 onClick={() => navigate(`/banks/${bank.id}/questions`)}
                 className="flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition hover:border-primary/25"
               >
-                <Badge variant="secondary">{question.type}</Badge>
+                <Badge variant="secondary">
+                  {t(`question.type.${question.type}`)}
+                </Badge>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-medium">
                     {question.stem}
@@ -377,23 +416,23 @@ export function BankOverviewPage() {
                 </div>
                 <Badge
                   variant={
-                    question.status === "高危" ? "destructive" : "outline"
+                    question.status === "high_risk" ? "destructive" : "outline"
                   }
                 >
-                  {question.status}
+                  {t(`question.status.${question.status}`)}
                 </Badge>
                 <ArrowRight className="size-3.5 text-muted-foreground" />
               </button>
             ))}
             {questions.length === 0 && (
               <div className="rounded-xl border border-dashed py-10 text-center text-xs text-muted-foreground">
-                这个项目还没有题目
+                {t("banks.overview.emptyQuestions")}
                 <Button
                   variant="link"
                   onClick={() => navigate(`/banks/${bank.id}/import`)}
                 >
                   <Upload />
-                  立即导入
+                  {t("banks.overview.importNow")}
                 </Button>
               </div>
             )}

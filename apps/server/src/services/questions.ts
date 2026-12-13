@@ -23,9 +23,9 @@ export function questionService(
   return {
     async import(userId: string, bankId: string, input: unknown) {
       if (!(await workspace.project(userId, bankId)))
-        throw new InputError("项目不存在", 404);
+        throw new InputError("error.project_not_found", 404);
       if (!Array.isArray(input) || !input.length || input.length > 5000)
-        throw new InputError("每次提交 1–5000 道题");
+        throw new InputError("error.batch_limit");
       const parsed = input.map(parseQuestion);
       let imported = 0;
       for (const q of parsed) {
@@ -35,7 +35,7 @@ export function questionService(
           id,
           bankId,
           mastery: 0,
-          status: "未练习",
+          status: "unseen",
           wrongCount: 0,
           correctStreak: 0,
         };
@@ -46,14 +46,14 @@ export function questionService(
     },
     async update(userId: string, id: string, input: unknown) {
       const old = await repo.get(userId, id);
-      if (!old) throw new InputError("题目不存在", 404);
+      if (!old) throw new InputError("error.question_not_found", 404);
       const q = parseQuestion(input);
       const data = { ...old, ...q };
       try {
         await repo.update(userId, id, fingerprint(q), data);
       } catch (error) {
         if ((error as { code?: string }).code === "ER_DUP_ENTRY")
-          throw new InputError("项目内已有完全相同的题目", 409);
+          throw new InputError("error.duplicate_question", 409);
         throw error;
       }
       return data;

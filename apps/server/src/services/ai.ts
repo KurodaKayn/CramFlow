@@ -17,7 +17,7 @@ import { InputError } from "./workspace";
 function key() {
   const secret = process.env.AI_CONFIG_SECRET;
   if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32))
-    throw new InputError("请配置至少 32 位 AI_CONFIG_SECRET");
+    throw new InputError("error.ai_secret_missing");
   return createHash("sha256")
     .update(secret || "cramflow-development-secret")
     .digest();
@@ -52,7 +52,7 @@ export function aiService(repo: WorkspaceRepository) {
     },
     async saveConfig(userId: string, input: unknown) {
       if (!input || typeof input !== "object")
-        throw new InputError("模型配置无效");
+        throw new InputError("error.ai_config_invalid");
       const value = input as Record<string, unknown>;
       const provider =
         value.provider === "anthropic" ? value.provider : "openai-compatible";
@@ -64,9 +64,9 @@ export function aiService(repo: WorkspaceRepository) {
       const apiKey =
         typeof value.apiKey === "string" ? value.apiKey.trim() : "";
       if (!model || !baseUrl || !apiKey)
-        throw new InputError("模型、接口地址和 API Key 均不能为空");
+        throw new InputError("error.ai_fields_required");
       if (!URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:")
-        throw new InputError("远端接口需要 HTTPS");
+        throw new InputError("error.ai_https_required");
       const id = randomUUID();
       await repo.saveModelConfig(userId, {
         id,
@@ -88,9 +88,9 @@ export function aiService(repo: WorkspaceRepository) {
     ) {
       const messages = messagesSchema.safeParse(input);
       if (!messages.success || typeof configId !== "string")
-        throw new InputError("消息格式或长度无效");
+        throw new InputError("error.ai_messages_invalid");
       const config = await repo.modelConfig(userId, configId);
-      if (!config) throw new InputError("模型配置不存在", 404);
+      if (!config) throw new InputError("error.ai_config_not_found", 404);
       try {
         return {
           content: await complete(
@@ -100,7 +100,7 @@ export function aiService(repo: WorkspaceRepository) {
           ),
         };
       } catch {
-        throw new InputError("模型调用失败，请检查配置", 502);
+        throw new InputError("error.ai_call_failed", 502);
       }
     },
     async convert(userId: string, configId: string, text: string) {
@@ -114,13 +114,13 @@ export function aiService(repo: WorkspaceRepository) {
       try {
         parsed = JSON.parse(content.replace(/^```json\s*|\s*```$/g, ""));
       } catch {
-        throw new InputError("模型返回的不是有效 JSON");
+        throw new InputError("error.ai_not_json");
       }
       if (!Array.isArray(parsed) || !parsed.length || parsed.length > 500)
-        throw new InputError("模型返回题目数量无效");
+        throw new InputError("error.ai_invalid_count");
       const questions = parsed.map((item) => {
         const result = questionSchema.safeParse(item);
-        if (!result.success) throw new InputError("模型返回的题目格式无效");
+        if (!result.success) throw new InputError("error.ai_invalid_format");
         return result.data;
       });
       return { questions };

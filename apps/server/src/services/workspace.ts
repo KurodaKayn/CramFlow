@@ -35,11 +35,11 @@ export function credentials(input: Record<string, unknown>, register: boolean) {
   const password = typeof input.password === "string" ? input.password : "";
   const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
-    throw new InputError("请输入有效的邮箱");
+    throw new InputError("error.invalid_email");
   if (password.length < 8 || password.length > 128)
-    throw new InputError("密码需为 8–128 位");
+    throw new InputError("error.invalid_password");
   if (register && (!name || name.length > 80))
-    throw new InputError("称呼需为 1–80 字");
+    throw new InputError("error.invalid_name");
   return { email, password, name };
 }
 export function projectInput(input: Record<string, unknown>) {
@@ -49,7 +49,7 @@ export function projectInput(input: Record<string, unknown>) {
   const examDate = typeof input.examDate === "string" ? input.examDate : "";
   const targetScore = input.targetScore;
   if (!name || name.length > 100 || description.length > 2000)
-    throw new InputError("项目名称需为 1–100 字，描述不超过 2000 字");
+    throw new InputError("error.invalid_project_name");
   if (examDate) {
     const date = new Date(`${examDate}T00:00:00Z`);
     if (
@@ -57,7 +57,7 @@ export function projectInput(input: Record<string, unknown>) {
       Number.isNaN(date.getTime()) ||
       date.toISOString().slice(0, 10) !== examDate
     )
-      throw new InputError("考试日期格式无效");
+      throw new InputError("error.invalid_exam_date");
   }
   if (
     targetScore !== undefined &&
@@ -65,7 +65,7 @@ export function projectInput(input: Record<string, unknown>) {
       (targetScore as number) < 1 ||
       (targetScore as number) > 100)
   )
-    throw new InputError("目标分数需为 1–100 的整数");
+    throw new InputError("error.invalid_target_score");
   const color =
     typeof input.color === "string" && /^#[0-9a-f]{6}$/i.test(input.color)
       ? input.color
@@ -88,13 +88,13 @@ export function workspaceService(repo: WorkspaceRepository) {
         | { id: string; email: string; name: string; password_hash: string }
         | undefined;
       if (register) {
-        if (user) throw new InputError("邮箱已注册", 409);
+        if (user) throw new InputError("error.email_registered", 409);
         const id = randomUUID();
         try {
           await repo.createUser(id, email, name, await hashPassword(password));
         } catch (error) {
           if ((error as { code?: string }).code === "ER_DUP_ENTRY")
-            throw new InputError("邮箱已注册", 409);
+            throw new InputError("error.email_registered", 409);
           throw error;
         }
         user = { id, email, name };
@@ -102,7 +102,7 @@ export function workspaceService(repo: WorkspaceRepository) {
         !user ||
         !(await verifyPassword(password, user.password_hash!))
       ) {
-        throw new InputError("邮箱或密码错误", 401);
+        throw new InputError("error.invalid_credentials", 401);
       }
       const token = randomBytes(32).toString("hex");
       await repo.createSession(
@@ -130,7 +130,7 @@ export function workspaceService(repo: WorkspaceRepository) {
         todayTotal: 0,
         todayDone: 0,
         dailyMinutes: 15,
-        lastStudy: "尚未开始",
+        lastStudy: "",
       };
       await repo.createProject(userId, data);
       return data;
@@ -141,7 +141,7 @@ export function workspaceService(repo: WorkspaceRepository) {
       input: Record<string, unknown>,
     ) {
       const old = await repo.project(userId, id);
-      if (!old) throw new InputError("项目不存在", 404);
+      if (!old) throw new InputError("error.project_not_found", 404);
       const patch = projectInput({ ...old, ...input });
       const data = {
         ...old,

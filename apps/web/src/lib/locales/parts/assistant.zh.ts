@@ -1,0 +1,28 @@
+export const assistantZh = {
+  assistant: {
+    questionSelectAria: "关联题目",
+    freeChat: "自由对话",
+    modelAria: "对话模型",
+    addModel: "添加模型",
+    clearHistory: "清空记录",
+    roleUser: "我",
+    roleAssistant: "AI 助手",
+    previewVariant: "预览变式题 JSON",
+    editDraft: "编辑解析草稿",
+    confirmVariant: "确认新增变式题",
+    confirmExplanation: "确认覆盖原解析",
+    generateExplanation: "生成解析",
+    generateVariant: "生成变式",
+    deletePreset: "删除预设",
+    savePreset: "保存为预设",
+    placeholder: "输入问题…",
+    send: "发送",
+    sending: "处理中…",
+    saved: "已保存到题库",
+    prompt: {
+      explain: "解释本题的答案和关键步骤。",
+      variant: "出一道同知识点的变式题，仅返回一题。",
+      questionContext: "题目：{{question}}\n",
+    },
+  },
+};

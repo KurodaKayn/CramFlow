@@ -24,10 +24,10 @@ export function mountQuestions(
     return c.json(
       questions.map((q) => {
         const memory = memoryStats([q.id], sessions, now);
-        let status = "临界";
-        if (!memory.studied) status = "未练习";
-        else if (memory.mastered) status = "稳固";
-        else if (memory.highRisk) status = "高危";
+        let status = "borderline";
+        if (!memory.studied) status = "unseen";
+        else if (memory.mastered) status = "stable";
+        else if (memory.highRisk) status = "high_risk";
         return {
           ...q,
           ...mistakeProgress(q.id, sessions),
@@ -58,7 +58,7 @@ export function mountQuestions(
   api.delete("/questions/:id", async (c) => {
     const userId = c.get("user").id;
     if (!(await repo.get(userId, c.req.param("id"))))
-      throw new InputError("题目不存在", 404);
+      throw new InputError("error.question_not_found", 404);
     await repo.remove(userId, c.req.param("id"));
     return c.json({ ok: true });
   });

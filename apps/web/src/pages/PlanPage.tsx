@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CalendarDays, Target, ArrowRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +10,7 @@ import { useAppStore, usePlan } from "@/model/store";
 import type { Bank } from "@/model/mock-data";
 
 function ProjectGoal({ bank }: { bank: Bank }) {
+  const { t } = useTranslation();
   const updateBank = useAppStore((state) => state.updateBank);
   const [examDate, setExamDate] = useState(bank.examDate ?? "");
   const [targetScore, setTargetScore] = useState(String(bank.targetScore));
@@ -24,7 +26,7 @@ function ProjectGoal({ bank }: { bank: Bank }) {
           />
           <h2 className="font-heading text-lg font-semibold">{bank.name}</h2>
           <span className="ml-auto text-xs text-muted-foreground">
-            {bank.questionCount} 题
+            {t("common.questions", { n: bank.questionCount })}
           </span>
         </div>
         <form
@@ -37,7 +39,7 @@ function ProjectGoal({ bank }: { bank: Bank }) {
                 examDate,
                 targetScore: Number(targetScore),
               });
-              setNotice("考试目标已保存");
+              setNotice(t("study.plan.goalSaved"));
             } catch (error) {
               setNotice((error as Error).message);
             } finally {
@@ -49,7 +51,7 @@ function ProjectGoal({ bank }: { bank: Bank }) {
             <label className="space-y-2 text-xs">
               <span className="flex items-center gap-2">
                 <CalendarDays className="size-4" />
-                考试日期（可选）
+                {t("study.plan.examDateLabel")}
               </span>
               <Input
                 type="date"
@@ -60,7 +62,7 @@ function ProjectGoal({ bank }: { bank: Bank }) {
             <label className="space-y-2 text-xs">
               <span className="flex items-center gap-2">
                 <Target className="size-4" />
-                目标分数
+                {t("study.plan.targetScoreLabel")}
               </span>
               <Input
                 type="number"
@@ -76,7 +78,9 @@ function ProjectGoal({ bank }: { bank: Bank }) {
           <div className="my-5">
             <div className="mb-2 flex justify-between text-xs text-muted-foreground">
               <span>
-                {bank.examDate ? "考期等权预期得分" : "当前等权预期得分"}
+                {bank.examDate
+                  ? t("study.plan.examWeightedScore")
+                  : t("study.plan.currentWeightedScore")}
               </span>
               <span>{bank.predictedScore} / 100</span>
             </div>
@@ -84,10 +88,10 @@ function ProjectGoal({ bank }: { bank: Bank }) {
           </div>
           <div className="flex items-center justify-between gap-3">
             <p role="status" className="text-xs text-muted-foreground">
-              {notice || "预测不是考试分数保证，未练题按零计。"}
+              {notice || t("study.plan.disclaimer")}
             </p>
             <Button type="submit" disabled={busy}>
-              {busy ? "保存中…" : "保存目标"}
+              {busy ? t("study.plan.saving") : t("study.plan.saveGoal")}
             </Button>
           </div>
         </form>
@@ -97,6 +101,7 @@ function ProjectGoal({ bank }: { bank: Bank }) {
 }
 
 function Week() {
+  const { t } = useTranslation();
   const { questions, banks, dailyMinutes, setDailyMinutes, moves, move } =
     useAppStore();
   const [span, setSpan] = useState(7);
@@ -106,9 +111,9 @@ function Week() {
   return (
     <section className="mb-6 border-y py-5 text-xs">
       <div className="flex flex-wrap gap-4 items-center">
-        <strong>未来七天</strong>
+        <strong>{t("study.plan.nextSevenDays")}</strong>
         <label>
-          每日 {dailyMinutes} 分钟{" "}
+          {t("study.plan.dailyMinutes", { minutes: dailyMinutes })}{" "}
           <input
             type="range"
             className="align-middle"
@@ -120,12 +125,10 @@ function Week() {
           />
         </label>
         <Button variant="ghost" size="sm" onClick={() => move({})}>
-          清除手动安排
+          {t("study.plan.clearManual")}
         </Button>
       </div>
-      <p className="my-3 text-muted-foreground">
-        每题估算 90 秒，按评分「良好」模拟。手动指定首次练习日，超出预算顺延。
-      </p>
+      <p className="my-3 text-muted-foreground">{t("study.plan.weekHint")}</p>
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 divide-x border-y">
         {week.map((d) => (
           <div
@@ -139,7 +142,10 @@ function Week() {
             }}
           >
             <strong>
-              {d.day.slice(5)} · {d.queue.length} 题
+              {t("study.plan.dayQueue", {
+                day: d.day.slice(5),
+                n: d.queue.length,
+              })}
             </strong>
             <div className="h-48 overflow-auto">
               {d.queue.map((q) => (
@@ -155,12 +161,12 @@ function Week() {
                     {stems.get(q.id)}
                   </p>
                   <select
-                    aria-label="首次安排日期"
+                    aria-label={t("study.plan.firstDateLabel")}
                     className="mt-1 w-full text-muted-foreground"
                     value={moves[q.id] ?? ""}
                     onChange={(e) => move({ ...moves, [q.id]: e.target.value })}
                   >
-                    <option value="">自动</option>
+                    <option value="">{t("common.auto")}</option>
                     {week.map((w) => (
                       <option key={w.day} value={w.day}>
                         {w.day.slice(5)}
@@ -175,13 +181,13 @@ function Week() {
       </div>
       <div className="mt-4 flex gap-4 flex-wrap items-center">
         <select
-          aria-label="模拟天数"
+          aria-label={t("study.plan.simulateDaysLabel")}
           value={span}
           onChange={(e) => setSpan(+e.target.value)}
         >
           {[7, 30, 90].map((n) => (
             <option key={n} value={n}>
-              模拟 {n} 天
+              {t("study.plan.simulateDays", { n })}
             </option>
           ))}
         </select>
@@ -189,30 +195,35 @@ function Week() {
           const stop = days.find((d) => d.day === b.examDate) ?? days[span];
           return (
             <span key={b.id}>
-              {b.name} · {stop.projects[i].targetDate}{" "}
-              {stop.projects[i].targetDate === b.examDate ? "考期" : "目标时点"}
-              预测 {stop.projects[i].score} 分
+              {t("study.plan.bankPrediction", {
+                name: b.name,
+                date: stop.projects[i].targetDate,
+                kind:
+                  stop.projects[i].targetDate === b.examDate
+                    ? t("study.plan.examKind.exam")
+                    : t("study.plan.examKind.target"),
+                score: stop.projects[i].score,
+              })}
             </span>
           );
         })}
       </div>
-      <p className="mt-2 text-muted-foreground">
-        目标时点为考日，未设或已过考期时取模拟结束后第七天。
-      </p>
+      <p className="mt-2 text-muted-foreground">{t("study.plan.targetHint")}</p>
     </section>
   );
 }
 export function PlanPage() {
+  const { t } = useTranslation();
   const banks = useAppStore((state) => state.banks);
   const navigate = useNavigate();
   return (
     <div className="page-enter">
       <PageHeader
-        title="复习规划"
-        description="为每个项目设置考试目标，在今日学习中执行复习。未设置考期的项目也可以正常练习。"
+        title={t("study.plan.title")}
+        description={t("study.plan.description")}
         actions={
           <Button onClick={() => navigate("/today")}>
-            进入今日学习
+            {t("study.plan.goToday")}
             <ArrowRight />
           </Button>
         }
@@ -222,9 +233,11 @@ export function PlanPage() {
         <Card className="border-dashed">
           <CardContent className="py-16 text-center">
             <p className="mb-4 text-sm text-muted-foreground">
-              还没有学习项目，先创建项目并导入题目。
+              {t("study.plan.emptyTitle")}
             </p>
-            <Button onClick={() => navigate("/banks")}>管理项目</Button>
+            <Button onClick={() => navigate("/banks")}>
+              {t("study.plan.manageProjects")}
+            </Button>
           </CardContent>
         </Card>
       ) : (

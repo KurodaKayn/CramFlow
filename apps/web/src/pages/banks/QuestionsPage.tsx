@@ -8,6 +8,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,34 +28,35 @@ import { useAppStore } from "@/model/store";
 
 const emptyForm = {
   stem: "",
-  type: "单选题" as QuestionType,
+  type: "single" as QuestionType,
   options: "",
   answer: "",
   explanation: "",
   tags: "",
-  difficulty: "中等" as Question["difficulty"],
+  difficulty: "medium" as Question["difficulty"],
 };
 const types: QuestionType[] = [
-  "单选题",
-  "多选题",
-  "判断题",
-  "填空题",
-  "简答题",
+  "single",
+  "multiple",
+  "truefalse",
+  "blank",
+  "essay",
+];
+const statuses: Question["status"][] = [
+  "stable",
+  "borderline",
+  "high_risk",
+  "unseen",
 ];
 
 function statusColor(status: Question["status"]) {
-  if (status === "稳固") return "bg-primary";
-  if (status === "高危") return "bg-[#ce7656]";
+  if (status === "stable") return "bg-primary";
+  if (status === "high_risk") return "bg-[#ce7656]";
   return "bg-[#d18b38]";
 }
 
-function answerPlaceholder(type: QuestionType) {
-  if (type === "多选题") return "例如：A，C";
-  if (type === "填空题") return "多个空用逗号分隔";
-  return "例如：A";
-}
-
 export function QuestionsPage() {
+  const { t } = useTranslation();
   const { bankId = "" } = useParams();
   const navigate = useNavigate();
   const allQuestions = useAppStore((state) => state.questions);
@@ -65,8 +67,8 @@ export function QuestionsPage() {
   const updateQuestion = useAppStore((state) => state.updateQuestion);
   const deleteQuestion = useAppStore((state) => state.deleteQuestion);
   const [query, setQuery] = useState("");
-  const [type, setType] = useState("全部题型");
-  const [status, setStatus] = useState("全部状态");
+  const [type, setType] = useState<QuestionType | "all">("all");
+  const [status, setStatus] = useState<Question["status"] | "all">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Question | null>(null);
@@ -78,10 +80,20 @@ export function QuestionsPage() {
       question.tags.some((tag) => tag.includes(query));
     return (
       matchesQuery &&
-      (type === "全部题型" || question.type === type) &&
-      (status === "全部状态" || question.status === status)
+      (type === "all" || question.type === type) &&
+      (status === "all" || question.status === status)
     );
   });
+
+  const answerPlaceholder = (questionType: QuestionType) => {
+    if (questionType === "multiple")
+      return t("banks.questions.answerPlaceholderMultiple");
+    if (questionType === "truefalse")
+      return t("banks.questions.answerPlaceholderTrueFalse");
+    if (questionType === "blank")
+      return t("banks.questions.answerPlaceholderBlank");
+    return t("banks.questions.answerPlaceholder");
+  };
 
   const openEditor = (question?: Question) => {
     setEditing(question ?? null);
@@ -93,7 +105,7 @@ export function QuestionsPage() {
             options: question.options.join("\n"),
             answer: question.answer.join("\n"),
             explanation: question.explanation,
-            tags: question.tags.join("，"),
+            tags: question.tags.join(t("banks.questions.tagSeparator")),
             difficulty: question.difficulty,
           }
         : emptyForm,
@@ -107,24 +119,25 @@ export function QuestionsPage() {
     if (!form.stem.trim() || !form.answer.trim() || saving) return;
     setSaving(true);
     try {
-      const isText = form.type === "填空题" || form.type === "简答题";
+      const isText = form.type === "blank" || form.type === "essay";
       const answer = (
-        form.type === "简答题" ? [form.answer] : form.answer.split(/\n/)
+        form.type === "essay" ? [form.answer] : form.answer.split(/\n/)
       )
         .map((item) => (isText ? item.trim() : item.trim().toUpperCase()))
         .filter(Boolean);
       let options: string[] = [];
       if (!isText)
         options =
-          form.type === "判断题"
-            ? ["正确", "错误"]
+          form.type === "truefalse"
+            ? ["T", "F"]
             : form.options.split("\n").filter((item) => item.trim());
       const patch = {
         stem: form.stem,
         type: form.type,
         options,
         answer,
-        explanation: form.explanation || "暂无解析，可稍后补充。",
+        explanation:
+          form.explanation || t("banks.questions.defaultExplanation"),
         tags: form.tags
           .split(/[，,]/)
           .map((item) => item.trim())
@@ -138,11 +151,15 @@ export function QuestionsPage() {
           bankId,
           ...patch,
           mastery: 0,
-          status: "未练习",
+          status: "unseen",
           wrongCount: 0,
           correctStreak: 0,
         });
-      setNotice(editing ? "题目修改已保存" : "新题目已加入题库");
+      setNotice(
+        editing
+          ? t("banks.questions.savedEdit")
+          : t("banks.questions.savedNew"),
+      );
       setEditorOpen(false);
     } catch (error) {
       setNotice((error as Error).message);
@@ -160,7 +177,7 @@ export function QuestionsPage() {
     try {
       for (const id of selected) await deleteQuestion(id);
       setSelected(new Set());
-      setNotice("选中的题目已删除");
+      setNotice(t("banks.questions.deletedSelected"));
     } catch (error) {
       setNotice((error as Error).message);
     }
@@ -178,23 +195,27 @@ export function QuestionsPage() {
     anchor.download = `cramflow-${bankId}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-    setNotice(`已在本地导出 ${data.length} 道题`);
+    setNotice(t("banks.questions.exported", { n: data.length }));
   };
 
   return (
     <div>
       <PageHeader
-        title="题库管理"
-        description={`共 ${questions.length} 道题目，支持五种题型，所有修改自动保存到账号。`}
+        title={t("banks.questions.title")}
+        description={t("banks.questions.description", {
+          n: questions.length,
+        })}
         actions={
           <>
             <Button variant="outline" onClick={exportQuestions}>
               <Download />
-              导出{selected.size ? ` (${selected.size})` : ""}
+              {selected.size
+                ? t("banks.questions.exportWithCount", { n: selected.size })
+                : t("banks.questions.export")}
             </Button>
             <Button onClick={() => openEditor()}>
               <Plus />
-              新增题目
+              {t("banks.questions.newQuestion")}
             </Button>
           </>
         }
@@ -219,49 +240,56 @@ export function QuestionsPage() {
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索题干或标签…"
+                placeholder={t("banks.questions.searchPlaceholder")}
                 className="pl-9"
               />
             </div>
             <div className="flex gap-2">
               <select
                 value={type}
-                onChange={(event) => setType(event.target.value)}
+                onChange={(event) =>
+                  setType(event.target.value as QuestionType | "all")
+                }
                 className="h-9 min-w-28 rounded-lg border bg-background px-3 text-xs"
               >
-                <option>全部题型</option>
+                <option value="all">{t("banks.questions.allTypes")}</option>
                 {types.map((item) => (
-                  <option key={item}>{item}</option>
+                  <option key={item} value={item}>
+                    {t(`question.type.${item}`)}
+                  </option>
                 ))}
               </select>
               <select
                 value={status}
-                onChange={(event) => setStatus(event.target.value)}
+                onChange={(event) =>
+                  setStatus(event.target.value as Question["status"] | "all")
+                }
                 className="h-9 min-w-28 rounded-lg border bg-background px-3 text-xs"
               >
-                <option>全部状态</option>
-                <option>稳固</option>
-                <option>临界</option>
-                <option>高危</option>
-                <option>未练习</option>
+                <option value="all">{t("banks.questions.allStatuses")}</option>
+                {statuses.map((item) => (
+                  <option key={item} value={item}>
+                    {t(`question.status.${item}`)}
+                  </option>
+                ))}
               </select>
               <Button
                 variant="outline"
                 onClick={() => navigate(`/banks/${bankId}/import`)}
               >
                 <Upload />
-                导入
+                {t("banks.questions.importAction")}
               </Button>
             </div>
           </div>
           {selected.size > 0 && (
             <div className="mt-4 flex items-center gap-3 rounded-xl bg-primary/[0.06] px-4 py-2.5 text-xs">
               <span>
-                已选择 <strong>{selected.size}</strong> 道题
+                {t("banks.questions.selectedCount", { n: selected.size })}
               </span>
               <Button variant="ghost" size="sm" onClick={exportQuestions}>
                 <Download />
-                导出
+                {t("banks.questions.export")}
               </Button>
               <Button
                 variant="ghost"
@@ -270,7 +298,7 @@ export function QuestionsPage() {
                 onClick={removeSelected}
               >
                 <Trash2 />
-                删除
+                {t("common.delete")}
               </Button>
               <Button
                 variant="ghost"
@@ -278,7 +306,7 @@ export function QuestionsPage() {
                 className="ml-auto"
                 onClick={() => setSelected(new Set())}
               >
-                取消选择
+                {t("banks.questions.clearSelection")}
               </Button>
             </div>
           )}
@@ -289,7 +317,7 @@ export function QuestionsPage() {
                   <th className="w-12 px-4 py-3">
                     <input
                       type="checkbox"
-                      aria-label="选择全部题目"
+                      aria-label={t("banks.questions.selectAll")}
                       checked={
                         filtered.length > 0 && selected.size === filtered.length
                       }
@@ -297,11 +325,21 @@ export function QuestionsPage() {
                       className="accent-[var(--primary)]"
                     />
                   </th>
-                  <th className="px-3 py-3 font-medium">题目</th>
-                  <th className="w-24 px-3 py-3 font-medium">题型</th>
-                  <th className="w-32 px-3 py-3 font-medium">掌握状态</th>
-                  <th className="w-24 px-3 py-3 font-medium">正确率</th>
-                  <th className="w-24 px-3 py-3 font-medium">操作</th>
+                  <th className="px-3 py-3 font-medium">
+                    {t("banks.questions.columnQuestion")}
+                  </th>
+                  <th className="w-24 px-3 py-3 font-medium">
+                    {t("banks.questions.columnType")}
+                  </th>
+                  <th className="w-32 px-3 py-3 font-medium">
+                    {t("banks.questions.columnStatus")}
+                  </th>
+                  <th className="w-24 px-3 py-3 font-medium">
+                    {t("banks.questions.columnAccuracy")}
+                  </th>
+                  <th className="w-24 px-3 py-3 font-medium">
+                    {t("banks.questions.columnActions")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -313,7 +351,9 @@ export function QuestionsPage() {
                     <td className="px-4 py-4">
                       <input
                         type="checkbox"
-                        aria-label={`选择题目 ${question.id}`}
+                        aria-label={t("banks.questions.selectQuestion", {
+                          id: question.id,
+                        })}
                         checked={selected.has(question.id)}
                         onChange={() =>
                           setSelected((previous) => {
@@ -347,14 +387,16 @@ export function QuestionsPage() {
                       </div>
                     </td>
                     <td className="px-3 py-4">
-                      <Badge variant="outline">{question.type}</Badge>
+                      <Badge variant="outline">
+                        {t(`question.type.${question.type}`)}
+                      </Badge>
                     </td>
                     <td className="px-3 py-4">
                       <div className="flex items-center gap-2 text-xs">
                         <span
                           className={`size-2 rounded-full ${statusColor(question.status)}`}
                         />
-                        {question.status}
+                        {t(`question.status.${question.status}`)}
                       </div>
                     </td>
                     <td className="px-3 py-4 text-xs">{question.mastery}%</td>
@@ -364,7 +406,7 @@ export function QuestionsPage() {
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => openEditor(question)}
-                          aria-label="编辑题目"
+                          aria-label={t("banks.questions.editQuestion")}
                         >
                           <Pencil />
                         </Button>
@@ -374,12 +416,12 @@ export function QuestionsPage() {
                           onClick={async () => {
                             try {
                               await deleteQuestion(question.id);
-                              setNotice("题目已删除");
+                              setNotice(t("banks.questions.deleted"));
                             } catch (error) {
                               setNotice((error as Error).message);
                             }
                           }}
-                          aria-label="删除题目"
+                          aria-label={t("banks.questions.deleteQuestion")}
                           className="hover:text-destructive"
                         >
                           <Trash2 />
@@ -392,15 +434,18 @@ export function QuestionsPage() {
             </table>
             {filtered.length === 0 && (
               <div className="py-16 text-center text-xs text-muted-foreground">
-                没有匹配的题目，试试调整筛选条件。
+                {t("banks.questions.empty")}
               </div>
             )}
           </div>
           <div className="mt-4 flex items-center justify-between text-[11px] text-muted-foreground">
             <span>
-              显示 {filtered.length} / {questions.length} 道明细题
+              {t("banks.questions.showing", {
+                shown: filtered.length,
+                total: questions.length,
+              })}
             </span>
-            <span>数据已持久化保存</span>
+            <span>{t("banks.questions.persisted")}</span>
           </div>
         </CardContent>
       </Card>
@@ -409,14 +454,20 @@ export function QuestionsPage() {
         <DialogContent className="max-w-2xl">
           <form onSubmit={save}>
             <DialogHeader>
-              <DialogTitle>{editing ? "编辑题目" : "新增题目"}</DialogTitle>
+              <DialogTitle>
+                {editing
+                  ? t("banks.questions.editTitle")
+                  : t("banks.questions.newTitle")}
+              </DialogTitle>
               <DialogDescription>
-                选择题答案填写选项字母，判断题填写正确或错误，填空按空依次填写。
+                {t("banks.questions.dialogDescription")}
               </DialogDescription>
             </DialogHeader>
             <div className="nice-scrollbar max-h-[60vh] space-y-4 overflow-y-auto py-4 pr-1">
               <div>
-                <label className="mb-1.5 block text-xs font-medium">题干</label>
+                <label className="mb-1.5 block text-xs font-medium">
+                  {t("banks.questions.stemLabel")}
+                </label>
                 <textarea
                   required
                   value={form.stem}
@@ -424,13 +475,13 @@ export function QuestionsPage() {
                     setForm({ ...form, stem: event.target.value })
                   }
                   className="min-h-24 w-full rounded-lg border bg-background p-3 text-sm leading-6 outline-none focus:border-primary"
-                  placeholder="输入题目内容…"
+                  placeholder={t("banks.questions.stemPlaceholder")}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">
-                    题型
+                    {t("banks.questions.typeLabel")}
                   </label>
                   <select
                     value={form.type}
@@ -443,13 +494,15 @@ export function QuestionsPage() {
                     className="h-9 w-full rounded-lg border bg-background px-3 text-sm"
                   >
                     {types.map((item) => (
-                      <option key={item}>{item}</option>
+                      <option key={item} value={item}>
+                        {t(`question.type.${item}`)}
+                      </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">
-                    难度
+                    {t("banks.questions.difficultyLabel")}
                   </label>
                   <select
                     value={form.difficulty}
@@ -462,16 +515,22 @@ export function QuestionsPage() {
                     }
                     className="h-9 w-full rounded-lg border bg-background px-3 text-sm"
                   >
-                    <option>简单</option>
-                    <option>中等</option>
-                    <option>困难</option>
+                    <option value="easy">
+                      {t("question.difficulty.easy")}
+                    </option>
+                    <option value="medium">
+                      {t("question.difficulty.medium")}
+                    </option>
+                    <option value="hard">
+                      {t("question.difficulty.hard")}
+                    </option>
                   </select>
                 </div>
               </div>
-              {form.type !== "填空题" && form.type !== "简答题" && (
+              {form.type !== "blank" && form.type !== "essay" && (
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">
-                    选项（每行一个）
+                    {t("banks.questions.optionsLabel")}
                   </label>
                   <textarea
                     value={form.options}
@@ -479,13 +538,13 @@ export function QuestionsPage() {
                       setForm({ ...form, options: event.target.value })
                     }
                     className="min-h-28 w-full rounded-lg border bg-background p-3 text-sm outline-none focus:border-primary"
-                    placeholder={"选项 A\n选项 B\n选项 C\n选项 D"}
+                    placeholder={t("banks.questions.optionsPlaceholder")}
                   />
                 </div>
               )}
               <div>
                 <label className="mb-1.5 block text-xs font-medium">
-                  正确答案
+                  {t("banks.questions.answerLabel")}
                 </label>
                 <Input
                   required
@@ -497,7 +556,9 @@ export function QuestionsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium">解析</label>
+                <label className="mb-1.5 block text-xs font-medium">
+                  {t("banks.questions.explanationLabel")}
+                </label>
                 <textarea
                   value={form.explanation}
                   onChange={(event) =>
@@ -508,14 +569,14 @@ export function QuestionsPage() {
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium">
-                  标签（逗号分隔）
+                  {t("banks.questions.tagsLabel")}
                 </label>
                 <Input
                   value={form.tags}
                   onChange={(event) =>
                     setForm({ ...form, tags: event.target.value })
                   }
-                  placeholder="传输层，TCP"
+                  placeholder={t("banks.questions.tagsPlaceholder")}
                 />
               </div>
             </div>
@@ -525,10 +586,12 @@ export function QuestionsPage() {
                 variant="outline"
                 onClick={() => setEditorOpen(false)}
               >
-                取消
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "保存中…" : "保存题目"}
+                {saving
+                  ? t("banks.questions.saving")
+                  : t("banks.questions.save")}
               </Button>
             </DialogFooter>
           </form>

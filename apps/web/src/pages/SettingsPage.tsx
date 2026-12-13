@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { useTranslation } from "react-i18next";
 import {
   Bot,
   CheckCircle2,
@@ -27,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useAppStore, type ThemeMode } from "@/model/store";
 import { cn } from "@/lib/utils";
+import { translateError } from "@/lib/i18n";
 
 import { models, removeModel, saveModel } from "@/lib/models";
 interface ModelKey {
@@ -38,8 +40,19 @@ interface ModelKey {
   baseUrl: string;
 }
 
-function keyLabel(item: ModelKey, visible: boolean) {
-  if (!item.key) return "已加密保存，不回显";
+const providerIds = ["openai", "anthropic", "custom"] as const;
+type ProviderId = (typeof providerIds)[number];
+
+function providerLabel(provider: string, t: (key: string) => string) {
+  if (provider === "anthropic") return t("settings.provider.anthropic");
+  if (provider === "custom") return t("settings.provider.custom");
+  if (provider === "openai" || provider === "openai-compatible")
+    return t("settings.provider.openai");
+  return provider;
+}
+
+function keyLabel(item: ModelKey, visible: boolean, hidden: string) {
+  if (!item.key) return hidden;
   return visible ? item.key : "••••••••••••••••••••••••";
 }
 
@@ -75,9 +88,12 @@ function Toggle({
 }
 
 export function SettingsPage() {
+  const { t } = useTranslation();
   const { user, logout } = useAuthStore();
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
+  const language = useAppStore((state) => state.language);
+  const setLanguage = useAppStore((state) => state.setLanguage);
   const fontScale = useAppStore((state) => state.fontScale);
   const setFontScale = useAppStore((state) => state.setFontScale);
   const reduceMotion = useAppStore((state) => state.reduceMotion);
@@ -111,21 +127,36 @@ export function SettingsPage() {
     void load();
   }, []);
   const [keyForm, setKeyForm] = useState({
-    provider: "OpenAI 兼容",
+    provider: "openai" as ProviderId,
     model: "gpt-4.1-mini",
     key: "",
     storage: "remote" as "local" | "remote",
     baseUrl: "https://api.openai.com/v1",
   });
 
-  const saveNotice = () => setNotice("设置已保存");
+  const saveNotice = () => setNotice(t("settings.saved"));
   void saveNotice;
 
   const themeOptions: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
-    { id: "light", label: "浅色", icon: Sun },
-    { id: "dark", label: "深色", icon: Moon },
-    { id: "system", label: "跟随系统", icon: Monitor },
+    { id: "light", label: t("settings.appearance.themeLight"), icon: Sun },
+    { id: "dark", label: t("settings.appearance.themeDark"), icon: Moon },
+    {
+      id: "system",
+      label: t("settings.appearance.themeSystem"),
+      icon: Monitor,
+    },
   ];
+
+  const languageOptions = [
+    { id: "zh" as const, label: t("language.zh") },
+    { id: "en" as const, label: t("language.en") },
+  ];
+
+  const baseUrlByProvider = new Map<string, string>([
+    ["openai", "https://api.openai.com/v1"],
+    ["anthropic", "https://api.anthropic.com/v1"],
+    ["custom", ""],
+  ]);
 
   return (
     <div className="page-enter mx-auto max-w-3xl space-y-10">
@@ -138,21 +169,25 @@ export function SettingsPage() {
             className="ml-auto"
             onClick={() => setNotice("")}
           >
-            关闭
+            {t("common.close")}
           </button>
         </div>
       )}
 
       <section className="space-y-5">
         <div>
-          <h3 className="text-sm font-semibold">外观与阅读</h3>
+          <h3 className="text-sm font-semibold">
+            {t("settings.appearance.title")}
+          </h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            修改即时生效，无需单独保存。
+            {t("settings.appearance.note")}
           </p>
         </div>
         <div className="space-y-5 border-t pt-5">
           <div>
-            <label className="mb-2 block text-xs font-medium">主题模式</label>
+            <label className="mb-2 block text-xs font-medium">
+              {t("settings.appearance.theme")}
+            </label>
             <div className="flex items-center gap-2">
               {themeOptions.map((item) => (
                 <button
@@ -173,8 +208,32 @@ export function SettingsPage() {
             </div>
           </div>
           <div>
+            <label className="mb-2 block text-xs font-medium">
+              {t("language.label")}
+            </label>
+            <div className="flex items-center gap-2">
+              {languageOptions.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setLanguage(item.id)}
+                  className={cn(
+                    "rounded-md border px-3 py-2 text-xs transition-colors",
+                    language === item.id
+                      ? "border-primary bg-primary/[0.05]"
+                      : "border-border hover:border-primary/30",
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium">界面字号</span>
+              <span className="font-medium">
+                {t("settings.appearance.fontSize")}
+              </span>
               <span className="text-muted-foreground">{fontScale}%</span>
             </div>
             <input
@@ -189,15 +248,17 @@ export function SettingsPage() {
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xs font-medium">减少动态效果</div>
+              <div className="text-xs font-medium">
+                {t("settings.appearance.reduceMotion")}
+              </div>
               <div className="mt-0.5 text-[10px] text-muted-foreground">
-                关闭页面进入动画和大部分过渡
+                {t("settings.appearance.reduceMotionNote")}
               </div>
             </div>
             <Toggle
               checked={reduceMotion}
               onChange={() => setReduceMotion(!reduceMotion)}
-              label="减少动态效果"
+              label={t("settings.appearance.reduceMotion")}
             />
           </div>
         </div>
@@ -205,16 +266,22 @@ export function SettingsPage() {
 
       <section className="space-y-5">
         <div>
-          <h3 className="text-sm font-semibold">练习偏好</h3>
+          <h3 className="text-sm font-semibold">
+            {t("settings.practice.title")}
+          </h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            这些偏好会应用于今日练习与项目抽题练习。
+            {t("settings.practice.note")}
           </p>
         </div>
         <div className="space-y-5 border-t pt-5">
           <div>
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium">默认每日投入</span>
-              <span className="text-muted-foreground">{dailyMinutes} 分钟</span>
+              <span className="font-medium">
+                {t("settings.practice.dailyMinutes")}
+              </span>
+              <span className="text-muted-foreground">
+                {t("common.minutes", { n: dailyMinutes })}
+              </span>
             </div>
             <input
               type="range"
@@ -228,7 +295,7 @@ export function SettingsPage() {
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium">
-              错题自动移出阈值
+              {t("settings.practice.threshold")}
             </label>
             <div className="flex items-center gap-3">
               <select
@@ -240,33 +307,34 @@ export function SettingsPage() {
                 }
                 className="h-8 rounded-md border bg-background px-3 text-xs"
               >
-                <option value="1">连续答对 1 次</option>
-                <option value="2">连续答对 2 次</option>
-                <option value="3">连续答对 3 次</option>
-                <option value="4">连续答对 4 次</option>
+                {[1, 2, 3, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {t("settings.practice.streak", { n })}
+                  </option>
+                ))}
               </select>
               <span className="text-[10px] text-muted-foreground">
-                任何一次答错会重新计数
+                {t("settings.practice.thresholdNote")}
               </span>
             </div>
           </div>
           <div className="space-y-3 pt-1">
             {[
               {
-                label: "题目乱序",
-                note: "每次练习随机排列推荐队列",
+                label: t("settings.practice.shuffleQuestions"),
+                note: t("settings.practice.shuffleQuestionsNote"),
                 value: shuffleQuestions,
                 toggle: () => setShuffleQuestions(!shuffleQuestions),
               },
               {
-                label: "选项乱序",
-                note: "客观题选项随机排列",
+                label: t("settings.practice.shuffleOptions"),
+                note: t("settings.practice.shuffleOptionsNote"),
                 value: shuffleOptions,
                 toggle: () => setShuffleOptions(!shuffleOptions),
               },
               {
-                label: "答对后自动下一题",
-                note: "停留 1.5 秒后自动进入下一题",
+                label: t("settings.practice.autoNext"),
+                note: t("settings.practice.autoNextNote"),
                 value: autoNext,
                 toggle: () => setAutoNext(!autoNext),
               },
@@ -295,20 +363,22 @@ export function SettingsPage() {
       <section className="space-y-5">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold">模型与 API Key</h3>
+            <h3 className="text-sm font-semibold">
+              {t("settings.models.title")}
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              API Key 只会以密文保存在服务端，不会在列表中回显。
+              {t("settings.models.note")}
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={() => setKeyOpen(true)}>
             <Plus />
-            添加 Key
+            {t("settings.models.addKey")}
           </Button>
         </div>
         <div className="space-y-3 border-t pt-5">
           {keys.length === 0 && (
             <div className="rounded-lg border border-dashed py-10 text-center text-xs text-muted-foreground">
-              尚未配置模型 Key
+              {t("settings.models.empty")}
             </div>
           )}
           {keys.map((item) => (
@@ -321,19 +391,27 @@ export function SettingsPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold">{item.provider}</span>
+                  <span className="text-xs font-semibold">
+                    {providerLabel(item.provider, t)}
+                  </span>
                   <Badge
                     variant={item.storage === "local" ? "secondary" : "outline"}
                     className="text-[9px]"
                   >
-                    {item.storage === "local" ? "本地存储" : "远端托管"}
+                    {item.storage === "local"
+                      ? t("settings.models.storageLocal")
+                      : t("settings.models.storageRemote")}
                   </Badge>
                 </div>
                 <div className="mt-1 text-[10px] text-muted-foreground">
                   {item.model}
                 </div>
                 <div className="mt-1.5 font-mono text-[11px]">
-                  {keyLabel(item, visibleKeys.has(item.id))}
+                  {keyLabel(
+                    item,
+                    visibleKeys.has(item.id),
+                    t("settings.models.keyHidden"),
+                  )}
                 </div>
               </div>
               <div className="flex gap-1">
@@ -349,7 +427,7 @@ export function SettingsPage() {
                         return n;
                       })
                     }
-                    aria-label="显示或隐藏 Key"
+                    aria-label={t("settings.models.toggleKey")}
                   >
                     {visibleKeys.has(item.id) ? <EyeOff /> : <Eye />}
                   </Button>
@@ -364,11 +442,13 @@ export function SettingsPage() {
                         setKeys((current) =>
                           current.filter((key) => key.id !== item.id),
                         );
-                        setNotice("模型配置已删除");
+                        setNotice(t("settings.models.deleted"));
                       })
-                      .catch((error) => setNotice(error.message));
+                      .catch((error) =>
+                        setNotice(translateError(error.message)),
+                      );
                   }}
-                  aria-label="删除 Key"
+                  aria-label={t("settings.models.deleteKey")}
                 >
                   <Trash2 />
                 </Button>
@@ -377,19 +457,20 @@ export function SettingsPage() {
           ))}
           <div className="rounded-md bg-muted/40 p-3 text-[11px] leading-5 text-muted-foreground">
             <ShieldCheck className="mr-1.5 inline size-3" />
-            本地 Key 保存在浏览器 IndexedDB，直接请求模型服务。远端 Key
-            由服务端加密托管。
+            {t("settings.models.securityNote")}
           </div>
         </div>
       </section>
 
       <section className="space-y-5">
         <div>
-          <h3 className="text-sm font-semibold">账号</h3>
+          <h3 className="text-sm font-semibold">
+            {t("settings.account.title")}
+          </h3>
           <p className="mt-1 text-xs text-muted-foreground">
             {user?.email.endsWith("@example.invalid")
-              ? "体验账号退出后无法找回。"
-              : "已登录"}
+              ? t("settings.account.guestNote")
+              : t("settings.account.signedIn")}
           </p>
         </div>
         <div className="space-y-4 border-t pt-5">
@@ -410,7 +491,7 @@ export function SettingsPage() {
             onClick={() => void logout().catch((e) => setNotice(e.message))}
           >
             <LogOut />
-            退出到登录页
+            {t("settings.account.logout")}
           </Button>
         </div>
       </section>
@@ -418,14 +499,16 @@ export function SettingsPage() {
       <Dialog open={keyOpen} onOpenChange={setKeyOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>添加模型 Key</DialogTitle>
+            <DialogTitle>{t("settings.dialog.title")}</DialogTitle>
             <DialogDescription>
-              选择服务提供商、模型和存储位置。此处只更新 Mock 列表。
+              {t("settings.dialog.description")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium">提供商</label>
+              <label className="mb-1.5 block text-xs font-medium">
+                {t("settings.dialog.provider")}
+              </label>
               <select
                 value={keyForm.provider}
                 onChange={(event) =>
@@ -433,24 +516,22 @@ export function SettingsPage() {
                     ...keyForm,
                     key: "",
                     model: "",
-                    provider: event.target.value,
-                    baseUrl:
-                      new Map([
-                        ["Anthropic Claude", "https://api.anthropic.com/v1"],
-                        ["OpenAI 兼容", "https://api.openai.com/v1"],
-                      ]).get(event.target.value) ?? "",
+                    provider: event.target.value as ProviderId,
+                    baseUrl: baseUrlByProvider.get(event.target.value) ?? "",
                   })
                 }
                 className="h-9 w-full rounded-md border bg-background px-3 text-xs"
               >
-                <option>OpenAI 兼容</option>
-                <option>Anthropic Claude</option>
-                <option>自定义网关</option>
+                {providerIds.map((id) => (
+                  <option key={id} value={id}>
+                    {providerLabel(id, t)}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium">
-                模型名称
+                {t("settings.dialog.model")}
               </label>
               <Input
                 value={keyForm.model}
@@ -461,7 +542,7 @@ export function SettingsPage() {
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium">
-                接口地址
+                {t("settings.dialog.baseUrl")}
               </label>
               <Input
                 value={keyForm.baseUrl}
@@ -484,7 +565,7 @@ export function SettingsPage() {
                 placeholder="sk-…"
               />
               <select
-                aria-label="保存位置"
+                aria-label={t("settings.dialog.storage")}
                 className="mt-3 border p-2 w-full"
                 value={keyForm.storage}
                 onChange={(e) =>
@@ -494,14 +575,18 @@ export function SettingsPage() {
                   })
                 }
               >
-                <option value="local">本地 · 浏览器直连</option>
-                <option value="remote">远端 · 加密托管</option>
+                <option value="local">
+                  {t("settings.dialog.storageLocal")}
+                </option>
+                <option value="remote">
+                  {t("settings.dialog.storageRemote")}
+                </option>
               </select>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setKeyOpen(false)}>
-              取消
+              {t("common.cancel")}
             </Button>
             <Button
               disabled={!keyForm.key.trim() || !keyForm.model.trim()}
@@ -513,13 +598,13 @@ export function SettingsPage() {
                     setKeys((current) => [...current, config]);
                     setKeyForm({ ...keyForm, key: "" });
                     setKeyOpen(false);
-                    setNotice("模型配置已保存");
+                    setNotice(t("settings.models.saved"));
                   })
-                  .catch((error) => setNotice(error.message))
+                  .catch((error) => setNotice(translateError(error.message)))
                   .finally(() => setKeyBusy(false));
               }}
             >
-              添加 Key
+              {t("settings.models.addKey")}
             </Button>
           </DialogFooter>
         </DialogContent>

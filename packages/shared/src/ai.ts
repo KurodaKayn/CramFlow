@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 export const messagesSchema = z
   .array(
     z.object({
@@ -9,13 +10,17 @@ export const messagesSchema = z
   .min(1)
   .max(24)
   .refine((m) => m.reduce((n, r) => n + r.content.length, 0) <= 160000);
+
 export type Messages = z.infer<typeof messagesSchema>;
+
+/** AI-generated questions MUST use canonical English type/difficulty values. */
 export const conversionPrompt =
-  "将输入转换为 JSON 数组。每项 type 为单选题、多选题、判断题、填空题或简答题；stem 字符串、options 字符串数组、answer 字符串数组（选择用大写字母，判断用正确或错误）、explanation 字符串、tags 字符串数组、difficulty 简单或中等或困难。只输出 JSON。";
+  "Convert the input into a JSON array. Each item: type must be one of single, multiple, truefalse, blank, or essay; stem string; options string array; answer string array (choice questions use uppercase A–Z, truefalse uses T or F); explanation string; tags string array; difficulty one of easy, medium, hard. Output only JSON, no extra text.";
+
 export async function complete(
   config: { provider: string; model: string; baseUrl: string; apiKey: string },
   messages: Messages,
-  system = "你是学习助手。用中文回答。",
+  system = "You are a learning assistant. Answer in the user's language.",
   browser = false,
 ) {
   const claude = config.provider === "anthropic";
@@ -44,7 +49,7 @@ export async function complete(
       }),
     },
   );
-  if (!response.ok) throw new Error("模型请求失败 " + response.status);
+  if (!response.ok) throw new Error("ai.request_failed");
   const data = z
     .object({
       choices: z
@@ -56,6 +61,7 @@ export async function complete(
   const text = claude
     ? data.content?.map((c: { text?: string }) => c.text).join("")
     : data.choices?.[0]?.message?.content;
-  if (typeof text !== "string" || !text.trim()) throw new Error("模型返回为空");
+  if (typeof text !== "string" || !text.trim())
+    throw new Error("ai.empty_response");
   return text.trim();
 }

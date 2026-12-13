@@ -1,5 +1,10 @@
-export type QuestionType = "单选题" | "多选题" | "判断题" | "填空题" | "简答题";
-export type MasteryStatus = "稳固" | "临界" | "高危" | "未练习";
+export type QuestionType =
+  | "single"
+  | "multiple"
+  | "truefalse"
+  | "blank"
+  | "essay";
+export type MasteryStatus = "stable" | "borderline" | "high_risk" | "unseen";
 
 export interface Bank {
   id: string;
@@ -35,7 +40,7 @@ export interface Question {
   inMistakes?: boolean;
   wrongCount: number;
   correctStreak: number;
-  difficulty: "简单" | "中等" | "困难";
+  difficulty: "easy" | "medium" | "hard";
 }
 
 export interface PlanTask {
@@ -44,7 +49,7 @@ export interface PlanTask {
   title: string;
   count: number;
   minutes: number;
-  kind: "高收益复习" | "错题巩固" | "新题学习" | "易混辨析";
+  kind: "highYield" | "mistakeReview" | "newLearning" | "confusable";
   reason: string;
   done: boolean;
 }
@@ -125,7 +130,7 @@ export const initialQuestions: Question[] = [
   {
     id: "q-tcp-1",
     bankId: "network",
-    type: "单选题",
+    type: "single",
     stem: "TCP 三次握手过程中，第二次握手报文的标志位是什么？",
     options: ["SYN=1，ACK=0", "SYN=1，ACK=1", "SYN=0，ACK=1", "FIN=1，ACK=1"],
     answer: ["B"],
@@ -133,15 +138,15 @@ export const initialQuestions: Question[] = [
       "服务器收到客户端 SYN 后，返回 SYN+ACK 报文，表示同意连接并确认客户端的初始序列号。",
     tags: ["传输层", "TCP"],
     mastery: 68,
-    status: "临界",
+    status: "borderline",
     wrongCount: 2,
     correctStreak: 1,
-    difficulty: "中等",
+    difficulty: "medium",
   },
   {
     id: "q-tcp-2",
     bankId: "network",
-    type: "单选题",
+    type: "single",
     stem: "TCP 建立连接时，为什么客户端最后一个 ACK 不能省略？",
     options: [
       "用于协商窗口大小",
@@ -154,15 +159,15 @@ export const initialQuestions: Question[] = [
       "最后一个 ACK 可以避免已失效的连接请求报文到达服务器，造成服务器错误地建立连接并一直等待。",
     tags: ["传输层", "TCP"],
     mastery: 42,
-    status: "高危",
+    status: "high_risk",
     wrongCount: 3,
     correctStreak: 0,
-    difficulty: "困难",
+    difficulty: "hard",
   },
   {
     id: "q-http-1",
     bankId: "network",
-    type: "多选题",
+    type: "multiple",
     stem: "下列关于 HTTP 与 HTTPS 的说法，正确的有哪些？",
     options: [
       "HTTPS 默认使用 443 端口",
@@ -175,30 +180,30 @@ export const initialQuestions: Question[] = [
       "HTTPS 在 HTTP 与 TCP 之间加入 TLS，默认端口为 443，可提供加密、完整性与身份认证，但会带来一定计算开销。",
     tags: ["应用层", "HTTP"],
     mastery: 81,
-    status: "稳固",
+    status: "stable",
     wrongCount: 1,
     correctStreak: 3,
-    difficulty: "简单",
+    difficulty: "easy",
   },
   {
     id: "q-ip-1",
     bankId: "network",
-    type: "填空题",
+    type: "blank",
     stem: "IPv4 地址长度为 ___ 位，IPv6 地址长度为 ___ 位。",
     options: [],
     answer: ["32", "128"],
     explanation: "IPv4 使用 32 位地址，IPv6 使用 128 位地址。",
     tags: ["网络层", "IP"],
     mastery: 56,
-    status: "临界",
+    status: "borderline",
     wrongCount: 2,
     correctStreak: 1,
-    difficulty: "简单",
+    difficulty: "easy",
   },
   {
     id: "q-os-1",
     bankId: "os",
-    type: "单选题",
+    type: "single",
     stem: "在进程状态转换中，运行态 → 阻塞态通常由什么引起？",
     options: [
       "时间片用完",
@@ -211,31 +216,31 @@ export const initialQuestions: Question[] = [
       "运行中的进程因等待资源或事件而主动放弃 CPU，进入阻塞态；时间片用完通常转为就绪态。",
     tags: ["进程管理", "状态转换"],
     mastery: 48,
-    status: "高危",
+    status: "high_risk",
     wrongCount: 4,
     correctStreak: 0,
-    difficulty: "中等",
+    difficulty: "medium",
   },
   {
     id: "q-os-2",
     bankId: "os",
-    type: "判断题",
+    type: "truefalse",
     stem: "LRU 页面置换算法总是拥有最少的缺页次数，因此不存在 Belady 异常。",
-    options: ["正确", "错误"],
+    options: ["T", "F"],
     answer: ["B"],
     explanation:
       "LRU 属于栈式算法，不会出现 Belady 异常，但其最优性表述不成立；理论上最优的是 OPT 算法。",
     tags: ["内存管理", "页面置换"],
     mastery: 73,
-    status: "临界",
+    status: "borderline",
     wrongCount: 1,
     correctStreak: 2,
-    difficulty: "中等",
+    difficulty: "medium",
   },
   {
     id: "q-os-3",
     bankId: "os",
-    type: "单选题",
+    type: "single",
     stem: "下列哪种调度算法可能导致长作业长时间得不到执行？",
     options: ["先来先服务", "短作业优先", "时间片轮转", "高响应比优先"],
     answer: ["B"],
@@ -243,15 +248,15 @@ export const initialQuestions: Question[] = [
       "短作业优先会持续偏爱短作业，如果短作业不断到达，长作业可能发生饥饿。",
     tags: ["进程管理", "调度"],
     mastery: 88,
-    status: "稳固",
+    status: "stable",
     wrongCount: 0,
     correctStreak: 4,
-    difficulty: "简单",
+    difficulty: "easy",
   },
   {
     id: "q-js-1",
     bankId: "frontend",
-    type: "单选题",
+    type: "single",
     stem: "关于 JavaScript 事件循环，下列哪一项会在当前宏任务结束后立即执行？",
     options: [
       "setTimeout 回调",
@@ -264,15 +269,15 @@ export const initialQuestions: Question[] = [
       "Promise.then 属于微任务。当前宏任务执行完后，会先清空微任务队列，再进入渲染或下一个宏任务。",
     tags: ["JavaScript", "事件循环"],
     mastery: 61,
-    status: "临界",
+    status: "borderline",
     wrongCount: 2,
     correctStreak: 1,
-    difficulty: "中等",
+    difficulty: "medium",
   },
   {
     id: "q-react-1",
     bankId: "frontend",
-    type: "多选题",
+    type: "multiple",
     stem: "下列关于 React Hooks 依赖数组的说法，正确的有哪些？",
     options: [
       "空数组通常表示仅在挂载后执行",
@@ -285,15 +290,15 @@ export const initialQuestions: Question[] = [
       "Effect 会在依赖变化时先执行上一次的清理函数，再执行新的 Effect，因此清理并不只发生在卸载时。",
     tags: ["React", "Hooks"],
     mastery: 84,
-    status: "稳固",
+    status: "stable",
     wrongCount: 0,
     correctStreak: 3,
-    difficulty: "中等",
+    difficulty: "medium",
   },
   {
     id: "q-js-2",
     bankId: "frontend",
-    type: "简答题",
+    type: "essay",
     stem: "简述浏览器从输入 URL 到页面渲染完成的主要过程。",
     options: [],
     answer: ["参考解析"],
@@ -301,10 +306,10 @@ export const initialQuestions: Question[] = [
       "可围绕 URL 解析、缓存、DNS、TCP/TLS、请求响应、HTML/CSS 解析、渲染树、布局、绘制与合成展开。",
     tags: ["浏览器", "综合"],
     mastery: 37,
-    status: "高危",
+    status: "high_risk",
     wrongCount: 3,
     correctStreak: 0,
-    difficulty: "困难",
+    difficulty: "hard",
   },
 ];
 
@@ -347,7 +352,7 @@ export const initialPlanDays: PlanDay[] = [
         title: "TCP 连接与释放",
         count: 16,
         minutes: 20,
-        kind: "高收益复习",
+        kind: "highYield",
         reason: "近期重点，完成后预计提升 3.2 分",
         done: false,
       },
@@ -357,7 +362,7 @@ export const initialPlanDays: PlanDay[] = [
         title: "进程与内存高危错题",
         count: 12,
         minutes: 15,
-        kind: "错题巩固",
+        kind: "mistakeReview",
         reason: "31 道题进入高危遗忘区",
         done: false,
       },
@@ -367,7 +372,7 @@ export const initialPlanDays: PlanDay[] = [
         title: "事件循环与 Hooks",
         count: 8,
         minutes: 10,
-        kind: "易混辨析",
+        kind: "confusable",
         reason: "检测到 3 组近似易混题",
         done: true,
       },

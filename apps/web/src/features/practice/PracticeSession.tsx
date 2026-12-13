@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -48,6 +49,7 @@ export function PracticeSession({
   initialSession,
   daily = false,
 }: PracticeSessionProps) {
+  const { t } = useTranslation();
   const [session, setSession] = useState<PracticeData | undefined>(
     initialSession,
   );
@@ -75,7 +77,7 @@ export function PracticeSession({
     (value: string) => {
       if (!question || submitted || busy) return;
       setAnswer((previous) => {
-        if (question.type !== "多选题") return [value];
+        if (question.type !== "multiple") return [value];
         return previous.includes(value)
           ? previous.filter((a) => a !== value)
           : [...previous, value];
@@ -86,7 +88,7 @@ export function PracticeSession({
   const save = useCallback(
     async (rating?: number) => {
       if (!session || !question || locked.current) return;
-      if (question.type === "简答题" && !rating) {
+      if (question.type === "essay" && !rating) {
         setRevealed(true);
         return;
       }
@@ -157,12 +159,11 @@ export function PracticeSession({
       const index = /^[a-z]$/i.test(event.key)
         ? event.key.toUpperCase().charCodeAt(0) - 65
         : Number(event.key) - 1;
-      const options =
-        question.type === "判断题" ? ["正确", "错误"] : question.options;
-      if (Number.isInteger(index) && index >= 0 && index < options.length)
+      const count = question.type === "truefalse" ? 2 : question.options.length;
+      if (Number.isInteger(index) && index >= 0 && index < count)
         choose(
-          question.type === "判断题"
-            ? options[index]
+          question.type === "truefalse"
+            ? (["T", "F"][index] as string)
             : String.fromCharCode(65 + index),
         );
     };
@@ -172,9 +173,10 @@ export function PracticeSession({
   if (!session)
     return (
       <div className="p-8">
-        {error || (questions.length ? "正在载入练习…" : "没有可练习的题目")}
+        {error ||
+          (questions.length ? t("practice.loading") : t("practice.empty"))}
         <Button variant="ghost" onClick={onExit}>
-          返回
+          {t("common.back")}
         </Button>
       </div>
     );
@@ -184,24 +186,32 @@ export function PracticeSession({
     return (
       <Card className="mx-auto max-w-3xl text-center">
         <CardContent className="space-y-6 p-10">
-          <h1 className="text-xl">本次练习已完成</h1>
+          <h1 className="text-xl">{t("practice.done")}</h1>
           <div className="flex justify-center">
             <ScoreRing
               value={Math.round((correct / session.questions.length) * 100)}
               size={148}
-              label="本次正确率"
+              label={t("practice.accuracy")}
             />
           </div>
           <p>
-            共 {values.length} 题 · 答对 {correct} 题 · 记录已保存
+            {t("practice.summary", {
+              total: values.length,
+              correct,
+            })}
           </p>
-          <Button onClick={onExit}>返回项目</Button>
+          <Button onClick={onExit}>{t("practice.backToProject")}</Button>
         </CardContent>
       </Card>
     );
-  const options =
-    question.type === "判断题" ? ["正确", "错误"] : question.options;
+  const isTF = question.type === "truefalse";
+  const optionLabels = isTF
+    ? [t("question.tf.true"), t("question.tf.false")]
+    : question.options;
+  const optionValues = isTF ? ["T", "F"] : question.options;
   const selected = result?.answer ?? answer;
+  const isBlank = question.type === "blank";
+  const typeKey = `question.type.${question.type}`;
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
@@ -209,14 +219,14 @@ export function PracticeSession({
           variant="outline"
           size="icon"
           onClick={onExit}
-          aria-label="保存并退出"
+          aria-label={t("practice.exit")}
         >
           <ArrowLeft />
         </Button>
         <div>
           <h1 className="text-sm font-semibold">{title}</h1>
           <p className="text-xs text-muted-foreground">
-            {subtitle ?? "已提交作答自动保存，可随时退出续练"}
+            {subtitle ?? t("practice.autoSaveHint")}
           </p>
         </div>
       </div>
@@ -224,22 +234,19 @@ export function PracticeSession({
       <Card>
         <CardContent className="space-y-6 p-6 md:p-8">
           <div className="flex items-center justify-between">
-            <Badge variant="secondary">{question.type}</Badge>
+            <Badge variant="secondary">{t(typeKey)}</Badge>
             <span className="text-xs text-muted-foreground">
-              {session.cursor + 1} / {session.questions.length} ·
-              字母/数字选择，Enter 确认
+              {session.cursor + 1} / {session.questions.length} ·{" "}
+              {t("practice.keyboardHint")}
             </span>
           </div>
           <div className="text-lg leading-8">
             <Markdown>{question.stem}</Markdown>
           </div>
-          {options.length > 0 && (
+          {optionLabels.length > 0 && (
             <div className="space-y-3">
-              {options.map((option, index) => {
-                const value =
-                  question.type === "判断题"
-                    ? option
-                    : String.fromCharCode(65 + index);
+              {optionLabels.map((label, index) => {
+                const value = optionValues[index]!;
                 return (
                   <button
                     key={index}
@@ -253,18 +260,20 @@ export function PracticeSession({
                         "ring-2 ring-primary/40",
                     )}
                   >
-                    <span>{String.fromCharCode(65 + index)}.</span>
-                    <Markdown>{option}</Markdown>
+                    <span>
+                      {isTF ? "" : `${String.fromCharCode(65 + index)}.`}
+                    </span>
+                    {isTF ? label : <Markdown>{label}</Markdown>}
                   </button>
                 );
               })}
             </div>
           )}
-          {options.length === 0 && question.type === "填空题" && (
+          {optionLabels.length === 0 && isBlank && (
             <div className="space-y-3">
               {question.answer.map((_, index) => (
                 <label key={index} className="block text-xs">
-                  第 {index + 1} 空
+                  {t("practice.blankIndex", { n: index + 1 })}
                   <input
                     disabled={submitted || busy}
                     value={selected[index] ?? ""}
@@ -281,53 +290,60 @@ export function PracticeSession({
               ))}
             </div>
           )}
-          {options.length === 0 && question.type !== "填空题" && (
+          {optionLabels.length === 0 && !isBlank && (
             <textarea
-              aria-label="简答作答"
+              aria-label={t("practice.essayAria")}
               disabled={submitted || busy}
               value={selected[0] ?? ""}
               onChange={(e) => setAnswer([e.target.value])}
-              placeholder="写下答案，再对照参考答案自评"
+              placeholder={t("practice.essayPlaceholder")}
               className="min-h-36 w-full rounded-xl border bg-transparent p-4 text-sm"
             />
           )}
           {submitted && (
             <div className="space-y-3 rounded-xl bg-muted/50 p-5">
               <h2 className="text-sm font-semibold">
-                {result && (result.correct ? "回答正确" : "还需巩固")}
-                {!result && "请对照参考答案自评"}
+                {result &&
+                  (result.correct
+                    ? t("practice.correct")
+                    : t("practice.needsWork"))}
+                {!result && t("practice.selfRate")}
               </h2>
               {question.answer.map((a, i) => (
                 <div key={i} className="text-sm">
                   <span>
-                    {question.type === "填空题"
-                      ? `第 ${i + 1} 空：${result?.blanks[i] ? "✓" : "×"} `
-                      : "参考答案："}
+                    {question.type === "blank"
+                      ? `${t("practice.blankIndex", { n: i + 1 })}：${result?.blanks[i] ? "✓" : "×"} `
+                      : t("practice.referenceAnswer")}
                   </span>
                   <Markdown>{a}</Markdown>
                 </div>
               ))}
-              <Markdown>{question.explanation || "暂无解析"}</Markdown>
+              <Markdown>
+                {question.explanation || t("practice.noExplanation")}
+              </Markdown>
               <a
                 className="text-xs underline"
                 target="_blank"
                 rel="noopener noreferrer"
                 href={`/assistant?question=${encodeURIComponent(question.id)}`}
               >
-                向 AI 追问或生成解析
+                {t("practice.askAi")}
               </a>
-              {question.type === "简答题" && !result && (
+              {question.type === "essay" && !result && (
                 <div className="flex flex-wrap gap-2">
-                  {["忘记", "困难", "良好", "轻松"].map((label, i) => (
-                    <Button
-                      key={label}
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void save(i + 1)}
-                    >
-                      {i + 1} · {label}
-                    </Button>
-                  ))}
+                  {(["forgot", "hard", "good", "easy"] as const).map(
+                    (key, i) => (
+                      <Button
+                        key={key}
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void save(i + 1)}
+                      >
+                        {i + 1} · {t(`practice.rating.${key}`)}
+                      </Button>
+                    ),
+                  )}
                 </div>
               )}
             </div>
@@ -341,8 +357,8 @@ export function PracticeSession({
             {result ? (
               <Button disabled={busy} onClick={() => void next()}>
                 {session.cursor === session.questions.length - 1
-                  ? "完成练习"
-                  : "下一题"}
+                  ? t("practice.finish")
+                  : t("practice.next")}
                 <ArrowRight />
               </Button>
             ) : (
@@ -350,13 +366,13 @@ export function PracticeSession({
                 <Button
                   disabled={
                     busy ||
-                    (question.type === "填空题"
+                    (question.type === "blank"
                       ? question.answer.some((_, i) => !answer[i]?.trim())
                       : !answer[0]?.trim())
                   }
                   onClick={() => void save()}
                 >
-                  确认答案
+                  {t("practice.confirmAnswer")}
                 </Button>
               )
             )}
@@ -364,7 +380,7 @@ export function PracticeSession({
         </CardContent>
       </Card>
       <p className="text-center text-xs text-muted-foreground">
-        已作答 {values.length} 题 · 答对 {correct} 题 · 提交与进度均保存在服务器
+        {t("practice.progress", { done: values.length, correct })}
       </p>
     </div>
   );

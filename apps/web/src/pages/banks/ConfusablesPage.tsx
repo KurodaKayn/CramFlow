@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Play } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { PracticeSession } from "@/features/practice";
@@ -62,6 +63,7 @@ function Diff({ a, b }: { a: string; b: string }) {
   );
 }
 export function ConfusablesPage() {
+  const { t } = useTranslation();
   const { bankId } = useParams();
   const { questions, loadProjects } = useAppStore();
   const groups = useMemo(
@@ -73,8 +75,8 @@ export function ConfusablesPage() {
     return (
       <PracticeSession
         questions={active}
-        title="易混辨析"
-        subtitle="对比练习"
+        title={t("banks.confusables.title")}
+        subtitle={t("banks.confusables.subtitle")}
         onExit={() => {
           set([]);
           void loadProjects();
@@ -85,8 +87,8 @@ export function ConfusablesPage() {
     <section className="text-sm">
       <p className="text-muted-foreground py-3">
         {groups.length
-          ? `${groups.length} 组候选`
-          : "暂无共享标签或题干片段的题组"}
+          ? t("banks.confusables.groups", { n: groups.length })
+          : t("banks.confusables.empty")}
       </p>
       {groups.map((group) => (
         <article className="border-t py-5" key={group[1].id}>
@@ -105,13 +107,17 @@ export function ConfusablesPage() {
           </div>
           <div className="mt-4 flex items-start gap-3">
             <details className="flex-1">
-              <summary className="cursor-pointer">对照答案与解析</summary>
+              <summary className="cursor-pointer">
+                {t("banks.confusables.summary")}
+              </summary>
               {group.map((q, i) => (
                 <p key={q.id} className="mt-3">
                   {i + 1}.{" "}
                   <Diff
-                    a={q.answer.join("、")}
-                    b={group[1 - i].answer.join("、")}
+                    a={q.answer.join(t("banks.confusables.answerSeparator"))}
+                    b={group[1 - i].answer.join(
+                      t("banks.confusables.answerSeparator"),
+                    )}
                   />{" "}
                   · {q.explanation}
                 </p>
@@ -119,7 +125,7 @@ export function ConfusablesPage() {
             </details>
             <Button onClick={() => set(group)}>
               <Play />
-              对比练习
+              {t("banks.confusables.compare")}
             </Button>
           </div>
         </article>

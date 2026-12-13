@@ -42,10 +42,10 @@ test("AI 配置不回显密钥并将模型 JSON 解析为题目", async () => {
             message: {
               content: JSON.stringify([
                 {
-                  type: "判断题",
+                  type: "truefalse",
                   stem: "1+1=2？",
-                  options: ["正确", "错误"],
-                  answer: ["正确"],
+                  options: ["T", "F"],
+                  answer: ["T"],
                 },
               ]),
             },

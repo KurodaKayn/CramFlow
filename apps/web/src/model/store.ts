@@ -33,6 +33,7 @@ import { create } from "zustand";
 import { type Bank, type PlanDay, type Question } from "@/model/mock-data";
 
 import { api } from "@/lib/api";
+import { applyLanguage, currentLanguage, type Language } from "@/lib/i18n";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -47,6 +48,7 @@ interface AppState {
   };
   configure: (change: Partial<AppState["practice"]>) => void;
   theme: ThemeMode;
+  language: Language;
   fontScale: number;
   reduceMotion: boolean;
   wrongThreshold: number;
@@ -68,6 +70,7 @@ interface AppState {
   ) => Promise<{ imported: number; skipped: number }>;
   setPlanDays: (days: PlanDay[]) => void;
   setTheme: (theme: ThemeMode) => void;
+  setLanguage: (language: Language) => void;
   setFontScale: (scale: number) => void;
   setReduceMotion: (reduce: boolean) => void;
   setWrongThreshold: (threshold: number) => Promise<void>;
@@ -124,6 +127,7 @@ export const useAppStore = create<AppState>((set) => ({
     });
   },
   theme: "light",
+  language: currentLanguage(),
   fontScale: 100,
   reduceMotion: false,
   wrongThreshold: 2,
@@ -175,6 +179,10 @@ export const useAppStore = create<AppState>((set) => ({
   setTheme: (theme) => {
     localStorage.setItem(`theme:${useAppStore.getState().owner}`, theme);
     set({ theme });
+  },
+  setLanguage: (language) => {
+    applyLanguage(language);
+    set({ language });
   },
   setFontScale: (fontScale) => {
     localStorage.setItem(

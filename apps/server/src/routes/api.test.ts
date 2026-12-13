@@ -43,7 +43,7 @@ test("optional exam dates reject nonexistent calendar days", () => {
 
 test("导入 JSON/CSV 校验与精确去重", () => {
   const q = {
-    type: "单选题",
+    type: "single",
     stem: "题目",
     options: ["甲", "乙"],
     answer: ["A"],
@@ -60,7 +60,7 @@ test("导入 JSON/CSV 校验与精确去重", () => {
       .duplicate,
     true,
   );
-  const csv = 'type,stem,options,answer\n单选题,"含逗号,换行\n题干",甲|乙,A';
+  const csv = 'type,stem,options,answer\nsingle,"含逗号,换行\n题干",甲|乙,A';
   assert.equal(
     previewQuestions(csv, "csv")[0].question?.stem,
     "含逗号,换行\n题干",
@@ -179,16 +179,16 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
       200,
     );
     const samples = [
-      { type: "单选题", stem: "单选", options: ["甲", "乙"], answer: ["A"] },
+      { type: "single", stem: "单选", options: ["甲", "乙"], answer: ["A"] },
       {
-        type: "多选题",
+        type: "multiple",
         stem: "多选",
         options: ["甲", "乙", "丙"],
         answer: ["A", "C"],
       },
-      { type: "判断题", stem: "判断", options: [], answer: ["正确"] },
-      { type: "填空题", stem: "填空", options: [], answer: ["甲", "乙"] },
-      { type: "简答题", stem: "简答", options: [], answer: ["参考，完整答案"] },
+      { type: "truefalse", stem: "判断", options: [], answer: ["T"] },
+      { type: "blank", stem: "填空", options: [], answer: ["甲", "乙"] },
+      { type: "essay", stem: "简答", options: [], answer: ["参考，完整答案"] },
     ];
     const imported = await call(
       `/projects/${project.id}/questions`,
@@ -327,7 +327,7 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
       const input = {
         questionId: q.id,
         answer: q.answer,
-        rating: q.type === "简答题" ? 3 : undefined,
+        rating: q.type === "essay" ? 3 : undefined,
       };
       const first = await (
         await call(`/practice/${practice.id}/answer`, "POST", input, cookieA)
@@ -375,7 +375,7 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
         .status,
       400,
     );
-    const q = practice.questions.find((item) => item.type === "单选题")!;
+    const q = practice.questions.find((item) => item.type === "single")!;
     for (const [answer, inMistakes, wrongCount, correctStreak] of [
       [[], true, 1, 0],
       [q.answer, true, 1, 1],

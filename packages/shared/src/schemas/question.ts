@@ -1,30 +1,112 @@
 import { z } from "zod";
 
-export const questionTypes = ["单选题", "多选题", "判断题", "填空题", "简答题"] as const;
-export const questionSchema = z.object({
-  type: z.enum(questionTypes),
-  stem: z.string().trim().min(1).max(20000),
-  options: z.array(z.string().trim().min(1).max(10000)).max(26).default([]),
-  answer: z.array(z.string().trim().min(1).max(20000)).min(1).max(100),
-  explanation: z.string().max(50000).default(""),
-  tags: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
-  difficulty: z.enum(["简单", "中等", "困难"]).default("中等"),
-}).superRefine((q, ctx) => {
-  const issue = (message: string) => ctx.addIssue({ code: "custom", message });
-  if (q.type === "单选题" || q.type === "多选题") {
-    if (q.options.length < 2) issue("选择题至少需要两个选项");
-    if (q.type === "单选题" && q.answer.length !== 1) issue("单选题只能有一个答案");
-    if (q.type === "多选题" && q.answer.length < 2) issue("多选题至少有两个答案");
-    if (q.answer.some((a) => !/^[A-Z]$/.test(a) || a.charCodeAt(0) - 65 >= q.options.length)) issue("答案必须为有效选项字母");
-    if (new Set(q.answer).size !== q.answer.length) issue("答案不能重复");
-  } else if (q.type === "判断题") {
-    if (q.answer.length !== 1 || !["正确", "错误"].includes(q.answer[0])) issue("判断题答案为正确或错误");
-    if (q.options.length && JSON.stringify(q.options) !== JSON.stringify(["正确", "错误"])) issue("判断题选项需为正确、错误");
-  } else if (q.options.length) issue("填空与简答题不设置选项");
-  if (q.type === "简答题" && q.answer.length !== 1) issue("简答题使用一个完整参考答案");
-});
+/** Canonical question type identifiers used everywhere (DB, API, import/export). */
+export const questionTypes = [
+  "single",
+  "multiple",
+  "truefalse",
+  "blank",
+  "essay",
+] as const;
+export type QuestionType = (typeof questionTypes)[number];
+
+/** Canonical difficulty levels. */
+export const difficulties = ["easy", "medium", "hard"] as const;
+export type Difficulty = (typeof difficulties)[number];
+
+/**
+ * Human-readable labels for display. These are i18n keys — the UI layer
+ * (react-i18next) resolves them per locale. Kept here so both front and
+ * back end agree on the canonical type values and the label key namespace.
+ */
+export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+  single: "question.type.single",
+  multiple: "question.type.multiple",
+  truefalse: "question.type.truefalse",
+  blank: "question.type.blank",
+  essay: "question.type.essay",
+};
+
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  easy: "question.difficulty.easy",
+  medium: "question.difficulty.medium",
+  hard: "question.difficulty.hard",
+};
+
+export const questionSchema = z
+  .object({
+    type: z.enum(questionTypes),
+    stem: z.string().trim().min(1).max(20000),
+    options: z.array(z.string().trim().min(1).max(10000)).max(26).default([]),
+    answer: z.array(z.string().trim().min(1).max(20000)).min(1).max(100),
+    explanation: z.string().max(50000).default(""),
+    tags: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
+    difficulty: z.enum(difficulties).default("medium"),
+  })
+  .superRefine((q, ctx) => {
+    const issue = (code: string, message: string) =>
+      ctx.addIssue({ code: "custom", params: { i18n: code }, message });
+    if (q.type === "single" || q.type === "multiple") {
+      if (q.options.length < 2)
+        issue(
+          "validation.choice.need_options",
+          "choice questions need at least two options",
+        );
+      if (q.type === "single" && q.answer.length !== 1)
+        issue(
+          "validation.single.one_answer",
+          "single choice accepts exactly one answer",
+        );
+      if (q.type === "multiple" && q.answer.length < 2)
+        issue(
+          "validation.multiple.at_least_two",
+          "multiple choice needs at least two answers",
+        );
+      if (
+        q.answer.some(
+          (a) => !/^[A-Z]$/.test(a) || a.charCodeAt(0) - 65 >= q.options.length,
+        )
+      )
+        issue(
+          "validation.choice.invalid_letter",
+          "answer must be a valid option letter",
+        );
+      if (new Set(q.answer).size !== q.answer.length)
+        issue("validation.choice.duplicate", "answers must not repeat");
+    } else if (q.type === "truefalse") {
+      if (q.answer.length !== 1 || !["T", "F"].includes(q.answer[0]))
+        issue(
+          "validation.truefalse.T_or_F",
+          "true/false answer must be T or F",
+        );
+      if (
+        q.options.length &&
+        JSON.stringify(q.options) !== JSON.stringify(["T", "F"])
+      )
+        issue(
+          "validation.truefalse.options",
+          "true/false options must be T and F",
+        );
+    } else if (q.options.length) {
+      issue(
+        "validation.no_options",
+        "blank and essay questions take no options",
+      );
+    }
+    if (q.type === "essay" && q.answer.length !== 1)
+      issue(
+        "validation.essay.one_answer",
+        "essay questions take a single reference answer",
+      );
+  });
+
 export type QuestionInput = z.infer<typeof questionSchema>;
-export type QuestionType = QuestionInput["type"];
+
 export function questionIdentity(q: QuestionInput) {
-  return JSON.stringify([q.type, q.stem, q.options, q.type === "多选题" ? [...q.answer].sort() : q.answer]);
+  return JSON.stringify([
+    q.type,
+    q.stem,
+    q.options,
+    q.type === "multiple" ? [...q.answer].sort() : q.answer,
+  ]);
 }

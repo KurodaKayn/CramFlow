@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
+import { extract } from "@/lib/extract";
 import { useNavigate, useParams } from "react-router-dom";
 import { previewQuestions, type ImportPreview } from "@cramflow/shared";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export function ImportPage() {
     skipped: number;
   } | null>(null);
   const [configs, setConfigs] = useState<Model[]>([]);
+  const [extracting, setExtracting] = useState(false);
   const [aiConfigId, setAiConfigId] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const previewVersion = useRef(0);
@@ -169,7 +171,7 @@ export function ImportPage() {
             </select>
             <Button
               variant="outline"
-              disabled={!aiConfigId || aiBusy}
+              disabled={!aiConfigId || aiBusy || extracting}
               onClick={() => void convertWithAi()}
             >
               {aiBusy ? "AI 转换中…" : "AI 转换并预览"}
@@ -188,11 +190,12 @@ export function ImportPage() {
             </select>
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs">
               <Upload className="size-4" />
-              选择文件
+              {extracting ? "提取中…" : "JSON、CSV、PDF、DOCX、XLSX 首表或截图"}
               <input
                 type="file"
                 className="sr-only"
-                accept=".json,.csv"
+                disabled={extracting || aiBusy}
+                accept=".json,.csv,.pdf,.docx,.xlsx,image/*"
                 onChange={async (e) => {
                   previewVersion.current++;
                   const file = e.target.files?.[0];
@@ -202,13 +205,22 @@ export function ImportPage() {
                     return;
                   }
                   try {
-                    setText(await file.text());
+                    setExtracting(true);
+                    e.target.value = "";
+                    const version = previewVersion.current;
+                    const extracted = await extract(file);
+                    if (version !== previewVersion.current) return;
+                    if (!extracted.trim())
+                      throw new Error("没有可提取的文字，请使用截图识别");
+                    setText(extracted);
                     setFormat(
-                      file.name.toLowerCase().endsWith(".csv") ? "csv" : "json",
+                      /\.(csv|xlsx)$/i.test(file.name) ? "csv" : "json",
                     );
                     setError("");
-                  } catch {
-                    setError("文件读取失败");
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setExtracting(false);
                   }
                 }}
               />

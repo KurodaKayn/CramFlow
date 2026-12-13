@@ -256,6 +256,55 @@ test("logout clears the previous owner's snapshot and queue", async () => {
   expect(useAppStore.getState().owner).toBe("");
 });
 
+test("startup does not fetch every question", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  const paths: string[] = [];
+  mockedApi.mockImplementation(async (path: string) => {
+    paths.push(path);
+    if (path === "/projects") return [bank];
+    if (path === "/activity") return [];
+    return { wrongThreshold: 2 };
+  });
+
+  await useAppStore.getState().loadProjects("user-a");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+
+  expect(paths).not.toContain("/questions");
+  expect(useAppStore.getState().questions).toHaveLength(1);
+});
+
+test("loadQuestions merges pending edits and caches the result", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  mockedApi.mockRejectedValue(new Error("offline"));
+  await useAppStore.getState().loadProjects("user-a");
+  await useAppStore.getState().updateQuestion("q-1", { stem: "本地新题干" });
+
+  const extra = { ...question, id: "q-2", stem: "服务端新增题目" };
+  mockedApi.mockImplementation(async () => [
+    { ...question, stem: "服务端旧题干" },
+    extra,
+  ]);
+
+  await useAppStore.getState().loadQuestions();
+
+  const byId = new Map(
+    useAppStore.getState().questions.map((item) => [item.id, item]),
+  );
+  expect(byId.get("q-1")?.stem).toBe("本地新题干");
+  expect(byId.get("q-2")?.stem).toBe("服务端新增题目");
+  expect((await localDb.read("user-a"))?.questions).toHaveLength(2);
+});
+
 test("a confirmed question import replaces the stale snapshot", async () => {
   await localDb.write("user-a", {
     banks: [bank],

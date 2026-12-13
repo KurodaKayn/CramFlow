@@ -226,6 +226,19 @@ export function localStore(database: CramFlowDatabase = db) {
       });
     },
 
+    // 题目按需加载，单独整表替换，不做首屏快照的一部分
+    async replaceQuestions(
+      owner: string,
+      questions: Question[],
+    ): Promise<void> {
+      await database.transaction("rw", database.questions, async () => {
+        await database.questions.where("owner").equals(owner).delete();
+        await database.questions.bulkAdd(
+          questions.map((question) => ({ ...question, owner })),
+        );
+      });
+    },
+
     async clear(owner: string): Promise<void> {
       await database.transaction(
         "rw",

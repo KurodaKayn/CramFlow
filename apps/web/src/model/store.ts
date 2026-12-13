@@ -62,6 +62,7 @@ interface AppState {
   moves: Record<string, string>;
   move: (moves: Record<string, string>) => void;
   loadProjects: (owner?: string) => Promise<void>;
+  loadQuestions: () => Promise<void>;
   addBank: (bank: Bank) => Promise<void>;
   updateBank: (id: string, patch: Partial<Bank>) => Promise<void>;
   deleteBank: (id: string) => Promise<void>;
@@ -127,15 +128,22 @@ function mergeEntities<T extends { id: string }>(
 }
 
 // 服务端拉取成功后写回本地快照，下次启动即可直接渲染
-async function refreshFromServer(owner: string, throwOnError: boolean) {
+async function refreshFromServer(
+  owner: string,
+  throwOnError: boolean,
+  options: { questions?: boolean } = {},
+) {
   const epoch = mutationEpoch;
   try {
-    const [activity, banks, questions, preferences] = await Promise.all([
+    const [activity, banks, preferences] = await Promise.all([
       api<Activity[]>("/activity"),
       api<Bank[]>("/projects"),
-      api<Question[]>("/questions"),
       api<{ wrongThreshold: number }>("/preferences"),
     ]);
+    // 题目按需加载：没有显式请求就不拉全量，沿用本地已缓存的部分
+    const questions = options.questions
+      ? await api<Question[]>("/questions")
+      : undefined;
     // 活动记录从不入队，无论队列状态如何都应该更新
     await localDb.replaceActivity(owner, activity);
     if (epoch !== mutationEpoch) {
@@ -157,7 +165,9 @@ async function refreshFromServer(owner: string, throwOnError: boolean) {
     const local = useAppStore.getState();
     const merged = {
       banks: mergeEntities(banks, local.banks, bankOps),
-      questions: mergeEntities(questions, local.questions, questionOps),
+      questions: questions
+        ? mergeEntities(questions, local.questions, questionOps)
+        : local.questions,
       activity,
       wrongThreshold: thresholdPending
         ? local.wrongThreshold
@@ -247,6 +257,20 @@ export const useAppStore = create<AppState>((set) => ({
     void refreshFromServer(owner, false);
     void flushPending(owner);
   },
+  // 题目只在需要内容的页面（今日练习、题目管理、规划等）按需拉取
+  loadQuestions: async () => {
+    const owner = requireOwner(useAppStore.getState().owner);
+    const server = await api<Question[]>("/questions");
+    const pending = await localDb.pendingMutations(owner);
+    const ops = new Map<string, EntityOp>(
+      pending
+        .filter((mutation) => mutation.entity === "question")
+        .map((mutation) => [mutation.entityId, mutation.op]),
+    );
+    const merged = mergeEntities(server, useAppStore.getState().questions, ops);
+    await localDb.replaceQuestions(owner, merged);
+    useAppStore.setState({ questions: merged });
+  },
   theme: "light",
   language: currentLanguage(),
   fontScale: 100,
@@ -289,7 +313,7 @@ export const useAppStore = create<AppState>((set) => ({
     );
     if (!result.imported) throw new Error("项目内已有完全相同的题目");
     // 服务端已确认写入，直接取最新列表，不能被旧快照或队列守卫挡回去
-    await refreshFromServer(owner, true);
+    await refreshFromServer(owner, true, { questions: true });
   },
   updateQuestion: async (id, patch) => {
     const state = useAppStore.getState();
@@ -317,7 +341,7 @@ export const useAppStore = create<AppState>((set) => ({
       "POST",
       questions,
     );
-    await refreshFromServer(owner, true);
+    await refreshFromServer(owner, true, { questions: true });
     return result;
   },
   setPlanDays: (planDays) => set({ planDays }),

@@ -17,7 +17,7 @@ export const useAuthStore = create<{
   load: async () => {
     try {
       const { user } = await api<{ user: User }>("/auth/me");
-      await useAppStore.getState().loadProjects();
+      await useAppStore.getState().loadProjects(user.id);
       set({ user, ready: true, error: "" });
     } catch (error) {
       set({ user: null, ready: true, error: (error as Error).message });
@@ -25,7 +25,7 @@ export const useAuthStore = create<{
   },
   login: async (mode, input) => {
     const { user } = await api<{ user: User }>(`/auth/${mode}`, "POST", input);
-    await useAppStore.getState().loadProjects();
+    await useAppStore.getState().loadProjects(user.id);
     set({ user, ready: true, error: "" });
   },
   logout: async () => {

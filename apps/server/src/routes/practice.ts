@@ -12,6 +12,18 @@ export function mountPractice(
   workspace: WorkspaceRepository,
 ) {
   const service = practiceService(repo, questions, workspace);
+  api.get("/activity", async (c) =>
+    c.json(
+      (await repo.list(c.get("user").id)).flatMap((s) =>
+        Object.entries(s.results).map(([id, { at, rating, correct }]) => ({
+          id,
+          at,
+          rating,
+          correct,
+        })),
+      ),
+    ),
+  );
   api.get("/practice", async (c) => c.json(await repo.list(c.get("user").id)));
   api.post("/practice", async (c) =>
     c.json(await service.start(c.get("user").id, await c.req.json()), 201),

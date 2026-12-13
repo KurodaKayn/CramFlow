@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader, ProgressBar } from "@/components/shared";
-import { useAppStore } from "@/model/store";
+import { useAppStore, usePlan } from "@/model/store";
 import type { Bank } from "@/model/mock-data";
 
 function ProjectGoal({ bank }: { bank: Bank }) {
@@ -96,6 +96,112 @@ function ProjectGoal({ bank }: { bank: Bank }) {
   );
 }
 
+function Week() {
+  const { questions, banks, dailyMinutes, setDailyMinutes, moves, move } =
+    useAppStore();
+  const [span, setSpan] = useState(7);
+  const days = usePlan(span + 1);
+  const week = days.slice(0, 7);
+  const stems = new Map(questions.map((q) => [q.id, q.stem]));
+  return (
+    <section className="mb-6 border-y py-5 text-xs">
+      <div className="flex flex-wrap gap-4 items-center">
+        <strong>未来七天</strong>
+        <label>
+          每日 {dailyMinutes} 分钟{" "}
+          <input
+            type="range"
+            className="align-middle"
+            min={15}
+            max={120}
+            step={5}
+            value={dailyMinutes}
+            onChange={(e) => setDailyMinutes(+e.target.value)}
+          />
+        </label>
+        <Button variant="ghost" size="sm" onClick={() => move({})}>
+          清除手动安排
+        </Button>
+      </div>
+      <p className="my-3 text-muted-foreground">
+        每题估算 90 秒，按评分「良好」模拟。手动指定首次练习日，超出预算顺延。
+      </p>
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 divide-x border-y">
+        {week.map((d) => (
+          <div
+            className="min-w-0 p-2"
+            key={d.day}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const id = e.dataTransfer.getData("text/plain");
+              if (stems.has(id)) move({ ...moves, [id]: d.day });
+            }}
+          >
+            <strong>
+              {d.day.slice(5)} · {d.queue.length} 题
+            </strong>
+            <div className="h-48 overflow-auto">
+              {d.queue.map((q) => (
+                <div
+                  className="mt-2 cursor-grab bg-muted p-2"
+                  draggable
+                  onDragStart={(e) =>
+                    e.dataTransfer.setData("text/plain", q.id)
+                  }
+                  key={q.id}
+                >
+                  <p className="truncate" title={stems.get(q.id)}>
+                    {stems.get(q.id)}
+                  </p>
+                  <select
+                    aria-label="首次安排日期"
+                    className="mt-1 w-full text-muted-foreground"
+                    value={moves[q.id] ?? ""}
+                    onChange={(e) => move({ ...moves, [q.id]: e.target.value })}
+                  >
+                    <option value="">自动</option>
+                    {week.map((w) => (
+                      <option key={w.day} value={w.day}>
+                        {w.day.slice(5)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex gap-4 flex-wrap items-center">
+        <select
+          aria-label="模拟天数"
+          value={span}
+          onChange={(e) => setSpan(+e.target.value)}
+        >
+          {[7, 30, 90].map((n) => (
+            <option key={n} value={n}>
+              模拟 {n} 天
+            </option>
+          ))}
+        </select>
+        {banks.map((b, i) => {
+          const stop = days.find((d) => d.day === b.examDate) ?? days[span];
+          return (
+            <span key={b.id}>
+              {b.name} · {stop.day}{" "}
+              {stop.day === b.examDate ? "考期" : "目标时点"}预测{" "}
+              {stop.projects[i].score} 分
+            </span>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-muted-foreground">
+        目标时点为考日，未设或已过考期时取模拟结束后第七天。
+      </p>
+    </section>
+  );
+}
 export function PlanPage() {
   const banks = useAppStore((state) => state.banks);
   const navigate = useNavigate();
@@ -111,6 +217,7 @@ export function PlanPage() {
           </Button>
         }
       />
+      {banks.length > 0 && <Week />}
       {banks.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="py-16 text-center">

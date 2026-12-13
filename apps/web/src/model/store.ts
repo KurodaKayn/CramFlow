@@ -1,3 +1,34 @@
+import { useMemo, useState, useEffect } from "react";
+import { plan, type Activity, dateKey } from "./planning";
+export function usePlan(days = 1) {
+  const { banks, questions, activity, dailyMinutes, moves } = useAppStore();
+  const [day, setDay] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = new Date();
+      if (dateKey(now) !== dateKey(day)) setDay(now);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [day]);
+  return useMemo(
+    () =>
+      plan(
+        banks,
+        questions,
+        activity,
+        dailyMinutes,
+        moves,
+        days,
+        new Date(
+          activity.reduce(
+            (t, r) => Math.max(t, Date.parse(r.at)),
+            day.getTime(),
+          ),
+        ),
+      ),
+    [banks, questions, activity, dailyMinutes, moves, days, day],
+  );
+}
 import { create } from "zustand";
 import { type Bank, type PlanDay, type Question } from "@/model/mock-data";
 
@@ -15,7 +46,11 @@ interface AppState {
   wrongThreshold: number;
   dailyMinutes: number;
   targetScore: number;
-  loadProjects: () => Promise<void>;
+  owner: string;
+  activity: Activity[];
+  moves: Record<string, string>;
+  move: (moves: Record<string, string>) => void;
+  loadProjects: (owner?: string) => Promise<void>;
   addBank: (bank: Bank) => Promise<void>;
   updateBank: (id: string, patch: Partial<Bank>) => Promise<void>;
   deleteBank: (id: string) => Promise<void>;
@@ -38,13 +73,28 @@ export const useAppStore = create<AppState>((set) => ({
   banks: [],
   questions: [],
   planDays: [],
-  loadProjects: async () => {
-    const [banks, questions, preferences] = await Promise.all([
+  owner: "",
+  activity: [],
+  moves: {},
+  move: (moves) => {
+    localStorage.setItem(
+      `moves:${useAppStore.getState().owner}`,
+      JSON.stringify(moves),
+    );
+    set({ moves });
+  },
+  loadProjects: async (owner = useAppStore.getState().owner) => {
+    const [activity, banks, questions, preferences] = await Promise.all([
+      api<Activity[]>("/activity"),
       api<Bank[]>("/projects"),
       api<Question[]>("/questions"),
       api<{ wrongThreshold: number }>("/preferences"),
     ]);
     set({
+      owner,
+      activity,
+      moves: JSON.parse(localStorage.getItem(`moves:${owner}`) ?? "{}"),
+      dailyMinutes: Number(localStorage.getItem(`minutes:${owner}`)) || 45,
       banks,
       questions,
       wrongThreshold: preferences.wrongThreshold,
@@ -107,6 +157,12 @@ export const useAppStore = create<AppState>((set) => ({
     await api("/preferences", "PATCH", { wrongThreshold });
     await useAppStore.getState().loadProjects();
   },
-  setDailyMinutes: (dailyMinutes) => set({ dailyMinutes }),
+  setDailyMinutes: (dailyMinutes) => {
+    localStorage.setItem(
+      `minutes:${useAppStore.getState().owner}`,
+      String(dailyMinutes),
+    );
+    set({ dailyMinutes });
+  },
   setTargetScore: (targetScore) => set({ targetScore }),
 }));

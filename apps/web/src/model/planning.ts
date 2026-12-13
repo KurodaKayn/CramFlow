@@ -72,7 +72,14 @@ export function plan(
             bankId: q.bankId,
             isNew: !q.card,
             gain,
-            priority: (moves[q.id] === day ? 10 : 0) + gain * weight,
+            priority:
+              (moves[q.id] &&
+              !histories
+                .get(q.id)
+                ?.some((r) => dateKey(new Date(r.at)) >= moves[q.id])
+                ? 10
+                : 0) +
+              gain * weight,
           };
         });
       return {

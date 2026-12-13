@@ -5,6 +5,8 @@ import logoLight from "@/assets/cramflow-logo.svg";
 import logoDark from "@/assets/cramflow-logo-dark.svg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
+import { questionSchema } from "@cramflow/shared";
 import { useAuthStore } from "@/model/auth";
 
 function Logo({ className = "h-14 w-14" }: { className?: string }) {
@@ -27,6 +29,77 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  async function demo() {
+    setLoading(true);
+    setError("");
+    try {
+      const credentials = {
+        email: `demo-${crypto.randomUUID()}@example.invalid`,
+        password: crypto.randomUUID(),
+        name: "体验用户",
+      };
+      await api("/auth/register", "POST", credentials);
+      const demoQuestions = [
+        {
+          type: "单选题",
+          stem: "HTTP 资源未找到通常对应哪个状态码？",
+          options: ["404", "200"],
+          answer: ["A"],
+          explanation: "404 Not Found，见 §15.5.5。",
+        },
+        {
+          type: "多选题",
+          stem: "哪些状态码属于成功响应？",
+          options: ["200", "204", "404"],
+          answer: ["A", "B"],
+          explanation: "2xx 为成功响应，见 §15.3。",
+        },
+        {
+          type: "判断题",
+          stem: "HTTP 204 响应可以包含消息内容。",
+          answer: ["错误"],
+          explanation: "204 No Content 不包含内容，见 §15.3.5。",
+        },
+        {
+          type: "填空题",
+          stem: "HTTP OK 的状态码是 ____。",
+          answer: ["200"],
+          explanation: "见 §15.3.1。",
+        },
+        {
+          type: "简答题",
+          stem: "HTTP 401 与 403 有何区别？",
+          answer: [
+            "401 表示缺少有效认证凭据，403 表示服务器理解请求但拒绝执行。",
+          ],
+          explanation: "见 §15.5.2 与 §15.5.4。",
+        },
+      ].map((q) =>
+        questionSchema.parse({
+          options: [],
+          tags: ["HTTP"],
+          difficulty: "简单",
+          ...q,
+          explanation: q.explanation + " 来源：RFC 9110",
+        }),
+      );
+      const id = (
+        await api<{ id: string }>("/projects", "POST", {
+          name: "HTTP 状态码",
+          description:
+            "原创练习 · https://www.rfc-editor.org/rfc/rfc9110#section-15",
+        })
+      ).id;
+      await api(`/projects/${id}/questions`, "POST", demoQuestions);
+      await useAuthStore.getState().load();
+      if (!useAuthStore.getState().user) throw new Error("体验空间加载失败");
+      navigate("/today");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
   let submitLabel = "登录";
   if (isRegister) submitLabel = "创建账号";
   if (loading) submitLabel = isRegister ? "正在创建…" : "正在登录…";
@@ -144,6 +217,16 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             {submitLabel}
           </Button>
         </form>
+        {!isRegister && (
+          <Button
+            className="mt-3 w-full"
+            variant="outline"
+            disabled={loading}
+            onClick={demo}
+          >
+            体验示例题库（退出后无法找回）
+          </Button>
+        )}
 
         <p className="mt-7 text-center text-sm text-muted-foreground">
           {isRegister ? (

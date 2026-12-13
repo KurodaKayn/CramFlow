@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api } from "@/lib/api";
+import { queryClient } from "@/lib/query-client";
 import { useAppStore } from "@/model/store";
 
 type User = { id: string; name: string; email: string };
@@ -30,7 +31,15 @@ export const useAuthStore = create<{
   },
   logout: async () => {
     await api("/auth/logout", "POST", {});
-    useAppStore.setState({ banks: [], questions: [], planDays: [] });
+    useAppStore.setState({
+      owner: "",
+      banks: [],
+      questions: [],
+      activity: [],
+      planDays: [],
+      pendingSync: 0,
+    });
+    queryClient.clear();
     set({ user: null, ready: true });
   },
 }));

@@ -34,6 +34,8 @@ import { type Bank, type PlanDay, type Question } from "@/model/mock-data";
 
 import { api } from "@/lib/api";
 import { applyLanguage, currentLanguage, type Language } from "@/lib/i18n";
+import { localDb } from "@/lib/local-db";
+import { syncQueue } from "@/lib/sync";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -55,6 +57,7 @@ interface AppState {
   dailyMinutes: number;
   targetScore: number;
   owner: string;
+  pendingSync: number;
   activity: Activity[];
   moves: Record<string, string>;
   move: (moves: Record<string, string>) => void;
@@ -78,6 +81,75 @@ interface AppState {
   setTargetScore: (score: number) => void;
 }
 
+function localPreferences(owner: string) {
+  return {
+    practice: {
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      autoNext: false,
+      ...JSON.parse(localStorage.getItem(`practice:${owner}`) ?? "{}"),
+    },
+    theme: (localStorage.getItem(`theme:${owner}`) as ThemeMode) || "light",
+    fontScale: Number(localStorage.getItem(`font:${owner}`)) || 100,
+    reduceMotion: localStorage.getItem(`motion:${owner}`) === "true",
+    moves: JSON.parse(localStorage.getItem(`moves:${owner}`) ?? "{}"),
+    dailyMinutes: Number(localStorage.getItem(`minutes:${owner}`)) || 45,
+  };
+}
+
+// 服务端拉取成功后写回本地快照，下次启动即可直接渲染
+async function refreshFromServer(owner: string, throwOnError: boolean) {
+  try {
+    const [activity, banks, questions, preferences] = await Promise.all([
+      api<Activity[]>("/activity"),
+      api<Bank[]>("/projects"),
+      api<Question[]>("/questions"),
+      api<{ wrongThreshold: number }>("/preferences"),
+    ]);
+    // 有未同步的本地修改时，服务端数据可能是旧的，先不覆盖
+    if ((await localDb.pendingCount(owner)) > 0) return;
+    await localDb.write(owner, {
+      banks,
+      questions,
+      activity,
+      wrongThreshold: preferences.wrongThreshold,
+    });
+    useAppStore.setState({
+      banks,
+      questions,
+      activity,
+      wrongThreshold: preferences.wrongThreshold,
+    });
+  } catch (error) {
+    if (throwOnError) throw error;
+  }
+}
+
+async function flushPending(owner: string) {
+  await syncQueue.flush(owner);
+  useAppStore.setState({ pendingSync: await localDb.pendingCount(owner) });
+}
+
+async function queueChange(
+  owner: string,
+  entity: "bank" | "question" | "preference",
+  entityId: string,
+  op: "create" | "update" | "delete",
+  payload: Record<string, unknown>,
+) {
+  await syncQueue.enqueue({
+    owner,
+    entity,
+    entityId,
+    op,
+    payload,
+    createdAt: Date.now(),
+    retryCount: 0,
+  });
+  useAppStore.setState({ pendingSync: await localDb.pendingCount(owner) });
+  void flushPending(owner);
+}
+
 export const useAppStore = create<AppState>((set) => ({
   banks: [],
   questions: [],
@@ -90,6 +162,7 @@ export const useAppStore = create<AppState>((set) => ({
       return { practice };
     }),
   owner: "",
+  pendingSync: 0,
   activity: [],
   moves: {},
   move: (moves) => {
@@ -100,31 +173,22 @@ export const useAppStore = create<AppState>((set) => ({
     set({ moves });
   },
   loadProjects: async (owner = useAppStore.getState().owner) => {
-    const [activity, banks, questions, preferences] = await Promise.all([
-      api<Activity[]>("/activity"),
-      api<Bank[]>("/projects"),
-      api<Question[]>("/questions"),
-      api<{ wrongThreshold: number }>("/preferences"),
-    ]);
+    const snapshot = await localDb.read(owner);
+    set({ ...localPreferences(owner), owner, planDays: [] });
+    if (!snapshot) {
+      // 没有本地快照时才等待网络，保证首次启动仍能拿到数据
+      await refreshFromServer(owner, true);
+      void flushPending(owner);
+      return;
+    }
     set({
-      owner,
-      practice: {
-        shuffleQuestions: true,
-        shuffleOptions: true,
-        autoNext: false,
-        ...JSON.parse(localStorage.getItem(`practice:${owner}`) ?? "{}"),
-      },
-      theme: (localStorage.getItem(`theme:${owner}`) as ThemeMode) || "light",
-      fontScale: Number(localStorage.getItem(`font:${owner}`)) || 100,
-      reduceMotion: localStorage.getItem(`motion:${owner}`) === "true",
-      activity,
-      moves: JSON.parse(localStorage.getItem(`moves:${owner}`) ?? "{}"),
-      dailyMinutes: Number(localStorage.getItem(`minutes:${owner}`)) || 45,
-      banks,
-      questions,
-      wrongThreshold: preferences.wrongThreshold,
-      planDays: [],
+      banks: snapshot.banks,
+      questions: snapshot.questions,
+      activity: snapshot.activity,
+      wrongThreshold: snapshot.wrongThreshold,
     });
+    void refreshFromServer(owner, false);
+    void flushPending(owner);
   },
   theme: "light",
   language: currentLanguage(),
@@ -135,18 +199,27 @@ export const useAppStore = create<AppState>((set) => ({
   targetScore: 88,
   addBank: async (input) => {
     const bank = await api<Bank>("/projects", "POST", input);
+    const owner = useAppStore.getState().owner;
     set((state) => ({ banks: [...state.banks, bank] }));
+    await localDb.putBank(owner, bank);
   },
   updateBank: async (id, patch) => {
-    await api<Bank>(`/projects/${id}`, "PATCH", patch);
-    await useAppStore.getState().loadProjects();
+    const state = useAppStore.getState();
+    const old = state.banks.find((bank) => bank.id === id);
+    if (!old) return;
+    const next = { ...old, ...patch };
+    set({ banks: state.banks.map((bank) => (bank.id === id ? next : bank)) });
+    await localDb.putBank(state.owner, next);
+    await queueChange(state.owner, "bank", id, "update", next);
   },
   deleteBank: async (id) => {
-    await api(`/projects/${id}`, "DELETE", {});
-    set((state) => ({
+    const state = useAppStore.getState();
+    set({
       banks: state.banks.filter((bank) => bank.id !== id),
       questions: state.questions.filter((q) => q.bankId !== id),
-    }));
+    });
+    await localDb.removeBank(state.owner, id);
+    await queueChange(state.owner, "bank", id, "delete", {});
   },
   addQuestion: async (question) => {
     const result = await api<{ imported: number }>(
@@ -158,13 +231,21 @@ export const useAppStore = create<AppState>((set) => ({
     await useAppStore.getState().loadProjects();
   },
   updateQuestion: async (id, patch) => {
-    const old = useAppStore.getState().questions.find((q) => q.id === id)!;
-    await api(`/questions/${id}`, "PATCH", { ...old, ...patch });
-    await useAppStore.getState().loadProjects();
+    const state = useAppStore.getState();
+    const old = state.questions.find((q) => q.id === id);
+    if (!old) return;
+    const next = { ...old, ...patch };
+    set({
+      questions: state.questions.map((q) => (q.id === id ? next : q)),
+    });
+    await localDb.putQuestion(state.owner, next);
+    await queueChange(state.owner, "question", id, "update", next);
   },
   deleteQuestion: async (id) => {
-    await api(`/questions/${id}`, "DELETE", {});
-    await useAppStore.getState().loadProjects();
+    const state = useAppStore.getState();
+    set({ questions: state.questions.filter((q) => q.id !== id) });
+    await localDb.removeQuestion(state.owner, id);
+    await queueChange(state.owner, "question", id, "delete", {});
   },
   importQuestions: async (questions) => {
     const result = await api<{ imported: number; skipped: number }>(
@@ -199,8 +280,12 @@ export const useAppStore = create<AppState>((set) => ({
     set({ reduceMotion });
   },
   setWrongThreshold: async (wrongThreshold) => {
-    await api("/preferences", "PATCH", { wrongThreshold });
-    await useAppStore.getState().loadProjects();
+    const state = useAppStore.getState();
+    set({ wrongThreshold });
+    await localDb.setWrongThreshold(state.owner, wrongThreshold);
+    await queueChange(state.owner, "preference", "wrongThreshold", "update", {
+      wrongThreshold,
+    });
   },
   setDailyMinutes: (dailyMinutes) => {
     localStorage.setItem(

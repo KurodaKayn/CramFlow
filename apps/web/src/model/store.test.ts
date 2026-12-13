@@ -1,0 +1,149 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { api } from "@/lib/api";
+import { localDb } from "@/lib/local-db";
+import { useAppStore } from "@/model/store";
+import type { Bank, Question } from "@/model/mock-data";
+
+vi.mock("@/lib/api", () => ({ api: vi.fn() }));
+
+const mockedApi = vi.mocked(api);
+
+const bank = {
+  id: "bank-1",
+  name: "计算机网络",
+  code: "CS·301",
+  description: "",
+  color: "#9a7448",
+  examDate: "2026-12-25",
+  daysLeft: 11,
+  targetScore: 90,
+  predictedScore: 86,
+  accuracy: 82,
+  questionCount: 1,
+  mastered: 0,
+  highRisk: 0,
+  todayTotal: 0,
+  todayDone: 0,
+  dailyMinutes: 20,
+  lastStudy: "",
+} satisfies Bank;
+
+const question = {
+  id: "q-1",
+  bankId: "bank-1",
+  type: "single",
+  stem: "TCP 第二次握手的标志位？",
+  options: ["A", "B"],
+  answer: ["B"],
+  explanation: "",
+  tags: [],
+  mastery: 68,
+  status: "borderline",
+  wrongCount: 0,
+  correctStreak: 0,
+  difficulty: "medium",
+} satisfies Question;
+
+beforeEach(async () => {
+  vi.resetAllMocks();
+  await localDb.clear("user-a");
+  useAppStore.setState({
+    owner: "",
+    banks: [],
+    questions: [],
+    activity: [],
+    planDays: [],
+    pendingSync: 0,
+  });
+});
+
+test("serves the local snapshot before the network responds", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  mockedApi.mockRejectedValue(new Error("offline"));
+
+  await useAppStore.getState().loadProjects("user-a");
+
+  expect(useAppStore.getState().banks.map((item) => item.id)).toEqual([
+    "bank-1",
+  ]);
+  expect(useAppStore.getState().questions).toHaveLength(1);
+});
+
+test("falls back to the network when no snapshot exists", async () => {
+  mockedApi.mockImplementation(async (path: string) => {
+    if (path === "/projects") return [bank];
+    if (path === "/questions") return [question];
+    if (path === "/activity") return [];
+    return { wrongThreshold: 3 };
+  });
+
+  await useAppStore.getState().loadProjects("user-a");
+
+  expect(useAppStore.getState().banks).toHaveLength(1);
+  expect(useAppStore.getState().wrongThreshold).toBe(3);
+  const snapshot = await localDb.read("user-a");
+  expect(snapshot?.wrongThreshold).toBe(3);
+});
+
+test("propagates the failure when no local snapshot exists", async () => {
+  mockedApi.mockRejectedValue(new Error("offline"));
+  await expect(useAppStore.getState().loadProjects("user-a")).rejects.toThrow(
+    "offline",
+  );
+});
+
+test("question edits update state immediately", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  mockedApi.mockRejectedValue(new Error("offline"));
+  await useAppStore.getState().loadProjects("user-a");
+
+  await useAppStore.getState().updateQuestion("q-1", { stem: "修改后的题干" });
+
+  expect(useAppStore.getState().questions[0].stem).toBe("修改后的题干");
+});
+
+test("a background refresh does not overwrite pending edits", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  // PATCH 挂起不回包，保证刷新返回时队列里仍有未同步修改
+  mockedApi.mockImplementation(async (path: string, method?: string) => {
+    if (method === "PATCH") return new Promise(() => {});
+    if (path === "/projects") return [{ ...bank, name: "服务端旧名称" }];
+    if (path === "/questions") return [{ ...question, stem: "服务端旧题干" }];
+    if (path === "/activity") return [];
+    return { wrongThreshold: 2 };
+  });
+  await localDb.mutateQueue("user-a", () => [
+    {
+      owner: "user-a",
+      entity: "question",
+      entityId: "q-1",
+      op: "update",
+      payload: {},
+      createdAt: 1,
+      retryCount: 0,
+    },
+  ]);
+
+  await useAppStore.getState().loadProjects("user-a");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(useAppStore.getState().questions[0].stem).toBe(
+    "TCP 第二次握手的标志位？",
+  );
+  expect(useAppStore.getState().banks[0].name).toBe("计算机网络");
+});

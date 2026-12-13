@@ -18,7 +18,7 @@ export function BankLayout() {
         <CardContent className="p-10">
           <h1 className="text-lg font-semibold">这个复习项目不存在</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            它可能已在本次演示中被删除。
+            项目已删除或当前账号无权访问。
           </p>
           <Button className="mt-5" onClick={() => navigate("/banks")}>
             <ArrowLeft />

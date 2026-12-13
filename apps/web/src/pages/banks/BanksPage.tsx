@@ -411,7 +411,7 @@ export function BanksPage() {
           <DialogHeader>
             <DialogTitle>删除「{deleting?.name}」？</DialogTitle>
             <DialogDescription>
-              项目及其 Mock 题目将从本次会话移除，此操作不会影响任何真实数据。
+              项目和所属题目将被永久删除，此操作无法撤销。
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

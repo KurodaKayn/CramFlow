@@ -13,7 +13,7 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/model/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -75,7 +75,7 @@ function Toggle({
 }
 
 export function SettingsPage() {
-  const navigate = useNavigate();
+  const { user, logout } = useAuthStore();
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
   const fontScale = useAppStore((state) => state.fontScale);
@@ -382,25 +382,27 @@ export function SettingsPage() {
         <div>
           <h3 className="text-sm font-semibold">账号</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            当前版本不要求登录，刷新后新增的 Mock 数据会重置。
+            {user?.email.endsWith("@example.invalid")
+              ? "体验账号退出后无法找回。"
+              : "已登录"}
           </p>
         </div>
         <div className="space-y-4 border-t pt-5">
           <div className="flex items-center gap-4">
             <span className="flex size-12 items-center justify-center rounded-full bg-[#e4d6bd] text-sm font-semibold text-[#594c37]">
-              K
+              {user?.name.slice(0, 1)}
             </span>
             <div>
-              <div className="text-xs font-semibold">Kuro</div>
+              <div className="text-xs font-semibold">{user?.name}</div>
               <div className="text-[10px] text-muted-foreground">
-                kuro@example.com
+                {user?.email}
               </div>
             </div>
           </div>
           <Button
             variant="ghost"
             className="text-destructive"
-            onClick={() => navigate("/login")}
+            onClick={() => void logout().catch((e) => setNotice(e.message))}
           >
             <LogOut />
             退出到登录页

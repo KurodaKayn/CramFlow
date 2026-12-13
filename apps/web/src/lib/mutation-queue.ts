@@ -16,7 +16,7 @@ function combine(
 ): PendingMutation | null {
   // 新的编辑意味着用户重试意愿，重试计数归零
   const retryCount = next.retryCount;
-  if (current.op === "delete") return current;
+  if (current.op === "delete") return { ...current, retryCount };
   if (next.op === "delete") {
     // 尚未上传的创建直接撤销，否则降级为删除
     return current.op === "create"
@@ -83,7 +83,7 @@ export function createMutationQueue(store: LocalStore, send: SendMutation) {
           break;
         }
         synced += 1;
-        await store.dropMutation(mutation.seq);
+        await store.dropMutationIfUnchanged(mutation.seq, mutation);
       }
       return { synced, failed };
     },

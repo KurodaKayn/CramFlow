@@ -222,3 +222,11 @@ test("mutateQueue applies the reducer inside one transaction", async () => {
   expect(reduced.map((item) => item.entityId)).toEqual(["q-2"]);
   expect(await store.pendingCount("user-a")).toBe(1);
 });
+
+test("removing every queued row for one owner spares the other", async () => {
+  await store.mutateQueue("user-a", () => [pending("user-a", "q-1")]);
+  await store.mutateQueue("user-b", () => [pending("user-b", "q-2")]);
+  await store.mutateQueue("user-a", () => []);
+  expect(await store.pendingCount("user-a")).toBe(0);
+  expect(await store.pendingCount("user-b")).toBe(1);
+});

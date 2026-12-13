@@ -90,6 +90,14 @@ test("a new edit resets the retry count", () => {
   expect(queue[0].retryCount).toBe(0);
 });
 
+test("a new edit also revives a pending delete", () => {
+  const queue = mergeMutation(
+    [mutation({ op: "delete", retryCount: 3 })],
+    mutation({ payload: { stem: "B" } }),
+  );
+  expect(queue[0]).toMatchObject({ op: "delete", retryCount: 0 });
+});
+
 let database: CramFlowDatabase;
 let store: ReturnType<typeof localStore>;
 
@@ -102,10 +110,12 @@ test("enqueue persists one merged row per entity", async () => {
   const send = vi.fn(async () => {});
   const queue = createMutationQueue(store, send);
   await queue.enqueue(mutation({ payload: { stem: "A" } }));
+  const [first] = await store.pendingMutations("user-a");
   await queue.enqueue(mutation({ payload: { explanation: "B" } }));
   const pending = await store.pendingMutations("user-a");
   expect(pending).toHaveLength(1);
   expect(pending[0].payload).toEqual({ stem: "A", explanation: "B" });
+  expect(pending[0].seq).toBe(first.seq);
   expect(await store.pendingCount("user-a")).toBe(1);
 });
 
@@ -134,6 +144,19 @@ test("flush stops at the first failure and records a retry", async () => {
   expect(pending).toHaveLength(2);
   expect(pending[0].retryCount).toBe(1);
   expect(pending[1].retryCount).toBe(0);
+});
+
+test("keeps edits that arrive while a mutation is in flight", async () => {
+  let queue: ReturnType<typeof createMutationQueue>;
+  queue = createMutationQueue(store, async () => {
+    await queue.enqueue(mutation({ payload: { stem: "B" } }));
+  });
+  await queue.enqueue(mutation({ payload: { stem: "A" } }));
+  const result = await queue.flush("user-a");
+  expect(result).toEqual({ synced: 1, failed: 0 });
+  const pending = await store.pendingMutations("user-a");
+  expect(pending).toHaveLength(1);
+  expect(pending[0].payload).toEqual({ stem: "B" });
 });
 
 test("flush drops exhausted mutations so later work can sync", async () => {

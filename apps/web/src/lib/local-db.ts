@@ -229,6 +229,21 @@ export function localStore(database: CramFlowDatabase = db) {
       await database.mutations.delete(seq);
     },
 
+    // 发送期间若又产生了新编辑，保留队列行，避免丢掉尚未上传的改动
+    async dropMutationIfUnchanged(
+      seq: number,
+      sent: PendingMutation,
+    ): Promise<void> {
+      await database.transaction("rw", database.mutations, async () => {
+        const current = await database.mutations.get(seq);
+        if (!current) return;
+        const changed =
+          current.op !== sent.op ||
+          JSON.stringify(current.payload) !== JSON.stringify(sent.payload);
+        if (!changed) await database.mutations.delete(seq);
+      });
+    },
+
     async markRetry(seq: number): Promise<void> {
       await database.mutations
         .where(":id")

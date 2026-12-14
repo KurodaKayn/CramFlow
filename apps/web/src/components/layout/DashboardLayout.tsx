@@ -29,7 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useAppStore } from "@/model/store";
+import { useAppStore, usePlan } from "@/model/store";
 import { cn } from "@/lib/utils";
 
 const navigation: { label: string; to: string; icon: LucideIcon }[] = [
@@ -82,6 +82,8 @@ function Brand() {
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
   const pendingSync = useAppStore((state) => state.pendingSync);
+  const { data: planDays } = usePlan();
+  const todayCount = planDays?.[0]?.queue.length ?? 0;
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center px-4">
@@ -106,9 +108,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             >
               <item.icon className="size-4" />
               <span>{t(item.label)}</span>
-              {item.to === "/today" && (
+              {item.to === "/today" && todayCount > 0 && (
                 <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
-                  21
+                  {todayCount}
                 </span>
               )}
             </NavLink>

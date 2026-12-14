@@ -63,7 +63,7 @@ export function DashboardPage() {
   return (
     <main className="page-enter">
       <PageHeader title={t("study.dashboard.title")} />
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 border-y">
+      <div className="grid sm:grid-cols-2 xl:grid-cols-4 border-b">
         <StatCard
           icon={Target}
           label={t("study.dashboard.weightedScore")}

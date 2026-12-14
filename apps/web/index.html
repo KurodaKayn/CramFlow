@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f5f0e5" />
+    <script>
+      (function () {
+        var saved = localStorage.getItem("theme") || "system";
+        var dark =
+          saved === "dark" ||
+          (saved === "system" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.classList.add("dark");
+      })();
+    </script>
     <meta
       name="description"
       content="CramFlow — 面向目标日期的智能备考工作台"

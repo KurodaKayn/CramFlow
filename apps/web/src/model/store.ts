@@ -68,7 +68,17 @@ function requireOwner(owner: string) {
   return owner;
 }
 
+function initialTheme(): ThemeMode {
+  // owner 为空（未登录）时，读全局主题或跟随系统
+  const global = localStorage.getItem("theme") as ThemeMode | null;
+  if (global === "light" || global === "dark") return global;
+  return "system";
+}
+
 function localPreferences(owner: string) {
+  const savedTheme = owner
+    ? (localStorage.getItem(`theme:${owner}`) as ThemeMode) || null
+    : null;
   return {
     practice: {
       shuffleQuestions: true,
@@ -76,7 +86,7 @@ function localPreferences(owner: string) {
       autoNext: false,
       ...JSON.parse(localStorage.getItem(`practice:${owner}`) ?? "{}"),
     },
-    theme: (localStorage.getItem(`theme:${owner}`) as ThemeMode) || "light",
+    theme: savedTheme ?? initialTheme(),
     fontScale: Number(localStorage.getItem(`font:${owner}`)) || 100,
     reduceMotion: localStorage.getItem(`motion:${owner}`) === "true",
     moves: JSON.parse(localStorage.getItem(`moves:${owner}`) ?? "{}"),
@@ -212,6 +222,7 @@ export const useAppStore = create<AppState>((set) => ({
       return { practice };
     }),
   owner: "",
+  theme: initialTheme(),
   pendingSync: 0,
   activity: [],
   moves: {},
@@ -259,7 +270,6 @@ export const useAppStore = create<AppState>((set) => ({
     const owner = requireOwner(useAppStore.getState().owner);
     await refreshFromServer(owner, true);
   },
-  theme: "light",
   language: currentLanguage(),
   fontScale: 100,
   reduceMotion: false,
@@ -334,7 +344,12 @@ export const useAppStore = create<AppState>((set) => ({
   },
   setPlanDays: (planDays) => set({ planDays }),
   setTheme: (theme) => {
-    localStorage.setItem(`theme:${useAppStore.getState().owner}`, theme);
+    const owner = useAppStore.getState().owner;
+    if (owner) {
+      localStorage.setItem(`theme:${owner}`, theme);
+    } else {
+      localStorage.setItem("theme", theme);
+    }
     set({ theme });
   },
   setLanguage: (language) => {

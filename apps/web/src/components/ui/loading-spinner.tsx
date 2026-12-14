@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface LoadingSpinnerProps {
@@ -12,41 +11,12 @@ const sizes = {
   lg: { svg: 44, stroke: 2.8 },
 };
 
-// 直接对应 index.css 里 :root 和 .dark 下的 oklch 值
-const PALETTE = {
-  light: {
-    track: "oklch(0.953 0.013 86)",
-    arc: "oklch(0.32 0.018 72)",
-  },
-  dark: {
-    track: "oklch(0.28 0.014 75)",
-    arc: "oklch(0.88 0.025 85)",
-  },
-};
-
-function useIsDark(): boolean {
-  const [dark, setDark] = useState(() =>
-    document.documentElement.classList.contains("dark"),
-  );
-  useEffect(() => {
-    const root = document.documentElement;
-    const obs = new MutationObserver(() =>
-      setDark(root.classList.contains("dark")),
-    );
-    obs.observe(root, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
-  }, []);
-  return dark;
-}
-
 export function LoadingSpinner({
   size = "md",
   showLabel = false,
 }: LoadingSpinnerProps) {
   const { t } = useTranslation();
   const dims = sizes[size];
-  const dark = useIsDark();
-  const palette = dark ? PALETTE.dark : PALETTE.light;
 
   return (
     <div
@@ -65,7 +35,8 @@ export function LoadingSpinner({
           cy="25"
           r="20"
           fill="none"
-          stroke={palette.track}
+          stroke="currentColor"
+          className="text-muted"
           strokeWidth={dims.stroke}
         />
         <circle
@@ -73,10 +44,10 @@ export function LoadingSpinner({
           cy="25"
           r="20"
           fill="none"
-          stroke={palette.arc}
+          stroke="currentColor"
+          className="text-primary animate-[spinner-track_1.4s_ease-in-out_infinite]"
           strokeWidth={dims.stroke}
           strokeLinecap="round"
-          className="animate-[spinner-track_1.4s_ease-in-out_infinite]"
         />
       </svg>
       {showLabel && (

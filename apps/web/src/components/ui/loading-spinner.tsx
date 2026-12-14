@@ -35,7 +35,7 @@ export function LoadingSpinner({
           cy="25"
           r="20"
           fill="none"
-          stroke="var(--muted)"
+          className="stroke-muted"
           strokeWidth={dims.stroke}
         />
         <circle
@@ -43,10 +43,9 @@ export function LoadingSpinner({
           cy="25"
           r="20"
           fill="none"
-          stroke="var(--primary)"
+          className="stroke-primary animate-[spinner-track_1.4s_ease-in-out_infinite]"
           strokeWidth={dims.stroke}
           strokeLinecap="round"
-          className="animate-[spinner-track_1.4s_ease-in-out_infinite]"
         />
       </svg>
       {showLabel && (

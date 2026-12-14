@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAuthStore } from "@/model/auth";
+import { useAppStore } from "@/model/store";
 import { Navigate, Route, Routes, Outlet } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -30,6 +31,27 @@ function GuestOnly() {
 
 export default function App() {
   const ready = useAuthStore((state) => state.ready);
+  const theme = useAppStore((state) => state.theme);
+  const fontScale = useAppStore((state) => state.fontScale);
+  const reduceMotion = useAppStore((state) => state.reduceMotion);
+
+  // 在 DashboardLayout 之前就应用主题，确保加载 spinner 也用正确的颜色
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      root.classList.toggle(
+        "dark",
+        theme === "dark" || (theme === "system" && media.matches),
+      );
+    };
+    apply();
+    root.style.fontSize = `${16 * (fontScale / 100)}px`;
+    root.classList.toggle("reduce-motion", reduceMotion);
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [theme, fontScale, reduceMotion]);
+
   useEffect(() => {
     void useAuthStore.getState().load();
   }, []);

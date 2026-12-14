@@ -53,7 +53,6 @@ export const studyZh = {
       targetScoreLabel: "目标分数",
       examWeightedScore: "考期等权预期得分",
       currentWeightedScore: "当前等权预期得分",
-      disclaimer: "预测不是考试分数保证，未练题按零计。",
       saving: "保存中…",
       saveGoal: "保存目标",
       nextSevenDays: "未来七天",

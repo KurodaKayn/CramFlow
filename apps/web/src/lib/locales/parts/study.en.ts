@@ -53,8 +53,6 @@ export const studyEn: typeof import("./study.zh").studyZh = {
       targetScoreLabel: "Target score",
       examWeightedScore: "Equal-weight score at exam date",
       currentWeightedScore: "Current equal-weight score",
-      disclaimer:
-        "Predictions are not a guarantee of exam performance; unseen questions count as zero.",
       saving: "Saving…",
       saveGoal: "Save goal",
       nextSevenDays: "Next seven days",

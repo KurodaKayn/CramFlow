@@ -97,14 +97,14 @@ function ProjectGoal({ bank }: { bank: Bank }) {
             </div>
             <ProgressBar value={bank.predictedScore} color={bank.color} />
           </div>
-          <div className="flex items-center justify-between gap-3">
+          {notice ? (
             <p role="status" className="text-xs text-muted-foreground">
-              {notice || t("study.plan.disclaimer")}
+              {notice}
             </p>
-            <Button type="submit" disabled={busy}>
-              {busy ? t("study.plan.saving") : t("study.plan.saveGoal")}
-            </Button>
-          </div>
+          ) : null}
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? t("study.plan.saving") : t("study.plan.saveGoal")}
+          </Button>
         </form>
       </CardContent>
     </Card>

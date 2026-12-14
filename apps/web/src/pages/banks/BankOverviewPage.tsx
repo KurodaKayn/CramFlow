@@ -31,7 +31,7 @@ import {
 import { dateKey } from "@/model/planning";
 import { useAppStore, usePlan } from "@/model/store";
 import { api } from "@/lib/api";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 
 export function BankOverviewPage() {
   const { t } = useTranslation();
@@ -250,11 +250,10 @@ export function BankOverviewPage() {
             <div className="mb-5 space-y-2 text-xs">
               <label className="flex items-center justify-between gap-3">
                 <span>{t("banks.overview.predictDate")}</span>
-                <Input
-                  type="date"
+                <DatePicker
                   min={today}
                   value={at}
-                  onChange={(event) => setAt(event.target.value)}
+                  onChange={setAt}
                   className="h-8 w-36"
                 />
               </label>

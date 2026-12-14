@@ -6,6 +6,7 @@ import { labelFrom } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Slider } from "@/components/ui/slider";
 import {
   Select,
@@ -62,10 +63,11 @@ function ProjectGoal({ bank }: { bank: Bank }) {
                 <CalendarDays className="size-4" />
                 {t("study.plan.examDateLabel")}
               </span>
-              <Input
-                type="date"
+              <DatePicker
                 value={examDate}
-                onChange={(event) => setExamDate(event.target.value)}
+                onChange={setExamDate}
+                placeholder={t("study.plan.examDateLabel")}
+                className="w-full"
               />
             </label>
             <label className="space-y-2 text-xs">

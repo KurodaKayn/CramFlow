@@ -12,7 +12,7 @@ export function TodayPage() {
   const navigate = useNavigate();
   const { banks, questions, dailyMinutes, refresh, loadQuestions } =
     useAppStore();
-  const { data: planDays } = usePlan();
+  const { data: planDays, isPending } = usePlan();
   const today = planDays?.[0];
   const [active, start] = useState<Question[]>([]);
   const [error, setError] = useState("");
@@ -74,39 +74,50 @@ export function TodayPage() {
       ) : (
         <>
           <section className="bg-muted p-6 rounded-lg">
-            <p className="text-xs">
-              {t("study.today.progress", {
-                done: today?.completed ?? 0,
-                minutes: Math.ceil(queue.length * 1.5),
-              })}
-            </p>
-            <h2 className="text-2xl my-4">
-              {queue.length
-                ? t("study.today.queueHeading", {
-                    n: queue.length,
-                    fresh: rows.filter((row) => row.isNew).length,
-                  })
-                : t("study.today.emptyQueue")}
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={!queue.length} onClick={() => start(queue)}>
-                <Play />
-                {t("study.today.startToday")}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!rows.some((row) => !row.isNew)}
-                onClick={() =>
-                  start(
-                    rows.flatMap((row) => (row.isNew ? [] : [row.question])),
-                  )
-                }
-              >
-                {t("study.today.reviewOnly")}
-              </Button>
-            </div>
+            {isPending ? (
+              // 计划在服务端推演，返回前不展示「暂无待练」以免误导
+              <p className="text-xs text-muted-foreground">
+                {t("common.loading")}
+              </p>
+            ) : (
+              <>
+                <p className="text-xs">
+                  {t("study.today.progress", {
+                    done: today?.completed ?? 0,
+                    minutes: Math.ceil(queue.length * 1.5),
+                  })}
+                </p>
+                <h2 className="text-2xl my-4">
+                  {queue.length
+                    ? t("study.today.queueHeading", {
+                        n: queue.length,
+                        fresh: rows.filter((row) => row.isNew).length,
+                      })
+                    : t("study.today.emptyQueue")}
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <Button disabled={!queue.length} onClick={() => start(queue)}>
+                    <Play />
+                    {t("study.today.startToday")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={!rows.some((row) => !row.isNew)}
+                    onClick={() =>
+                      start(
+                        rows.flatMap((row) =>
+                          row.isNew ? [] : [row.question],
+                        ),
+                      )
+                    }
+                  >
+                    {t("study.today.reviewOnly")}
+                  </Button>
+                </div>
+              </>
+            )}
           </section>
-          {(today?.projects ?? []).map((p) => {
+          {(isPending ? [] : (today?.projects ?? [])).map((p) => {
             const b = banks.find((bank) => bank.id === p.id);
             if (!b) return null;
             return (

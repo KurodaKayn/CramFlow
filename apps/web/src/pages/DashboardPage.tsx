@@ -30,7 +30,7 @@ export function DashboardPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { banks, activity } = useAppStore();
-  const { data: planDays } = usePlan();
+  const { data: planDays, isPending } = usePlan();
   const today = planDays?.[0];
   const [fallbackDay] = useState(() => new Date().toISOString().slice(0, 10));
   const day = today?.day ?? fallbackDay;
@@ -98,7 +98,7 @@ export function DashboardPage() {
         <StatCard
           icon={ListChecks}
           label={t("study.dashboard.todayQueue")}
-          value={today?.queue.length ?? 0}
+          value={isPending ? t("common.loading") : (today?.queue.length ?? 0)}
           note={t("study.dashboard.practicedToday", {
             n: today?.completed ?? 0,
           })}
@@ -173,7 +173,7 @@ export function DashboardPage() {
       <Button variant="ghost" onClick={() => navigate("/banks")}>
         {t("study.dashboard.allProjects")}
       </Button>
-      {banks.map((b, i) => (
+      {banks.map((b) => (
         <button
           type="button"
           className="flex w-full border-b py-4 gap-4 items-center text-sm text-left hover:bg-muted"
@@ -183,9 +183,12 @@ export function DashboardPage() {
           <BankMark name={b.name} color={b.color} />
           <span className="flex-1">{b.name}</span>
           <span>
-            {t("study.dashboard.remaining", {
-              n: today?.projects[i]?.remaining ?? 0,
-            })}
+            {!today && isPending
+              ? t("common.loading")
+              : t("study.dashboard.remaining", {
+                  // 计划里的项目顺序不保证与本地一致，按 id 取剩余量
+                  n: today?.projects.find((p) => p.id === b.id)?.remaining ?? 0,
+                })}
           </span>
           <span>
             {t("study.dashboard.expectedVsTarget", {

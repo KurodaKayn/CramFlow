@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/model/auth";
 import { Navigate, Route, Routes, Outlet } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { AssistantPage } from "@/pages/AssistantPage";
 import { AuthPage } from "@/pages/AuthPage";
 import { BankLayout } from "@/pages/banks/BankLayout";
@@ -29,15 +29,14 @@ function GuestOnly() {
 }
 
 export default function App() {
-  const { t } = useTranslation();
   const ready = useAuthStore((state) => state.ready);
   useEffect(() => {
     void useAuthStore.getState().load();
   }, []);
   if (!ready)
     return (
-      <div className="p-8 text-sm text-muted-foreground">
-        {t("common.loading")}
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <LoadingSpinner size="lg" showLabel />
       </div>
     );
   return (

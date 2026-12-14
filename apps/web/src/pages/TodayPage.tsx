@@ -3,6 +3,7 @@ import { CalendarDays, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { BankMark, PageHeader } from "@/components/shared";
 import { PracticeSession } from "@/features/practice";
 import { useAppStore, usePlan } from "@/model/store";
@@ -62,10 +63,7 @@ export function TodayPage() {
         <>
           <section className="bg-muted p-6 rounded-lg">
             {isPending ? (
-              // 计划在服务端推演，返回前不展示「暂无待练」以免误导
-              <p className="text-xs text-muted-foreground">
-                {t("common.loading")}
-              </p>
+              <LoadingSpinner size="sm" showLabel />
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">

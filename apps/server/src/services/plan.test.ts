@@ -116,6 +116,16 @@ test("projects score against the exam date or a week ahead", () => {
   assert.equal(days[0].projects[1].targetDate, "2026-12-19");
 });
 
+test("the exam target date stays on the exam day across timezones", () => {
+  const days = planDays(
+    questions(2),
+    [{ id: "a", examDate: "2026-12-20", targetScore: 100 }],
+    [],
+    { minutes: 45, offset: 480, now },
+  );
+  assert.equal(days[0].projects[0].targetDate, "2026-12-20");
+});
+
 test("dayKey stays on UTC by default so it matches /today", () => {
   assert.equal(dayKey(new Date("2026-12-12T23:30:00Z")), "2026-12-12");
 });

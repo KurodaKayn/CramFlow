@@ -73,7 +73,10 @@ export function planDays(
     const daily = groups.map((group) => {
       const target =
         group.examDate && group.examDate >= day
-          ? new Date(`${group.examDate}T23:59:59.999Z`)
+          ? // 考试日结束时刻按客户端时区回推，避免加回偏移后跳到次日
+            new Date(
+              Date.parse(`${group.examDate}T23:59:59.999Z`) - offset * 60_000,
+            )
           : after(at, 7);
       const score =
         (group.items.reduce(

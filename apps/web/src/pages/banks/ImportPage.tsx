@@ -120,7 +120,9 @@ export function ImportPage() {
         "POST",
         rows.filter((r) => selected.has(r.row)).map((r) => r.question),
       );
+      // 服务端已确认写入：先刷新项目统计，再按需刷新题目内容
       await useAppStore.getState().loadProjects();
+      await useAppStore.getState().loadQuestions();
       setResult(result);
       setRows([]);
     } catch (error) {

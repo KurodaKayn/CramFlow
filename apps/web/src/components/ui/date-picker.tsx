@@ -96,7 +96,9 @@ function CalendarDropdown({
           className,
         )}
       >
-        <SelectValue />
+        <SelectValue>
+          {(v) => options?.find((o) => String(o.value) === v)?.label ?? ""}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {options?.map((opt) => (

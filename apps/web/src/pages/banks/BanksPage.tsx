@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { BankMark, PageHeader, ProgressBar } from "@/components/shared";
+import { dateKey } from "@/model/planning";
 import type { Bank } from "@/model/mock-data";
 import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,16 @@ export function BanksPage() {
       bank.name.toLowerCase().includes(query.toLowerCase()) ||
       bank.description.includes(query),
   );
+  // daysLeft 是服务端的历史字段，展示时按考试日与本地今天重算
+  const [today] = useState(() => dateKey(new Date()));
+  const remainingDays = (examDate: string) =>
+    Math.max(
+      0,
+      Math.round(
+        (Date.parse(`${examDate}T00:00:00`) - Date.parse(`${today}T00:00:00`)) /
+          86400000,
+      ),
+    );
 
   const openEditor = (bank?: Bank) => {
     setEditing(bank ?? null);
@@ -228,7 +239,7 @@ export function BanksPage() {
                       {bank.examDate
                         ? t("banks.list.examInfo", {
                             date: bank.examDate,
-                            days: bank.daysLeft,
+                            days: remainingDays(bank.examDate),
                           })
                         : t("banks.list.noExamPlan")}
                     </div>

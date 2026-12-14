@@ -26,19 +26,7 @@ export function MistakesPage() {
 
   return (
     <div>
-      <PageHeader
-        title={t("banks.mistakes.title")}
-        description={t("banks.mistakes.description", { n: threshold })}
-        actions={
-          <Button
-            onClick={() => navigate(`/banks/${bankId}/practice?mode=mistakes`)}
-            disabled={mistakes.length === 0}
-          >
-            <RotateCcw />
-            {t("banks.mistakes.start")}
-          </Button>
-        }
-      />
+      <PageHeader title={t("banks.mistakes.title")} />
       {notice && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-3 text-xs text-primary">
           <CheckCircle2 className="size-4" />
@@ -64,6 +52,16 @@ export function MistakesPage() {
             <span className="text-xs text-muted-foreground">
               {t("banks.mistakes.count", { n: mistakes.length })}
             </span>
+            <Button
+              size="sm"
+              onClick={() =>
+                navigate(`/banks/${bankId}/practice?mode=mistakes`)
+              }
+              disabled={mistakes.length === 0}
+            >
+              <RotateCcw />
+              {t("banks.mistakes.start")}
+            </Button>
           </CardContent>
         </Card>
         <Card className="border-0 ring-border/80">

@@ -141,10 +141,7 @@ export function ImportPage() {
   };
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader
-        title={t("banks.import.title")}
-        description={t("banks.import.description")}
-      />
+      <PageHeader title={t("banks.import.title")} />
       {error && (
         <p role="alert" className="mb-4 text-sm text-destructive">
           {error}

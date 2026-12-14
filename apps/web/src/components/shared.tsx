@@ -2,25 +2,8 @@ import type { ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function PageHeader({
-  title,
-  actions,
-}: {
-  eyebrow?: string;
-  title: string;
-  description?: string;
-  actions?: ReactNode;
-}) {
-  return (
-    <>
-      <h1 className="sr-only">{title}</h1>
-      {actions && (
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
-          {actions}
-        </div>
-      )}
-    </>
-  );
+export function PageHeader({ title }: { title: string }) {
+  return <h1 className="sr-only">{title}</h1>;
 }
 
 export function StatCard({

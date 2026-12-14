@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ArrowLeft, Play, Upload } from "lucide-react";
+import { ArrowLeft, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -88,15 +88,7 @@ export function BankLayout() {
             </NavLink>
           ))}
         </div>
-        <div className="flex shrink-0 gap-2 pb-3 md:pb-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(`/banks/${bank.id}/import`)}
-          >
-            <Upload />
-            {t("banks.layout.importAction")}
-          </Button>
+        <div className="flex shrink-0 pb-3 md:pb-2">
           <Button
             size="sm"
             onClick={() => navigate(`/banks/${bank.id}/practice`)}

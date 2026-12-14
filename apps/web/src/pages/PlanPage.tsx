@@ -100,7 +100,7 @@ function ProjectGoal({ bank }: { bank: Bank }) {
   );
 }
 
-function Week() {
+function Week({ onGoToday }: { onGoToday: () => void }) {
   const { t } = useTranslation();
   const {
     questions,
@@ -137,6 +137,10 @@ function Week() {
         </label>
         <Button variant="ghost" size="sm" onClick={() => move({})}>
           {t("study.plan.clearManual")}
+        </Button>
+        <Button className="ml-auto" size="sm" onClick={onGoToday}>
+          {t("study.plan.goToday")}
+          <ArrowRight />
         </Button>
       </div>
       <p className="my-3 text-muted-foreground">{t("study.plan.weekHint")}</p>
@@ -231,26 +235,23 @@ export function PlanPage() {
   const navigate = useNavigate();
   return (
     <div className="page-enter">
-      <PageHeader
-        title={t("study.plan.title")}
-        description={t("study.plan.description")}
-        actions={
-          <Button onClick={() => navigate("/today")}>
-            {t("study.plan.goToday")}
-            <ArrowRight />
-          </Button>
-        }
-      />
-      {banks.length > 0 && <Week />}
+      <PageHeader title={t("study.plan.title")} />
+      {banks.length > 0 && <Week onGoToday={() => navigate("/today")} />}
       {banks.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="py-16 text-center">
             <p className="mb-4 text-sm text-muted-foreground">
               {t("study.plan.emptyTitle")}
             </p>
-            <Button onClick={() => navigate("/banks")}>
-              {t("study.plan.manageProjects")}
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => navigate("/today")}>
+                {t("study.plan.goToday")}
+                <ArrowRight />
+              </Button>
+              <Button onClick={() => navigate("/banks")}>
+                {t("study.plan.manageProjects")}
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : (

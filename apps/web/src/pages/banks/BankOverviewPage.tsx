@@ -3,7 +3,6 @@ import {
   BookOpenCheck,
   CircleAlert,
   Clock3,
-  Play,
   Target,
   Upload,
 } from "lucide-react";
@@ -116,19 +115,7 @@ export function BankOverviewPage() {
 
   return (
     <div>
-      <PageHeader
-        title={t("banks.overview.title")}
-        description={t("banks.overview.description")}
-        actions={
-          <Button
-            variant="outline"
-            onClick={() => navigate(`/banks/${bank.id}/practice`)}
-          >
-            <Play />
-            {t("banks.overview.quickPractice")}
-          </Button>
-        }
-      />
+      <PageHeader title={t("banks.overview.title")} />
       {error && (
         <p role="alert" className="mb-4 text-sm text-destructive">
           {error}

@@ -62,22 +62,7 @@ export function DashboardPage() {
   const fresh = Math.max(0, totalQuestions - studied.size);
   return (
     <main className="page-enter">
-      <PageHeader
-        title={t("study.dashboard.title")}
-        description={day}
-        actions={
-          <>
-            <Button variant="outline" onClick={() => navigate("/plan")}>
-              <CalendarClock />
-              {t("study.dashboard.managePlan")}
-            </Button>
-            <Button onClick={() => navigate("/today")}>
-              <Play />
-              {t("study.dashboard.todayPractice")}
-            </Button>
-          </>
-        }
-      />
+      <PageHeader title={t("study.dashboard.title")} />
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 border-y">
         <StatCard
           icon={Target}
@@ -112,8 +97,10 @@ export function DashboardPage() {
       </div>
       <div className="grid gap-8 py-8 lg:grid-cols-[2fr_1fr]">
         <section className="min-w-0">
-          <div className="flex justify-between items-center">
-            <h2 className="font-semibold">{t("study.dashboard.activity")}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto text-sm font-semibold">
+              {t("study.dashboard.activity")}
+            </h2>
             <select
               aria-label={t("study.dashboard.rangeLabel")}
               value={range}
@@ -122,6 +109,18 @@ export function DashboardPage() {
               <option value={7}>{t("study.dashboard.last7Days")}</option>
               <option value={30}>{t("study.dashboard.last30Days")}</option>
             </select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/plan")}
+            >
+              <CalendarClock />
+              {t("study.dashboard.managePlan")}
+            </Button>
+            <Button size="sm" onClick={() => navigate("/today")}>
+              <Play />
+              {t("study.dashboard.todayPractice")}
+            </Button>
           </div>
           <p className="my-4 text-xs text-muted-foreground">
             {t("study.dashboard.activitySummary", {

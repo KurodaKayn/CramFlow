@@ -200,26 +200,7 @@ export function QuestionsPage() {
 
   return (
     <div>
-      <PageHeader
-        title={t("banks.questions.title")}
-        description={t("banks.questions.description", {
-          n: questions.length,
-        })}
-        actions={
-          <>
-            <Button variant="outline" onClick={exportQuestions}>
-              <Download />
-              {selected.size
-                ? t("banks.questions.exportWithCount", { n: selected.size })
-                : t("banks.questions.export")}
-            </Button>
-            <Button onClick={() => openEditor()}>
-              <Plus />
-              {t("banks.questions.newQuestion")}
-            </Button>
-          </>
-        }
-      />
+      <PageHeader title={t("banks.questions.title")} />
       {notice && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-3 text-xs text-primary">
           {notice}
@@ -234,51 +215,67 @@ export function QuestionsPage() {
       )}
       <Card className="border-0 ring-border/80">
         <CardContent className="p-4 md:p-5">
-          <div className="flex flex-col gap-3 lg:flex-row">
-            <div className="relative flex-1">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("banks.questions.searchPlaceholder")}
-                className="pl-9"
-              />
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+            <div className="flex min-w-0 flex-1 flex-col gap-3 md:flex-row">
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("banks.questions.searchPlaceholder")}
+                  className="pl-9"
+                />
+              </div>
+              <div className="flex gap-2">
+                <select
+                  value={type}
+                  onChange={(event) =>
+                    setType(event.target.value as QuestionType | "all")
+                  }
+                  className="h-9 min-w-28 rounded-lg border bg-background px-3 text-xs"
+                >
+                  <option value="all">{t("banks.questions.allTypes")}</option>
+                  {types.map((item) => (
+                    <option key={item} value={item}>
+                      {t(`question.type.${item}`)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={status}
+                  onChange={(event) =>
+                    setStatus(event.target.value as Question["status"] | "all")
+                  }
+                  className="h-9 min-w-28 rounded-lg border bg-background px-3 text-xs"
+                >
+                  <option value="all">
+                    {t("banks.questions.allStatuses")}
+                  </option>
+                  {statuses.map((item) => (
+                    <option key={item} value={item}>
+                      {t(`question.status.${item}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <select
-                value={type}
-                onChange={(event) =>
-                  setType(event.target.value as QuestionType | "all")
-                }
-                className="h-9 min-w-28 rounded-lg border bg-background px-3 text-xs"
-              >
-                <option value="all">{t("banks.questions.allTypes")}</option>
-                {types.map((item) => (
-                  <option key={item} value={item}>
-                    {t(`question.type.${item}`)}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as Question["status"] | "all")
-                }
-                className="h-9 min-w-28 rounded-lg border bg-background px-3 text-xs"
-              >
-                <option value="all">{t("banks.questions.allStatuses")}</option>
-                {statuses.map((item) => (
-                  <option key={item} value={item}>
-                    {t(`question.status.${item}`)}
-                  </option>
-                ))}
-              </select>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={exportQuestions}>
+                <Download />
+                {selected.size
+                  ? t("banks.questions.exportWithCount", { n: selected.size })
+                  : t("banks.questions.export")}
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => navigate(`/banks/${bankId}/import`)}
               >
                 <Upload />
                 {t("banks.questions.importAction")}
+              </Button>
+              <Button onClick={() => openEditor()}>
+                <Plus />
+                {t("banks.questions.newQuestion")}
               </Button>
             </div>
           </div>

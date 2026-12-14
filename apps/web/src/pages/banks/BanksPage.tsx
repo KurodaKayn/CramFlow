@@ -132,17 +132,7 @@ export function BanksPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow={t("banks.list.eyebrow")}
-        title={t("banks.list.title")}
-        description={t("banks.list.description")}
-        actions={
-          <Button onClick={() => openEditor()}>
-            <Plus />
-            {t("banks.list.newProject")}
-          </Button>
-        }
-      />
+      <PageHeader title={t("banks.list.title")} />
       {notice && (
         <div className="mb-5 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-3 text-xs text-primary">
           {notice}
@@ -165,24 +155,30 @@ export function BanksPage() {
             className="pl-9"
           />
         </div>
-        <div className="ml-auto flex rounded-lg border bg-card p-0.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => setLayout("grid")}
-            className={layout === "grid" ? "bg-muted" : ""}
-            aria-label={t("banks.list.gridView")}
-          >
-            <Grid2X2 />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => setLayout("list")}
-            className={layout === "list" ? "bg-muted" : ""}
-            aria-label={t("banks.list.listView")}
-          >
-            <List />
+        <div className="ml-auto flex items-center gap-2">
+          <div className="flex rounded-lg border bg-card p-0.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setLayout("grid")}
+              className={layout === "grid" ? "bg-muted" : ""}
+              aria-label={t("banks.list.gridView")}
+            >
+              <Grid2X2 />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setLayout("list")}
+              className={layout === "list" ? "bg-muted" : ""}
+              aria-label={t("banks.list.listView")}
+            >
+              <List />
+            </Button>
+          </div>
+          <Button onClick={() => openEditor()}>
+            <Plus />
+            {t("banks.list.newProject")}
           </Button>
         </div>
       </div>

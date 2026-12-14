@@ -125,10 +125,7 @@ export function ProjectPracticePage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader
-        title={t("banks.practice.title")}
-        description={t("banks.practice.description")}
-      />
+      <PageHeader title={t("banks.practice.title")} />
       {resumable && (
         <Button
           className="mb-4"

@@ -10,8 +10,7 @@ import type { Question } from "@/model/mock-data";
 export function TodayPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { banks, questions, dailyMinutes, refresh, loadQuestions } =
-    useAppStore();
+  const { banks, questions, refresh, loadQuestions } = useAppStore();
   const { data: planDays, isPending } = usePlan();
   const today = planDays?.[0];
   const [active, start] = useState<Question[]>([]);
@@ -54,19 +53,7 @@ export function TodayPage() {
     );
   return (
     <div className="page-enter">
-      <PageHeader
-        title={t("study.today.title")}
-        description={t("study.today.description", {
-          day: today?.day ?? "",
-          minutes: dailyMinutes,
-        })}
-        actions={
-          <Button variant="outline" onClick={() => navigate("/plan")}>
-            <CalendarDays />
-            {t("study.today.reviewPlan")}
-          </Button>
-        }
-      />
+      <PageHeader title={t("study.today.title")} />
       {error ? (
         <Button onClick={refreshPlan}>
           {t("study.today.errorRetry", { error })}
@@ -81,12 +68,22 @@ export function TodayPage() {
               </p>
             ) : (
               <>
-                <p className="text-xs">
-                  {t("study.today.progress", {
-                    done: today?.completed ?? 0,
-                    minutes: Math.ceil(queue.length * 1.5),
-                  })}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs">
+                    {t("study.today.progress", {
+                      done: today?.completed ?? 0,
+                      minutes: Math.ceil(queue.length * 1.5),
+                    })}
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate("/plan")}
+                  >
+                    <CalendarDays />
+                    {t("study.today.reviewPlan")}
+                  </Button>
+                </div>
                 <h2 className="text-2xl my-4">
                   {queue.length
                     ? t("study.today.queueHeading", {

@@ -24,6 +24,14 @@ import {
   StatCard,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { labelFrom } from "@/lib/utils";
 import { useAppStore, usePlan } from "@/model/store";
 import { after, dateKey } from "@/model/planning";
 export function DashboardPage() {
@@ -35,6 +43,10 @@ export function DashboardPage() {
   const [fallbackDay] = useState(() => new Date().toISOString().slice(0, 10));
   const day = today?.day ?? fallbackDay;
   const [range, setRange] = useState(7);
+  const rangeOptions = [
+    { value: 7, label: t("study.dashboard.last7Days") },
+    { value: 30, label: t("study.dashboard.last30Days") },
+  ];
   const start = new Date(`${day}T12:00:00`);
   const next = banks
     .filter((b) => b.examDate >= day)
@@ -101,14 +113,22 @@ export function DashboardPage() {
             <h2 className="mr-auto text-sm font-semibold">
               {t("study.dashboard.activity")}
             </h2>
-            <select
-              aria-label={t("study.dashboard.rangeLabel")}
-              value={range}
-              onChange={(e) => setRange(+e.target.value)}
+            <Select
+              value={String(range)}
+              onValueChange={(v) => v && setRange(+v)}
+              itemToStringLabel={labelFrom(rangeOptions)}
             >
-              <option value={7}>{t("study.dashboard.last7Days")}</option>
-              <option value={30}>{t("study.dashboard.last30Days")}</option>
-            </select>
+              <SelectTrigger aria-label={t("study.dashboard.rangeLabel")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {rangeOptions.map((o) => (
+                  <SelectItem key={o.value} value={String(o.value)}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button
               variant="outline"
               size="sm"

@@ -2,9 +2,18 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Target, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { labelFrom } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PageHeader, ProgressBar } from "@/components/shared";
 import { useAppStore, usePlan } from "@/model/store";
 import type { Bank } from "@/model/mock-data";
@@ -125,14 +134,13 @@ function Week({ onGoToday }: { onGoToday: () => void }) {
         <strong>{t("study.plan.nextSevenDays")}</strong>
         <label>
           {t("study.plan.dailyMinutes", { minutes: dailyMinutes })}{" "}
-          <input
-            type="range"
-            className="align-middle"
+          <Slider
+            className="w-40 align-middle"
             min={15}
             max={120}
             step={5}
             value={dailyMinutes}
-            onChange={(e) => setDailyMinutes(+e.target.value)}
+            onValueChange={(value) => setDailyMinutes(Number(value))}
           />
         </label>
         <Button variant="ghost" size="sm" onClick={() => move({})}>
@@ -175,19 +183,28 @@ function Week({ onGoToday }: { onGoToday: () => void }) {
                   <p className="truncate" title={stems.get(q.id)}>
                     {stems.get(q.id)}
                   </p>
-                  <select
+                  <Select
                     aria-label={t("study.plan.firstDateLabel")}
-                    className="mt-1 w-full text-muted-foreground"
+                    itemToStringLabel={labelFrom(
+                      week.map((w) => ({
+                        value: w.day,
+                        label: w.day.slice(5),
+                      })),
+                    )}
                     value={moves[q.id] ?? ""}
-                    onChange={(e) => move({ ...moves, [q.id]: e.target.value })}
+                    onValueChange={(v) => move({ ...moves, [q.id]: v ?? "" })}
                   >
-                    <option value="">{t("common.auto")}</option>
-                    {week.map((w) => (
-                      <option key={w.day} value={w.day}>
-                        {w.day.slice(5)}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="mt-1 w-full text-muted-foreground">
+                      <SelectValue placeholder={t("common.auto")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {week.map((w) => (
+                        <SelectItem key={w.day} value={w.day}>
+                          {w.day.slice(5)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               ))}
             </div>
@@ -195,17 +212,28 @@ function Week({ onGoToday }: { onGoToday: () => void }) {
         ))}
       </div>
       <div className="mt-4 flex gap-4 flex-wrap items-center">
-        <select
+        <Select
           aria-label={t("study.plan.simulateDaysLabel")}
-          value={span}
-          onChange={(e) => setSpan(+e.target.value)}
+          itemToStringLabel={labelFrom(
+            [7, 30, 90].map((n) => ({
+              value: String(n),
+              label: t("study.plan.simulateDays", { n }),
+            })),
+          )}
+          value={String(span)}
+          onValueChange={(v) => v && setSpan(+v)}
         >
-          {[7, 30, 90].map((n) => (
-            <option key={n} value={n}>
-              {t("study.plan.simulateDays", { n })}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {[7, 30, 90].map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                {t("study.plan.simulateDays", { n })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {banks.map((b, i) => {
           const stop = days.find((d) => d.day === b.examDate) ?? days[span];
           const project = stop?.projects[i];

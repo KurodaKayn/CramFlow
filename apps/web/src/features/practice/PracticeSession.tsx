@@ -7,6 +7,8 @@ import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar, ScoreRing } from "@/components/shared";
@@ -274,7 +276,7 @@ export function PracticeSession({
               {question.answer.map((_, index) => (
                 <label key={index} className="block text-xs">
                   {t("practice.blankIndex", { n: index + 1 })}
-                  <input
+                  <Input
                     disabled={submitted || busy}
                     value={selected[index] ?? ""}
                     onChange={(e) =>
@@ -284,20 +286,20 @@ export function PracticeSession({
                         return copy;
                       })
                     }
-                    className="mt-1 block w-full rounded-lg border bg-transparent p-3 text-sm"
+                    className="mt-1 block w-full p-3"
                   />
                 </label>
               ))}
             </div>
           )}
           {optionLabels.length === 0 && !isBlank && (
-            <textarea
+            <Textarea
               aria-label={t("practice.essayAria")}
               disabled={submitted || busy}
               value={selected[0] ?? ""}
               onChange={(e) => setAnswer([e.target.value])}
               placeholder={t("practice.essayPlaceholder")}
-              className="min-h-36 w-full rounded-xl border bg-transparent p-4 text-sm"
+              className="min-h-36 rounded-xl p-4"
             />
           )}
           {submitted && (

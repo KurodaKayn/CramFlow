@@ -21,6 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
 import {
   PageHeader,
   ProgressBar,
@@ -257,9 +258,8 @@ export function BankOverviewPage() {
                   className="h-8 w-36"
                 />
               </label>
-              <input
+              <Slider
                 aria-label={t("banks.overview.predictDateSlider")}
-                type="range"
                 min={0}
                 max={Math.max(
                   90,
@@ -281,17 +281,16 @@ export function BankOverviewPage() {
                       86400000,
                   ),
                 )}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setAt(
                     new Date(
-                      new Date(today).getTime() +
-                        Number(event.target.value) * 86400000,
+                      new Date(today).getTime() + Number(value) * 86400000,
                     )
                       .toISOString()
                       .slice(0, 10),
                   )
                 }
-                className="w-full accent-primary"
+                className="w-full"
               />
               <div className="text-muted-foreground">
                 {examDate

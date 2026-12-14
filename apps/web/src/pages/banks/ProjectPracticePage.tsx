@@ -15,6 +15,8 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Slider } from "@/components/ui/slider";
 import { PageHeader } from "@/components/shared";
 import { PracticeSession } from "@/features/practice";
 import type { Question, QuestionType } from "@/model/mock-data";
@@ -172,14 +174,13 @@ export function ProjectPracticePage() {
                 {t("banks.practice.countValue", { n: count })}
               </span>
             </div>
-            <input
-              type="range"
-              min="2"
-              max="20"
-              step="2"
+            <Slider
+              min={2}
+              max={20}
+              step={2}
               value={count}
-              onChange={(event) => setCount(Number(event.target.value))}
-              className="mt-4 w-full accent-[var(--primary)]"
+              onValueChange={(value) => setCount(Number(value))}
+              className="mt-4 w-full"
             />
             <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
               <span>{t("banks.practice.countValue", { n: 2 })}</span>
@@ -287,10 +288,9 @@ export function ProjectPracticePage() {
             </button>
           </div>
           <label className="mt-5 flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={shuffleOptions}
-              onChange={(e) => setShuffleOptions(e.target.checked)}
+              onCheckedChange={(checked) => setShuffleOptions(checked === true)}
             />
             {t("banks.practice.shuffleOptions")}
           </label>

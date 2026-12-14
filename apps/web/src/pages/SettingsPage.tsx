@@ -26,8 +26,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { useAppStore, type ThemeMode } from "@/model/store";
-import { cn } from "@/lib/utils";
+import { cn, labelFrom } from "@/lib/utils";
 import { translateError } from "@/lib/i18n";
 
 import { models, removeModel, saveModel } from "@/lib/models";
@@ -66,24 +75,7 @@ function Toggle({
   label: string;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={cn(
-        "relative h-6 w-11 shrink-0 rounded-full bg-muted transition",
-        checked && "bg-primary",
-      )}
-    >
-      <span
-        className={cn(
-          "absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-sm transition-transform",
-          checked && "translate-x-5",
-        )}
-      />
-    </button>
+    <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
   );
 }
 
@@ -236,14 +228,13 @@ export function SettingsPage() {
               </span>
               <span className="text-muted-foreground">{fontScale}%</span>
             </div>
-            <input
-              type="range"
-              min="90"
-              max="115"
-              step="5"
+            <Slider
+              min={90}
+              max={115}
+              step={5}
               value={fontScale}
-              onChange={(event) => setFontScale(Number(event.target.value))}
-              className="mt-3 w-full accent-[var(--primary)]"
+              onValueChange={(value) => setFontScale(Number(value))}
+              className="mt-3 w-full"
             />
           </div>
           <div className="flex items-center justify-between">
@@ -283,14 +274,13 @@ export function SettingsPage() {
                 {t("common.minutes", { n: dailyMinutes })}
               </span>
             </div>
-            <input
-              type="range"
-              min="15"
-              max="120"
-              step="5"
+            <Slider
+              min={15}
+              max={120}
+              step={5}
               value={dailyMinutes}
-              onChange={(event) => setDailyMinutes(Number(event.target.value))}
-              className="mt-3 w-full accent-[var(--primary)]"
+              onValueChange={(value) => setDailyMinutes(Number(value))}
+              className="mt-3 w-full"
             />
           </div>
           <div>
@@ -298,21 +288,32 @@ export function SettingsPage() {
               {t("settings.practice.threshold")}
             </label>
             <div className="flex items-center gap-3">
-              <select
-                value={wrongThreshold}
-                onChange={(event) =>
-                  void setWrongThreshold(Number(event.target.value)).catch(
-                    (error) => setNotice(error.message),
-                  )
-                }
-                className="h-8 rounded-md border bg-background px-3 text-xs"
+              <Select
+                itemToStringLabel={labelFrom(
+                  [1, 2, 3, 4].map((n) => ({
+                    value: String(n),
+                    label: t("settings.practice.streak", { n }),
+                  })),
+                )}
+                value={String(wrongThreshold)}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  void setWrongThreshold(Number(v)).catch((error) =>
+                    setNotice(error.message),
+                  );
+                }}
               >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {t("settings.practice.streak", { n })}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="h-8 w-auto text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4].map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {t("settings.practice.streak", { n })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <span className="text-[10px] text-muted-foreground">
                 {t("settings.practice.thresholdNote")}
               </span>
@@ -509,25 +510,36 @@ export function SettingsPage() {
               <label className="mb-1.5 block text-xs font-medium">
                 {t("settings.dialog.provider")}
               </label>
-              <select
+              <Select
+                itemToStringLabel={labelFrom(
+                  providerIds.map((id) => ({
+                    value: id,
+                    label: providerLabel(id, t),
+                  })),
+                )}
                 value={keyForm.provider}
-                onChange={(event) =>
+                onValueChange={(v) => {
+                  if (!v) return;
                   setKeyForm({
                     ...keyForm,
                     key: "",
                     model: "",
-                    provider: event.target.value as ProviderId,
-                    baseUrl: baseUrlByProvider.get(event.target.value) ?? "",
-                  })
-                }
-                className="h-9 w-full rounded-md border bg-background px-3 text-xs"
+                    provider: v as ProviderId,
+                    baseUrl: baseUrlByProvider.get(v) ?? "",
+                  });
+                }}
               >
-                {providerIds.map((id) => (
-                  <option key={id} value={id}>
-                    {providerLabel(id, t)}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {providerIds.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {providerLabel(id, t)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium">
@@ -564,24 +576,36 @@ export function SettingsPage() {
                 }
                 placeholder="sk-…"
               />
-              <select
+              <Select
                 aria-label={t("settings.dialog.storage")}
-                className="mt-3 border p-2 w-full"
+                itemToStringLabel={labelFrom([
+                  { value: "local", label: t("settings.dialog.storageLocal") },
+                  {
+                    value: "remote",
+                    label: t("settings.dialog.storageRemote"),
+                  },
+                ])}
                 value={keyForm.storage}
-                onChange={(e) =>
+                onValueChange={(v) => {
+                  if (!v) return;
                   setKeyForm({
                     ...keyForm,
-                    storage: e.target.value === "local" ? "local" : "remote",
-                  })
-                }
+                    storage: v === "local" ? "local" : "remote",
+                  });
+                }}
               >
-                <option value="local">
-                  {t("settings.dialog.storageLocal")}
-                </option>
-                <option value="remote">
-                  {t("settings.dialog.storageRemote")}
-                </option>
-              </select>
+                <SelectTrigger className="mt-3 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="local">
+                    {t("settings.dialog.storageLocal")}
+                  </SelectItem>
+                  <SelectItem value="remote">
+                    {t("settings.dialog.storageRemote")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>

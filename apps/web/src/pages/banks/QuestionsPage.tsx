@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
+import { labelFrom } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +23,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PageHeader } from "@/components/shared";
 import type { Question, QuestionType } from "@/model/mock-data";
 import { useAppStore } from "@/model/store";
@@ -227,36 +237,62 @@ export function QuestionsPage() {
                 />
               </div>
               <div className="flex gap-2">
-                <select
+                <Select
+                  itemToStringLabel={labelFrom([
+                    { value: "all", label: t("banks.questions.allTypes") },
+                    ...types.map((item) => ({
+                      value: item,
+                      label: t(`question.type.${item}`),
+                    })),
+                  ])}
                   value={type}
-                  onChange={(event) =>
-                    setType(event.target.value as QuestionType | "all")
-                  }
-                  className="h-9 min-w-28 rounded-lg border bg-background px-3 text-xs"
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    setType(v as QuestionType | "all");
+                  }}
                 >
-                  <option value="all">{t("banks.questions.allTypes")}</option>
-                  {types.map((item) => (
-                    <option key={item} value={item}>
-                      {t(`question.type.${item}`)}
-                    </option>
-                  ))}
-                </select>
-                <select
+                  <SelectTrigger className="h-9 min-w-28 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">
+                      {t("banks.questions.allTypes")}
+                    </SelectItem>
+                    {types.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {t(`question.type.${item}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  itemToStringLabel={labelFrom([
+                    { value: "all", label: t("banks.questions.allStatuses") },
+                    ...statuses.map((item) => ({
+                      value: item,
+                      label: t(`question.status.${item}`),
+                    })),
+                  ])}
                   value={status}
-                  onChange={(event) =>
-                    setStatus(event.target.value as Question["status"] | "all")
-                  }
-                  className="h-9 min-w-28 rounded-lg border bg-background px-3 text-xs"
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    setStatus(v as Question["status"] | "all");
+                  }}
                 >
-                  <option value="all">
-                    {t("banks.questions.allStatuses")}
-                  </option>
-                  {statuses.map((item) => (
-                    <option key={item} value={item}>
-                      {t(`question.status.${item}`)}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger className="h-9 min-w-28 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">
+                      {t("banks.questions.allStatuses")}
+                    </SelectItem>
+                    {statuses.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {t(`question.status.${item}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -312,14 +348,12 @@ export function QuestionsPage() {
               <thead>
                 <tr className="border-b bg-muted/45 text-[11px] text-muted-foreground">
                   <th className="w-12 px-4 py-3">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={t("banks.questions.selectAll")}
                       checked={
                         filtered.length > 0 && selected.size === filtered.length
                       }
-                      onChange={toggleAll}
-                      className="accent-[var(--primary)]"
+                      onCheckedChange={toggleAll}
                     />
                   </th>
                   <th className="px-3 py-3 font-medium">
@@ -346,13 +380,12 @@ export function QuestionsPage() {
                     className="border-b last:border-0 hover:bg-muted/25"
                   >
                     <td className="px-4 py-4">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         aria-label={t("banks.questions.selectQuestion", {
                           id: question.id,
                         })}
                         checked={selected.has(question.id)}
-                        onChange={() =>
+                        onCheckedChange={() =>
                           setSelected((previous) => {
                             const next = new Set(previous);
                             if (next.has(question.id)) next.delete(question.id);
@@ -360,7 +393,6 @@ export function QuestionsPage() {
                             return next;
                           })
                         }
-                        className="accent-[var(--primary)]"
                       />
                     </td>
                     <td className="max-w-md px-3 py-4">
@@ -465,13 +497,13 @@ export function QuestionsPage() {
                 <label className="mb-1.5 block text-xs font-medium">
                   {t("banks.questions.stemLabel")}
                 </label>
-                <textarea
+                <Textarea
                   required
                   value={form.stem}
                   onChange={(event) =>
                     setForm({ ...form, stem: event.target.value })
                   }
-                  className="min-h-24 w-full rounded-lg border bg-background p-3 text-sm leading-6 outline-none focus:border-primary"
+                  className="min-h-24 bg-background leading-6"
                   placeholder={t("banks.questions.stemPlaceholder")}
                 />
               </div>
@@ -480,48 +512,71 @@ export function QuestionsPage() {
                   <label className="mb-1.5 block text-xs font-medium">
                     {t("banks.questions.typeLabel")}
                   </label>
-                  <select
+                  <Select
+                    itemToStringLabel={labelFrom(
+                      types.map((item) => ({
+                        value: item,
+                        label: t(`question.type.${item}`),
+                      })),
+                    )}
                     value={form.type}
-                    onChange={(event) =>
+                    onValueChange={(v) => {
+                      if (!v) return;
                       setForm({
                         ...form,
-                        type: event.target.value as QuestionType,
-                      })
-                    }
-                    className="h-9 w-full rounded-lg border bg-background px-3 text-sm"
+                        type: v as QuestionType,
+                      });
+                    }}
                   >
-                    {types.map((item) => (
-                      <option key={item} value={item}>
-                        {t(`question.type.${item}`)}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="h-9 w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {types.map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {t(`question.type.${item}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium">
                     {t("banks.questions.difficultyLabel")}
                   </label>
-                  <select
+                  <Select
+                    itemToStringLabel={labelFrom([
+                      { value: "easy", label: t("question.difficulty.easy") },
+                      {
+                        value: "medium",
+                        label: t("question.difficulty.medium"),
+                      },
+                      { value: "hard", label: t("question.difficulty.hard") },
+                    ])}
                     value={form.difficulty}
-                    onChange={(event) =>
+                    onValueChange={(v) => {
+                      if (!v) return;
                       setForm({
                         ...form,
-                        difficulty: event.target
-                          .value as Question["difficulty"],
-                      })
-                    }
-                    className="h-9 w-full rounded-lg border bg-background px-3 text-sm"
+                        difficulty: v as Question["difficulty"],
+                      });
+                    }}
                   >
-                    <option value="easy">
-                      {t("question.difficulty.easy")}
-                    </option>
-                    <option value="medium">
-                      {t("question.difficulty.medium")}
-                    </option>
-                    <option value="hard">
-                      {t("question.difficulty.hard")}
-                    </option>
-                  </select>
+                    <SelectTrigger className="h-9 w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="easy">
+                        {t("question.difficulty.easy")}
+                      </SelectItem>
+                      <SelectItem value="medium">
+                        {t("question.difficulty.medium")}
+                      </SelectItem>
+                      <SelectItem value="hard">
+                        {t("question.difficulty.hard")}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               {form.type !== "blank" && form.type !== "essay" && (
@@ -529,12 +584,12 @@ export function QuestionsPage() {
                   <label className="mb-1.5 block text-xs font-medium">
                     {t("banks.questions.optionsLabel")}
                   </label>
-                  <textarea
+                  <Textarea
                     value={form.options}
                     onChange={(event) =>
                       setForm({ ...form, options: event.target.value })
                     }
-                    className="min-h-28 w-full rounded-lg border bg-background p-3 text-sm outline-none focus:border-primary"
+                    className="min-h-28 bg-background"
                     placeholder={t("banks.questions.optionsPlaceholder")}
                   />
                 </div>
@@ -556,12 +611,12 @@ export function QuestionsPage() {
                 <label className="mb-1.5 block text-xs font-medium">
                   {t("banks.questions.explanationLabel")}
                 </label>
-                <textarea
+                <Textarea
                   value={form.explanation}
                   onChange={(event) =>
                     setForm({ ...form, explanation: event.target.value })
                   }
-                  className="min-h-20 w-full rounded-lg border bg-background p-3 text-sm outline-none focus:border-primary"
+                  className="min-h-20 bg-background"
                 />
               </div>
               <div>

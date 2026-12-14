@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, type LucideIcon } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
 export function PageHeader({ title }: { title: string }) {
@@ -60,17 +61,15 @@ export function ProgressBar({
   className?: string;
 }) {
   return (
-    <div
-      className={cn("h-1.5 overflow-hidden rounded-full bg-muted", className)}
-    >
-      <div
-        className="h-full rounded-full bg-primary transition-[width] duration-500"
-        style={{
-          width: `${Math.min(100, Math.max(0, value))}%`,
-          backgroundColor: color,
-        }}
-      />
-    </div>
+    <Progress
+      value={Math.min(100, Math.max(0, value))}
+      className={cn(
+        "[&_[data-slot=progress-track]]:h-1.5",
+        color && "[&_[data-slot=progress-indicator]]:bg-(--bar-color)",
+        className,
+      )}
+      style={color ? ({ "--bar-color": color } as CSSProperties) : undefined}
+    />
   );
 }
 

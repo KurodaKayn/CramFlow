@@ -5,7 +5,17 @@ import { translateError } from "@/lib/i18n";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { previewQuestions, type ImportPreview } from "@cramflow/shared";
+import { labelFrom } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PageHeader } from "@/components/shared";
 import { models, convert, type Model } from "@/lib/models";
 import { useAppStore } from "@/model/store";
@@ -168,20 +178,35 @@ export function ImportPage() {
       {!result && !rows.length && (
         <div className="space-y-4">
           <div className="flex items-center gap-3 flex-wrap">
-            <select
-              aria-label={t("banks.import.modelAria")}
-              className="border p-2 text-xs max-w-full"
+            <Select
+              itemToStringLabel={labelFrom(
+                configs.map((c) => ({
+                  value: c.id,
+                  label: `${c.model} · ${c.storage} · ${c.id.slice(0, 6)}`,
+                })),
+              )}
               value={aiConfigId}
-              disabled={aiBusy}
-              onChange={(e) => setAiConfigId(e.target.value)}
+              onValueChange={(v) => v && setAiConfigId(v)}
+              disabled={aiBusy || !configs.length}
             >
-              {!configs.length && <option>{t("banks.import.noModels")}</option>}
-              {configs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.model} · {c.storage} · {c.id.slice(0, 6)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                aria-label={t("banks.import.modelAria")}
+                className="max-w-full text-xs"
+              >
+                <SelectValue
+                  placeholder={
+                    !configs.length ? t("banks.import.noModels") : undefined
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {configs.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.model} · {c.storage} · {c.id.slice(0, 6)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button
               variant="outline"
               disabled={!aiConfigId || aiBusy || extracting}
@@ -189,18 +214,25 @@ export function ImportPage() {
             >
               {aiBusy ? t("banks.import.aiBusy") : t("banks.import.aiConvert")}
             </Button>
-            <select
-              aria-label={t("banks.import.formatAria")}
+            <Select
+              itemToStringLabel={labelFrom([
+                { value: "json", label: "JSON" },
+                { value: "csv", label: "CSV" },
+              ])}
               value={format}
-              onChange={(e) => {
+              onValueChange={(v) => {
                 previewVersion.current++;
-                setFormat(e.target.value as "json" | "csv");
+                setFormat(v as "json" | "csv");
               }}
-              className="h-9 rounded-md border bg-background px-3 text-sm"
             >
-              <option value="json">JSON</option>
-              <option value="csv">CSV</option>
-            </select>
+              <SelectTrigger aria-label={t("banks.import.formatAria")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="json">JSON</SelectItem>
+                <SelectItem value="csv">CSV</SelectItem>
+              </SelectContent>
+            </Select>
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs">
               <Upload className="size-4" />
               {extracting
@@ -244,14 +276,14 @@ export function ImportPage() {
           <p className="text-xs leading-6 text-muted-foreground">
             {t("banks.import.fieldsHint")}
           </p>
-          <textarea
+          <Textarea
             aria-label={t("banks.import.contentAria")}
             value={text}
             onChange={(e) => {
               previewVersion.current++;
               setText(e.target.value);
             }}
-            className="min-h-80 w-full rounded-lg border bg-background p-4 font-mono text-xs leading-6"
+            className="min-h-80 bg-background p-4 font-mono text-xs leading-6"
           />
           <div className="flex justify-end">
             <Button onClick={parse}>
@@ -272,12 +304,11 @@ export function ImportPage() {
           <div className="divide-y border-y">
             {rows.map((row) => (
               <label key={row.row} className="flex gap-3 py-4">
-                <input
-                  type="checkbox"
+                <Checkbox
                   className="mt-1"
                   checked={selected.has(row.row)}
                   disabled={!row.question || row.duplicate}
-                  onChange={() =>
+                  onCheckedChange={() =>
                     setSelected((old) => {
                       const next = new Set(old);
                       if (next.has(row.row)) next.delete(row.row);

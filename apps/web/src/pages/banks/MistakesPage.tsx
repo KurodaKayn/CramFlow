@@ -5,7 +5,16 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PageHeader, ProgressBar } from "@/components/shared";
+import { labelFrom } from "@/lib/utils";
 import { useAppStore } from "@/model/store";
 
 export function MistakesPage() {
@@ -20,6 +29,10 @@ export function MistakesPage() {
   const setThreshold = useAppStore((state) => state.setWrongThreshold);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
+  const thresholdOptions = [1, 2, 3, 4].map((n) => ({
+    value: n,
+    label: t("banks.mistakes.streakOption", { n }),
+  }));
   const mistakes = questions.filter(
     (question) => question.inMistakes && question.stem.includes(query),
   );
@@ -43,11 +56,11 @@ export function MistakesPage() {
       <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_280px]">
         <Card className="border-0 ring-border/80">
           <CardContent className="flex flex-wrap items-center gap-4 p-4">
-            <input
+            <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("banks.mistakes.searchPlaceholder")}
-              className="h-9 min-w-0 flex-1 rounded-lg border bg-background px-3 text-xs outline-none focus:border-primary"
+              className="h-9 min-w-0 flex-1 text-xs"
             />
             <span className="text-xs text-muted-foreground">
               {t("banks.mistakes.count", { n: mistakes.length })}
@@ -68,21 +81,27 @@ export function MistakesPage() {
           <CardContent className="flex items-center gap-3 p-4">
             <Settings2 className="size-4 text-primary" />
             <span className="text-xs">{t("banks.mistakes.threshold")}</span>
-            <select
-              value={threshold}
-              onChange={(event) => {
-                void setThreshold(Number(event.target.value))
+            <Select
+              value={String(threshold)}
+              onValueChange={(v) => {
+                if (!v) return;
+                void setThreshold(Number(v))
                   .then(() => setNotice(t("banks.mistakes.thresholdSaved")))
                   .catch((error) => setNotice(error.message));
               }}
-              className="ml-auto h-8 rounded-lg border bg-background px-2 text-xs"
+              itemToStringLabel={labelFrom(thresholdOptions)}
             >
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  {t("banks.mistakes.streakOption", { n })}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="ml-auto w-auto">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {thresholdOptions.map((o) => (
+                  <SelectItem key={o.value} value={String(o.value)}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </CardContent>
         </Card>
       </div>

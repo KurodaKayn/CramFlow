@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Bot,
   CalendarRange,
-  ChevronRight,
   Command,
   LayoutDashboard,
   LibraryBig,
@@ -23,12 +22,22 @@ import {
 } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import {
+  Command as CommandRoot,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { useAppStore, usePlan } from "@/model/store";
 import { cn } from "@/lib/utils";
 
@@ -151,86 +160,49 @@ function CommandPalette({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [query, setQuery] = useState("");
   const navigate = useNavigate();
   const { t } = useTranslation();
   const banks = useAppStore((state) => state.banks);
-  const actions = useMemo(
-    () => [
-      ...navigation.map((item) => ({
-        label: t(item.label),
-        to: item.to,
-        icon: item.icon,
-        group: t("nav.group.pages"),
-      })),
-      ...banks.map((bank) => ({
-        label: bank.name,
-        to: `/banks/${bank.id}`,
-        icon: LibraryBig,
-        group: t("nav.group.banks"),
-      })),
-    ],
-    [banks, t],
-  );
-  const filtered = actions.filter((item) =>
-    item.label.toLowerCase().includes(query.toLowerCase()),
-  );
 
   const run = (to: string) => {
     navigate(to);
     onOpenChange(false);
-    setQuery("");
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className="top-[22%] max-w-xl translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl"
-      >
-        <DialogHeader className="sr-only">
-          <DialogTitle>{t("nav.commandPanel")}</DialogTitle>
-          <DialogDescription>{t("nav.commandDesc")}</DialogDescription>
-        </DialogHeader>
-        <div className="flex items-center gap-3 border-b px-4">
-          <Search className="size-4 text-muted-foreground" />
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("nav.commandPlaceholder")}
-            className="h-14 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          />
-          <kbd className="rounded-md border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-            ESC
-          </kbd>
-        </div>
-        <div className="nice-scrollbar max-h-[360px] overflow-y-auto p-2">
-          {filtered.length === 0 && (
-            <div className="py-10 text-center text-sm text-muted-foreground">
-              {t("nav.noResults")}
-            </div>
-          )}
-          {filtered.map((item) => (
-            <button
-              type="button"
-              key={item.to}
-              onClick={() => run(item.to)}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted"
-            >
-              <span className="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <item.icon className="size-4" />
-              </span>
-              <span>{item.label}</span>
-              <span className="ml-auto text-[10px] text-muted-foreground">
-                {item.group}
-              </span>
-              <ChevronRight className="size-3.5 text-muted-foreground" />
-            </button>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("nav.commandPanel")}
+      description={t("nav.commandDesc")}
+      className="max-w-xl"
+    >
+      <CommandRoot>
+        <CommandInput placeholder={t("nav.commandPlaceholder")} />
+        <CommandList className="max-h-[360px]">
+          <CommandEmpty>{t("nav.noResults")}</CommandEmpty>
+          <CommandGroup heading={t("nav.group.pages")}>
+            {navigation.map((item) => (
+              <CommandItem key={item.to} onSelect={() => run(item.to)}>
+                <item.icon />
+                <span>{t(item.label)}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          <CommandGroup heading={t("nav.group.banks")}>
+            {banks.map((bank) => (
+              <CommandItem
+                key={bank.id}
+                onSelect={() => run(`/banks/${bank.id}`)}
+              >
+                <LibraryBig />
+                <span>{bank.name}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </CommandRoot>
+    </CommandDialog>
   );
 }
 
@@ -352,31 +324,35 @@ export function DashboardLayout() {
           >
             <Menu />
           </Button>
-          <nav
+          <Breadcrumb
             aria-label={t("nav.breadcrumb")}
-            className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:flex"
+            className="hidden min-w-0 sm:block"
           >
-            {breadcrumbs.map((item, index) => (
-              <span
-                key={`${item.label}-${item.to ?? "current"}`}
-                className="flex min-w-0 items-center gap-1.5"
-              >
-                {index > 0 && <ChevronRight className="size-3 shrink-0" />}
-                {item.to ? (
-                  <Link
-                    to={item.to}
-                    className="shrink-0 transition-colors hover:text-foreground"
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <span className="truncate font-medium text-foreground">
-                    {item.label}
-                  </span>
-                )}
-              </span>
-            ))}
-          </nav>
+            <BreadcrumbList className="flex-nowrap gap-1.5 text-xs">
+              {breadcrumbs.map((item, index) => (
+                <span
+                  key={`${item.label}-${item.to ?? "current"}`}
+                  className="flex min-w-0 items-center gap-1.5"
+                >
+                  {index > 0 && <BreadcrumbSeparator />}
+                  <BreadcrumbItem>
+                    {item.to ? (
+                      <BreadcrumbLink
+                        render={<Link to={item.to} />}
+                        className="shrink-0"
+                      >
+                        {item.label}
+                      </BreadcrumbLink>
+                    ) : (
+                      <BreadcrumbPage className="truncate font-medium">
+                        {item.label}
+                      </BreadcrumbPage>
+                    )}
+                  </BreadcrumbItem>
+                </span>
+              ))}
+            </BreadcrumbList>
+          </Breadcrumb>
           <button
             type="button"
             onClick={() => setCommandOpen(true)}

@@ -2,12 +2,29 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { Bot, Send, Trash2, Save } from "lucide-react";
+import { labelFrom } from "@/lib/utils";
 import {
   questionSchema,
   conversionPrompt,
   type Messages,
 } from "@cramflow/shared";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { models, chat, type Model } from "@/lib/models";
 import { useAppStore } from "@/model/store";
 import type { Question } from "@/model/mock-data";
@@ -21,19 +38,31 @@ export function AssistantPage() {
   }, [loadQuestions]);
   return (
     <section className="mx-auto max-w-3xl text-sm">
-      <select
-        className="w-full border-b py-3"
-        aria-label={t("assistant.questionSelectAria")}
-        value={q?.id ?? ""}
-        onChange={(e) => setParams({ question: e.target.value })}
+      <Combobox
+        items={questions}
+        itemToStringLabel={(item: Question) => item.stem}
+        value={q ?? null}
+        onValueChange={(item: Question | null) =>
+          setParams({ question: item?.id ?? "" })
+        }
       >
-        <option value="">{t("assistant.freeChat")}</option>
-        {questions.map((q) => (
-          <option value={q.id} key={q.id}>
-            {q.stem.slice(0, 90)}
-          </option>
-        ))}
-      </select>
+        <ComboboxInput
+          aria-label={t("assistant.questionSelectAria")}
+          placeholder={t("assistant.freeChat")}
+          showClear
+          className="w-full"
+        />
+        <ComboboxContent>
+          <ComboboxEmpty>{t("nav.noResults")}</ComboboxEmpty>
+          <ComboboxList>
+            {(item: Question) => (
+              <ComboboxItem key={item.id} value={item}>
+                {item.stem.slice(0, 90)}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
       <Thread key={`${owner}:${q?.id}`} owner={owner} q={q} />
     </section>
   );
@@ -138,18 +167,28 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
       <div className="flex gap-2 py-4 items-center">
         <Bot size={18} />
         {configs.length ? (
-          <select
-            className="min-w-0"
+          <Select
             aria-label={t("assistant.modelAria")}
+            itemToStringLabel={labelFrom(
+              configs.map((c) => ({
+                value: c.id,
+                label: `${c.model} · ${c.storage} · ${c.id.slice(0, 6)}`,
+              })),
+            )}
             value={id}
-            onChange={(e) => choose(e.target.value)}
+            onValueChange={(v) => v && choose(v)}
           >
-            {configs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.model} · {c.storage} · {c.id.slice(0, 6)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="min-w-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {configs.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.model} · {c.storage} · {c.id.slice(0, 6)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : (
           <Link to="/settings">{t("assistant.addModel")}</Link>
         )}
@@ -187,8 +226,8 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
           <summary className="cursor-pointer">
             {variant ? t("assistant.previewVariant") : t("assistant.editDraft")}
           </summary>
-          <textarea
-            className="border my-2 w-full p-3"
+          <Textarea
+            className="my-2 w-full"
             rows={6}
             value={draft}
             onChange={(e) => edit(e.target.value)}
@@ -244,9 +283,9 @@ function Thread({ owner, q }: { owner: string; q?: Question }) {
           </div>
         ))}
       </div>
-      <textarea
+      <Textarea
         placeholder={t("assistant.placeholder")}
-        className="border rounded-md w-full p-4"
+        className="w-full"
         rows={4}
         value={text}
         disabled={busy}

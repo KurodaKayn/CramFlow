@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { BankMark, PageHeader, ProgressBar } from "@/components/shared";
 import { dateKey } from "@/model/planning";
 import type { Bank } from "@/model/mock-data";
@@ -393,13 +394,13 @@ export function BanksPage() {
                 <label className="mb-1.5 block text-xs font-medium">
                   {t("banks.list.descriptionLabel")}
                 </label>
-                <textarea
+                <Textarea
                   value={form.description}
                   onChange={(event) =>
                     setForm({ ...form, description: event.target.value })
                   }
                   placeholder={t("banks.list.descriptionPlaceholder")}
-                  className="min-h-20 w-full rounded-lg border bg-background p-3 text-sm outline-none focus:border-primary"
+                  className="min-h-20 bg-background"
                 />
               </div>
               <p className="text-xs text-muted-foreground">

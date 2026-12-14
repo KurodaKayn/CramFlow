@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, Target, ArrowRight } from "lucide-react";
+import { Target, ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { labelFrom } from "@/lib/utils";
@@ -58,23 +58,14 @@ function ProjectGoal({ bank }: { bank: Bank }) {
           }}
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="space-y-2 text-xs">
-              <span className="flex items-center gap-2">
-                <CalendarDays className="size-4" />
-                {t("study.plan.examDateLabel")}
-              </span>
-              <DatePicker
-                value={examDate}
-                onChange={setExamDate}
-                placeholder={t("study.plan.examDateLabel")}
-                className="w-full"
-              />
-            </label>
-            <label className="space-y-2 text-xs">
-              <span className="flex items-center gap-2">
-                <Target className="size-4" />
-                {t("study.plan.targetScoreLabel")}
-              </span>
+            <DatePicker
+              value={examDate}
+              onChange={setExamDate}
+              placeholder={t("study.plan.examDateLabel")}
+              className="w-full"
+            />
+            <div className="relative">
+              <Target className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2" />
               <Input
                 type="number"
                 min={1}
@@ -83,8 +74,10 @@ function ProjectGoal({ bank }: { bank: Bank }) {
                 required
                 value={targetScore}
                 onChange={(event) => setTargetScore(event.target.value)}
+                placeholder={t("study.plan.targetScoreLabel")}
+                className="pl-9"
               />
-            </label>
+            </div>
           </div>
           <div className="my-5">
             <div className="mb-2 flex justify-between text-xs text-muted-foreground">

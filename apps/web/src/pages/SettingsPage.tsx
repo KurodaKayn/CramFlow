@@ -165,15 +165,7 @@ export function SettingsPage() {
       )}
 
       <section className="space-y-5">
-        <div>
-          <h3 className="text-sm font-semibold">
-            {t("settings.appearance.title")}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("settings.appearance.note")}
-          </p>
-        </div>
-        <div className="space-y-5 border-t pt-5">
+        <div className="space-y-5">
           <div>
             <label className="mb-2 block text-xs font-medium">
               {t("settings.appearance.theme")}
@@ -253,16 +245,8 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-5">
-        <div>
-          <h3 className="text-sm font-semibold">
-            {t("settings.practice.title")}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("settings.practice.note")}
-          </p>
-        </div>
-        <div className="space-y-5 border-t pt-5">
+      <section className="space-y-5 border-t pt-5">
+        <div className="space-y-5">
           <div>
             <label className="mb-1.5 block text-xs font-medium">
               {t("settings.practice.threshold")}
@@ -341,22 +325,20 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-5">
+      <section className="space-y-5 border-t pt-5">
         <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold">
-              {t("settings.models.title")}
-            </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("settings.models.note")}
-            </p>
-          </div>
+          <h3 className="text-sm font-semibold">
+            {t("settings.models.title")}
+          </h3>
           <Button variant="outline" size="sm" onClick={() => setKeyOpen(true)}>
             <Plus />
             {t("settings.models.addKey")}
           </Button>
         </div>
-        <div className="space-y-3 border-t pt-5">
+        <div className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            {t("settings.models.note")}
+          </p>
           {keys.length === 0 && (
             <div className="rounded-lg border border-dashed py-10 text-center text-xs text-muted-foreground">
               {t("settings.models.empty")}
@@ -443,32 +425,20 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-5">
-        <div>
-          <h3 className="text-sm font-semibold">
-            {t("settings.account.title")}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {user?.email.endsWith("@example.invalid")
-              ? t("settings.account.guestNote")
-              : t("settings.account.signedIn")}
-          </p>
-        </div>
-        <div className="space-y-4 border-t pt-5">
-          <div className="flex items-center gap-4">
-            <span className="flex size-12 items-center justify-center rounded-full bg-[#e4d6bd] text-sm font-semibold text-[#594c37]">
-              {user?.name.slice(0, 1)}
-            </span>
-            <div>
-              <div className="text-xs font-semibold">{user?.name}</div>
-              <div className="text-[10px] text-muted-foreground">
-                {user?.email}
-              </div>
+      <section className="space-y-5 border-t pt-5">
+        <div className="flex items-center gap-4">
+          <span className="flex size-12 items-center justify-center rounded-full bg-[#e4d6bd] text-sm font-semibold text-[#594c37]">
+            {user?.name.slice(0, 1)}
+          </span>
+          <div>
+            <div className="text-xs font-semibold">{user?.name}</div>
+            <div className="text-[10px] text-muted-foreground">
+              {user?.email}
             </div>
           </div>
           <Button
             variant="ghost"
-            className="text-destructive"
+            className="ml-auto text-destructive"
             onClick={() => void logout().catch((e) => setNotice(e.message))}
           >
             <LogOut />

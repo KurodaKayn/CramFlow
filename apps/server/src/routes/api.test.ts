@@ -124,7 +124,7 @@ test("pool bounds connection setup and enables idle cleanup", async () => {
     const { config } = db.pool;
     assert.equal(config.maxIdle, 4);
     assert.equal(config.connectionLimit, 10);
-    assert.equal(config.idleTimeout, 60_000);
+    assert.equal(config.idleTimeout, 600_000);
     assert.equal(Reflect.get(config, "connectionConfig").connectTimeout, 5_000);
   } finally {
     await db.end();

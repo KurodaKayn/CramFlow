@@ -54,7 +54,7 @@ export function createDatabase() {
     connectTimeout: 5_000,
     // mysql2 only schedules idle cleanup when maxIdle is below connectionLimit.
     maxIdle: 4,
-    idleTimeout: 60_000,
+    idleTimeout: 600_000,
     timezone: "Z",
   });
 }

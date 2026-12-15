@@ -5,14 +5,17 @@ import { BrowserRouter } from "react-router-dom";
 import "@/lib/i18n";
 import App from "@/app/App";
 import { queryClient } from "@/lib/query-client";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import "@/app/styles/index.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <TooltipProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </TooltipProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

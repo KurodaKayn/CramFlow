@@ -70,6 +70,36 @@ test("pool bounds connection setup and enables idle cleanup", async () => {
   }
 });
 
+test("workspace loads one session and one practice list", async (t) => {
+  const session = t.mock.fn(async () => ({ id: "owner" }));
+  const list = t.mock.fn(async () => [
+    { results: { q: { at: "now", rating: 3, correct: true } } },
+  ]);
+  const api = createApi(
+    ...([
+      {
+        session,
+        projects: async () => [],
+        preferences: async () => ({ wrongThreshold: 2 }),
+      },
+      { list: async () => [] },
+      { list },
+    ] as unknown as Parameters<typeof createApi>),
+  );
+  assert.equal((await api.request("/workspace")).status, 401);
+  const res = await api.request("/workspace", {
+    headers: { cookie: "session=sample" },
+  });
+  assert.deepEqual(await res.json(), {
+    banks: [],
+    activity: [{ id: "q", at: "now", rating: 3, correct: true }],
+    preferences: { wrongThreshold: 2 },
+  });
+  assert.equal(session.mock.callCount(), 1);
+  assert.equal(list.mock.callCount(), 1);
+  assert.deepEqual(list.mock.calls[0].arguments, ["owner"]);
+});
+
 test("密码加盐哈希及边界校验", async () => {
   const hash = await hashPassword("test-password");
   assert.notEqual(hash, await hashPassword("test-password"));

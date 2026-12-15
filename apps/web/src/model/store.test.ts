@@ -104,14 +104,13 @@ test("serves the local snapshot before the network responds", async () => {
 });
 
 test("falls back to the network when no snapshot exists", async () => {
-  mockedApi.mockImplementation(async (path: string) => {
-    if (path === "/projects") return [bank];
-    if (path === "/questions") return [question];
-    if (path === "/activity") return [];
-    return { wrongThreshold: 3 };
+  mockedApi.mockResolvedValue({
+    banks: [bank],
+    activity: [],
+    preferences: { wrongThreshold: 3 },
   });
-
   await useAppStore.getState().loadProjects("user-a");
+  expect(mockedApi.mock.calls).toEqual([["/workspace"]]);
 
   expect(useAppStore.getState().banks).toHaveLength(1);
   expect(useAppStore.getState().wrongThreshold).toBe(3);
@@ -154,10 +153,12 @@ test("a background refresh merges pending edits and still applies server activit
   // PATCH 挂起不回包，保证刷新返回时队列里仍有未同步修改
   mockedApi.mockImplementation(async (path: string, method?: string) => {
     if (method === "PATCH") return new Promise(() => {});
-    if (path === "/projects") return [{ ...bank, name: "服务端新名称" }];
     if (path === "/questions") return [{ ...question, stem: "服务端旧题干" }];
-    if (path === "/activity") return serverActivity;
-    return { wrongThreshold: 2 };
+    return {
+      banks: [{ ...bank, name: "服务端新名称" }],
+      activity: serverActivity,
+      preferences: { wrongThreshold: 2 },
+    };
   });
   await localDb.mutateQueue("user-a", () => [
     {
@@ -202,16 +203,13 @@ test("drops a refresh whose response was fetched before a local edit", async () 
   mockedApi.mockImplementation(async (path: string, method?: string) => {
     // PATCH 失败保持待同步状态，避免命中“同步成功后重新拉取”的另一条路径
     if (method === "PATCH") throw new Error("offline");
-    if (path === "/projects") return [{ ...bank, name: "服务端旧名称" }];
-    if (path === "/questions") {
-      await gate;
-      return [{ ...question, stem: "服务端旧题干" }];
-    }
-    if (path === "/activity") {
-      await gate;
-      return serverActivity;
-    }
-    return { wrongThreshold: 2 };
+    await gate;
+    if (path === "/questions") return [{ ...question, stem: "服务端旧题干" }];
+    return {
+      banks: [{ ...bank, name: "服务端旧名称" }],
+      activity: serverActivity,
+      preferences: { wrongThreshold: 2 },
+    };
   });
 
   const loading = useAppStore.getState().loadProjects("user-a");
@@ -294,9 +292,7 @@ test("startup does not fetch every question", async () => {
   const paths: string[] = [];
   mockedApi.mockImplementation(async (path: string) => {
     paths.push(path);
-    if (path === "/projects") return [bank];
-    if (path === "/activity") return [];
-    return { wrongThreshold: 2 };
+    return { banks: [bank], activity: [], preferences: { wrongThreshold: 2 } };
   });
 
   await useAppStore.getState().loadProjects("user-a");
@@ -347,9 +343,11 @@ test("a confirmed question import replaces the stale snapshot", async () => {
   mockedApi.mockImplementation(async (path: string, method?: string) => {
     if (method === "POST") return { imported: 1, skipped: 0 };
     if (path === "/questions") return [created];
-    if (path === "/projects") return [{ ...bank, questionCount: 1 }];
-    if (path === "/activity") return [];
-    return { wrongThreshold: 2 };
+    return {
+      banks: [{ ...bank, questionCount: 1 }],
+      activity: [],
+      preferences: { wrongThreshold: 2 },
+    };
   });
 
   await useAppStore.getState().addQuestion(created);
@@ -373,9 +371,11 @@ test("a successful sync refreshes server-derived bank statistics", async () => {
   mockedApi.mockImplementation(async (path: string, method?: string) => {
     if (method === "PATCH") return {};
     if (path === "/questions") return [{ ...question, stem: "改好的题干" }];
-    if (path === "/projects") return [{ ...bank, questionCount: 7 }];
-    if (path === "/activity") return [];
-    return { wrongThreshold: 2 };
+    return {
+      banks: [{ ...bank, questionCount: 7 }],
+      activity: [],
+      preferences: { wrongThreshold: 2 },
+    };
   });
 
   await useAppStore.getState().updateQuestion("q-1", { stem: "改好的题干" });

@@ -116,11 +116,11 @@ async function refreshFromServer(
 ) {
   const epoch = mutationEpoch;
   try {
-    const [activity, banks, preferences] = await Promise.all([
-      api<Activity[]>("/activity"),
-      api<Bank[]>("/projects"),
-      api<{ wrongThreshold: number }>("/preferences"),
-    ]);
+    const { activity, banks, preferences } = await api<{
+      activity: Activity[];
+      banks: Bank[];
+      preferences: { wrongThreshold: number };
+    }>("/workspace");
     // 题目按需加载：没有显式请求就不拉全量，沿用本地已缓存的部分
     const questions = options.questions
       ? await api<Question[]>("/questions")

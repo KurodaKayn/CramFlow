@@ -6,7 +6,7 @@ import { InputError, tokenHash, workspaceService } from "../services/workspace";
 import type { QuestionRepository } from "../repositories/mysql/questions";
 import { mountQuestions } from "./questions";
 import type { PracticeRepository } from "../repositories/mysql/practice";
-import { mountPractice } from "./practice";
+import { activityFrom, mountPractice } from "./practice";
 import { memoryStats } from "../services/practice";
 import { planDays, planRequest } from "../services/plan";
 import { aiService } from "../services/ai";
@@ -131,33 +131,42 @@ export function createApi(
     ]);
     return c.json(planDays(items, projects, sessions, request));
   });
-  api.get("/projects", async (c) => {
-    const userId = c.get("user").id;
+  async function projectData(userId: string) {
     const [items, sessions, projects] = await Promise.all([
       questions.list(userId),
       practice.list(userId),
       repo.projects(userId),
     ]);
     const now = new Date();
-    return c.json(
-      projects.map((project) => {
-        const bankQuestions = items.filter((q) => q.bankId === project.id);
-        const stats = memoryStats(
-          bankQuestions.map((q) => q.id),
-          sessions,
-          now,
-          typeof project.examDate === "string" ? project.examDate : undefined,
-        );
-        return {
-          ...project,
-          questionCount: bankQuestions.length,
-          predictedScore: stats.examRetention,
-          accuracy: stats.accuracy,
-          mastered: stats.mastered,
-          highRisk: stats.highRisk,
-        };
-      }),
-    );
+    const banks = projects.map((project) => {
+      const bankQuestions = items.filter((q) => q.bankId === project.id);
+      const stats = memoryStats(
+        bankQuestions.map((q) => q.id),
+        sessions,
+        now,
+        typeof project.examDate === "string" ? project.examDate : undefined,
+      );
+      return {
+        ...project,
+        questionCount: bankQuestions.length,
+        predictedScore: stats.examRetention,
+        accuracy: stats.accuracy,
+        mastered: stats.mastered,
+        highRisk: stats.highRisk,
+      };
+    });
+    return { banks, sessions };
+  }
+  api.get("/projects", async (c) =>
+    c.json((await projectData(c.get("user").id)).banks),
+  );
+  api.get("/workspace", async (c) => {
+    const userId = c.get("user").id;
+    const [{ banks, sessions }, preferences] = await Promise.all([
+      projectData(userId),
+      repo.preferences(userId),
+    ]);
+    return c.json({ banks, activity: activityFrom(sessions), preferences });
   });
   api.get("/projects/:id/memory", async (c) => {
     const userId = c.get("user").id;

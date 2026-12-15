@@ -5,6 +5,19 @@ import { practiceService } from "../services/practice";
 import type { WorkspaceRepository } from "../repositories/interfaces";
 
 type Env = { Variables: { user: { id: string; email: string; name: string } } };
+export function activityFrom(
+  sessions: Awaited<ReturnType<PracticeRepository["list"]>>,
+) {
+  return sessions.flatMap((s) =>
+    Object.entries(s.results).map(([id, { at, rating, correct }]) => ({
+      id,
+      at,
+      rating,
+      correct,
+    })),
+  );
+}
+
 export function mountPractice(
   api: Hono<Env>,
   repo: PracticeRepository,
@@ -13,16 +26,7 @@ export function mountPractice(
 ) {
   const service = practiceService(repo, questions, workspace);
   api.get("/activity", async (c) =>
-    c.json(
-      (await repo.list(c.get("user").id)).flatMap((s) =>
-        Object.entries(s.results).map(([id, { at, rating, correct }]) => ({
-          id,
-          at,
-          rating,
-          correct,
-        })),
-      ),
-    ),
+    c.json(activityFrom(await repo.list(c.get("user").id))),
   );
   api.get("/practice", async (c) => c.json(await repo.list(c.get("user").id)));
   api.post("/practice", async (c) =>

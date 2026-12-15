@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 export type PracticeData = {
   id: string;
   bankId: string;
+  planId?: string;
   questions: Question[];
   cursor: number;
   results: Record<
@@ -67,6 +68,7 @@ export function PracticeSession({
     api<PracticeData>("/practice", "POST", {
       bankId: questions[0].bankId,
       daily,
+      offset: -new Date().getTimezoneOffset(),
       ids: questions.map((q) => q.id),
     })
       .then(setSession)

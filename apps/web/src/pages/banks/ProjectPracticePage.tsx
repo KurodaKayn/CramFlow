@@ -47,7 +47,12 @@ export function ProjectPracticePage() {
       .then((items) =>
         setResumable(
           items
-            .filter((s) => s.bankId === bankId && s.cursor < s.questions.length)
+            .filter(
+              (s) =>
+                !s.planId &&
+                s.bankId === bankId &&
+                s.cursor < s.questions.length,
+            )
             .at(-1),
         ),
       )

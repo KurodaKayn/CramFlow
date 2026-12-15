@@ -250,7 +250,22 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
     const today = (await (
       await call("/today", "GET", undefined, cookieA)
     ).json()) as { queue: { id: string }[] };
-    assert.equal(today.queue.length, 5);
+    assert.equal(today.queue.length, 0);
+    const join = await call(
+      `/projects/${project.id}`,
+      "PATCH",
+      {
+        planAction: "join",
+        examDate: "2099-12-25",
+        targetScore: 90,
+      },
+      cookieA,
+    );
+    assert.equal(join.status, 200);
+    const [first] = (await (
+      await call("/plan", "POST", { offset: 480 }, cookieA)
+    ).json()) as { queue: { id: string }[] }[];
+    assert.equal(first.queue.length, 5);
     assert.equal(
       (
         await call(
@@ -294,7 +309,7 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
           cookieA,
         )
       ).status,
-      201,
+      404,
     );
     await call(`/projects/${secondProject.id}`, "DELETE", {}, cookieA);
     const started = await call(
@@ -363,6 +378,31 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
       Object.values(completedSession.results).filter((r) => r.correct).length,
       5,
     );
+    const readPlan = async () =>
+      (await (await call("/today", "GET", undefined, cookieA)).json()) as {
+        completed: number;
+        queue: { id: string }[];
+      };
+    assert.equal((await readPlan()).queue.length, 5);
+    const plannedQuestion = practice.questions.find((q) => q.type === "blank")!;
+    const daily = (await (
+      await call(
+        "/practice",
+        "POST",
+        { bankId: project.id, daily: true, ids: [plannedQuestion.id] },
+        cookieA,
+      )
+    ).json()) as { id: string };
+    await call(
+      `/practice/${daily.id}/answer`,
+      "POST",
+      { questionId: plannedQuestion.id, answer: plannedQuestion.answer },
+      cookieA,
+    );
+    const progress = await readPlan();
+    assert.equal(progress.completed, 1);
+    assert.equal(progress.queue.length, 4);
+    assert.ok(!progress.queue.some((q) => q.id === plannedQuestion.id));
     const preferences = await call(
       "/preferences",
       "PATCH",

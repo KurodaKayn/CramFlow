@@ -7,7 +7,7 @@ import type { QuestionRepository } from "../repositories/mysql/questions";
 import { mountQuestions } from "./questions";
 import type { PracticeRepository } from "../repositories/mysql/practice";
 import { mountPractice } from "./practice";
-import { dailyQueue, memoryStats } from "../services/practice";
+import { memoryStats } from "../services/practice";
 import { planDays, planRequest } from "../services/plan";
 import { aiService } from "../services/ai";
 
@@ -118,9 +118,9 @@ export function createApi(
       repo.projects(userId),
       practice.list(userId),
     ]);
-    return c.json(dailyQueue(items, projects, sessions, new Date()));
+    const request = planRequest({ offset: Number(c.req.query("offset") ?? 0) });
+    return c.json(planDays(items, projects, sessions, request)[0]);
   });
-  // 计划推演需要全量题目与作答历史，放到服务端算，前端首屏不必拉题目
   api.post("/plan", async (c) => {
     const userId = c.get("user").id;
     const request = planRequest(await c.req.json().catch(() => ({})));

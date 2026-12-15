@@ -61,9 +61,10 @@ export function projectInput(input: Record<string, unknown>) {
   }
   if (
     targetScore !== undefined &&
-    (!Number.isInteger(targetScore) ||
-      (targetScore as number) < 1 ||
-      (targetScore as number) > 100)
+    (typeof targetScore !== "number" ||
+      !Number.isInteger(targetScore) ||
+      targetScore < 1 ||
+      targetScore > 100)
   )
     throw new InputError("error.invalid_target_score");
   const color =
@@ -78,6 +79,63 @@ export function projectInput(input: Record<string, unknown>) {
     ...(targetScore === undefined ? {} : { targetScore }),
   };
 }
+
+// 旧项目也可能有日期和目标分，只有服务端生成的计划编号代表已加入。
+function projectPlanId(project: Record<string, unknown>) {
+  const { planId } = project;
+  return typeof planId === "string" && planId.trim() ? planId : null;
+}
+
+export function localDay(offset: unknown = 0) {
+  if (
+    typeof offset !== "number" ||
+    !Number.isInteger(offset) ||
+    Math.abs(offset) > 840
+  )
+    throw new InputError("error.plan_invalid");
+  return new Date(Date.now() + offset * 60_000).toISOString().slice(0, 10);
+}
+
+export function activePlanId(project: Record<string, unknown>, today: string) {
+  return typeof project.examDate === "string" && project.examDate > today
+    ? projectPlanId(project)
+    : null;
+}
+
+function projectUpdate(
+  old: Record<string, unknown>,
+  input: Record<string, unknown>,
+) {
+  const planId = projectPlanId(old);
+  const { planAction, offset = 0 } = input;
+  const fields = { ...old, ...input };
+  if (planAction === undefined || planAction === "leave") {
+    const leaving = planAction === "leave";
+    const patch = projectInput({
+      ...fields,
+      examDate: leaving ? "" : old.examDate,
+      targetScore: old.targetScore ?? 85,
+    });
+    return { ...patch, planId: leaving ? null : planId };
+  }
+  if (planAction !== "join" && planAction !== "update")
+    throw new InputError("error.plan_invalid");
+  const today = localDay(offset);
+  const activeId = activePlanId(old, today);
+  if (planAction === "join" ? activeId !== null : activeId === null)
+    throw new InputError("error.plan_invalid", 409);
+  // 目标必须由本次请求给出，不能从旧项目或默认值补齐。
+  const patch = projectInput({
+    ...fields,
+    examDate: input.examDate,
+    targetScore: input.targetScore,
+  });
+  if (patch.examDate <= today) throw new InputError("error.invalid_exam_date");
+  if (patch.targetScore === undefined)
+    throw new InputError("error.invalid_target_score");
+  return { ...patch, planId: activeId ?? randomUUID() };
+}
+
 export function workspaceService(repo: WorkspaceRepository) {
   return {
     async authenticate(input: Record<string, unknown>, register: boolean) {
@@ -121,6 +179,7 @@ export function workspaceService(repo: WorkspaceRepository) {
         code: "PROJECT",
         daysLeft: 0,
         targetScore: 85,
+        planId: null,
         ...projectInput(input),
         predictedScore: 0,
         accuracy: 0,
@@ -142,12 +201,7 @@ export function workspaceService(repo: WorkspaceRepository) {
     ) {
       const old = await repo.project(userId, id);
       if (!old) throw new InputError("error.project_not_found", 404);
-      const patch = projectInput({ ...old, ...input });
-      const data = {
-        ...old,
-        ...patch,
-        targetScore: patch.targetScore ?? Number(old.targetScore ?? 85),
-      };
+      const data = { ...old, ...projectUpdate(old, input) };
       await repo.updateProject(userId, id, data);
       return data;
     },

@@ -7,192 +7,155 @@ import {
 import type { Practice } from "../types/practice";
 import { InputError } from "./workspace";
 
-// 计划里的“天”按客户端时区切日：offset 为东区分钟数，默认 0（UTC）。
 export function dayKey(at: Date, offset = 0) {
   return new Date(at.getTime() + offset * 60_000).toISOString().slice(0, 10);
 }
 
-function after(now: Date, days: number) {
-  const next = new Date(now);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next;
+function shift(day: string, days: number) {
+  return dayKey(new Date(Date.parse(day) + days * 86400000));
 }
 
-export interface PlanOptions {
-  minutes?: number;
-  moves?: Record<string, string>;
-  days?: number;
-  offset?: number;
-  now?: Date;
+export function planRequest(input: unknown) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new InputError("error.plan_invalid");
+  const { offset = 0 } = input as { offset?: number };
+  if (!Number.isInteger(offset) || Math.abs(offset) > 840)
+    throw new InputError("error.plan_invalid");
+  return { offset };
 }
 
-// 服务端复刻原前端的 plan()：按 FSRS 收益与目标分权重排出每日队列，
-// 并在多日模拟里把已选中的题当成“当天复习过”继续推演。
+type Project = {
+  id: string;
+  planId?: unknown;
+  examDate?: unknown;
+  targetScore?: unknown;
+};
+type Item = { id: string; bankId: string };
+type Review = MemoryReview & { correct: boolean; day: string };
+
+function interval(history: Review[]) {
+  let streak = 0;
+  while (history.at(-1 - streak)?.correct) streak++;
+  if (streak === history.length) return streak === 1 ? 10 : null;
+  return [1, 2, 4, 8][streak] ?? null;
+}
+
 export function planDays(
-  questions: { id: string; bankId: string }[],
-  projects: { id: string; examDate?: unknown; targetScore?: unknown }[],
+  questions: Item[],
+  projects: Project[],
   sessions: Practice[],
-  options: PlanOptions = {},
+  { offset = 0, now = new Date() }: { offset?: number; now?: Date } = {},
 ) {
-  const now = options.now ?? new Date();
-  const minutes = options.minutes ?? 45;
-  const moves = options.moves ?? {};
-  const days = options.days ?? 1;
-  const offset = options.offset ?? 0;
-  const histories = new Map<string, MemoryReview[]>();
-  const done = new Set<string>();
   const today = dayKey(now, offset);
-  for (const session of sessions) {
-    for (const [id, result] of Object.entries(session.results)) {
-      const at = new Date(result.at);
-      if (Number.isNaN(at.getTime()) || at > now) continue;
-      const history = histories.get(id) ?? [];
-      history.push({ at: result.at, rating: result.rating as 1 | 2 | 3 | 4 });
-      histories.set(id, history);
-      if (dayKey(at, offset) === today) done.add(id);
-    }
-  }
-  const items = questions.map(({ id, bankId }) => ({
-    id,
-    bankId,
-    card: memoryCard(histories.get(id) ?? []),
-  }));
-  const groups = projects.map((project) => ({
-    id: project.id,
-    examDate:
-      typeof project.examDate === "string" ? project.examDate : undefined,
-    targetScore:
-      typeof project.targetScore === "number" ? project.targetScore : 0,
-    items: items.filter((item) => item.bankId === project.id),
-  }));
-  const capacity = Math.floor(minutes / 1.5);
-  return Array.from({ length: days }, (_, index) => {
-    const at = after(now, index);
-    const day = dayKey(at, offset);
-    const completed = items.filter((item) => !index && done.has(item.id));
-    const daily = groups.map((group) => {
-      const target =
-        group.examDate && group.examDate >= day
-          ? // 考试日结束时刻按客户端时区回推，避免加回偏移后跳到次日
-            new Date(
-              Date.parse(`${group.examDate}T23:59:59.999Z`) - offset * 60_000,
-            )
-          : after(at, 7);
-      const score =
-        (group.items.reduce(
-          (sum, item) => sum + retention(item.card, target),
-          0,
-        ) *
-          100) /
-        (group.items.length || 1);
-      const weight = 1 + Math.max(0, group.targetScore - score) / 100;
-      const candidates = group.items
-        .filter(
-          (item) =>
-            (index || !done.has(item.id)) &&
-            (!moves[item.id] || moves[item.id] <= day),
-        )
-        .map((item) => {
-          const gain = item.card
-            ? reviewGain(item.card, at, target)
-            : retention(
-                memoryCard([{ at: at.toISOString(), rating: 3 }]),
-                target,
-              );
-          const pulledForward =
-            moves[item.id] &&
-            !histories
-              .get(item.id)
-              ?.some(
-                (review) =>
-                  dayKey(new Date(review.at), offset) >= moves[item.id],
-              );
-          return {
-            id: item.id,
-            bankId: item.bankId,
-            isNew: !item.card,
-            gain,
-            priority: (pulledForward ? 10 : 0) + gain * weight,
-          };
+  const queue: Item[] = [];
+  const active = projects.flatMap(({ id, planId, examDate, targetScore }) => {
+    if (
+      typeof planId !== "string" ||
+      !planId ||
+      typeof examDate !== "string" ||
+      examDate <= today ||
+      typeof targetScore !== "number"
+    )
+      return [];
+    const target = new Date(
+      Date.parse(`${examDate}T23:59:59.999Z`) - offset * 60_000,
+    );
+    const finalDate = shift(examDate, -2);
+    const histories = new Map<string, Review[]>();
+    for (const session of sessions) {
+      if (session.bankId !== id || session.planId !== planId) continue;
+      for (const [questionId, result] of Object.entries(session.results)) {
+        const at = new Date(result.at);
+        if (!(at <= now)) continue;
+        const history = histories.get(questionId) ?? [];
+        history.push({
+          at: at.toISOString(),
+          day: dayKey(at, offset),
+          correct: result.correct,
+          rating: result.rating as Review["rating"],
         });
-      return {
-        id: group.id,
+        histories.set(questionId, history);
+      }
+    }
+    const items = questions
+      .filter((q) => q.bankId === id)
+      .map((q) => {
+        const history = (histories.get(q.id) ?? []).sort((a, b) =>
+          a.at.localeCompare(b.at),
+        );
+        return { id: q.id, history, card: memoryCard(history) };
+      });
+    const score =
+      (items.reduce((sum, i) => sum + retention(i.card, target), 0) * 100) /
+      (items.length || 1);
+    const due: { id: string; gain: number; required: boolean }[] = [];
+    let completed = 0;
+    let nextDate: string | null = finalDate > today ? finalDate : null;
+    for (const item of items) {
+      const last = item.history.at(-1);
+      const done = last?.day === today;
+      if (done) completed++;
+      // 考前全刷覆盖普通到期日，次日只补漏和错题，包括临时加入的项目。
+      const required =
+        !last || !last.correct || (last.day < finalDate && today >= finalDate);
+      let date: string | null = null;
+      if (today >= finalDate) {
+        if (!done && required) date = today;
+        if (done && !last.correct && today === finalDate)
+          date = shift(today, 1);
+      } else if (!last) date = today;
+      else if (!last.correct || score < targetScore) {
+        const gap = interval(item.history);
+        if (gap !== null) date = shift(last.day, gap);
+      }
+      if (!date) continue;
+      if (date > today) {
+        if (date < examDate && (!nextDate || date < nextDate)) nextDate = date;
+      } else if (!done) {
+        due.push({
+          id: item.id,
+          required,
+          gain: item.card ? reviewGain(item.card, now, target) : 0,
+        });
+      }
+    }
+    due.sort(
+      (a, b) => Number(b.required) - Number(a.required) || b.gain - a.gain,
+    );
+    // 只用收益估算本次补足目标差距所需的题量，不把预测的作答写入未来。
+    let deficit = ((targetScore - score) * items.length) / 100;
+    const start = queue.length;
+    for (const item of due) {
+      if (!item.required && (deficit <= 0 || !item.gain)) continue;
+      queue.push({ id: item.id, bankId: id });
+      deficit -= item.gain;
+    }
+    let phase = "review";
+    if (today > finalDate) phase = "makeup";
+    else if (today === finalDate) phase = "final";
+    else if (
+      items.some(({ history }) => !history.length || history[0].day === today)
+    )
+      phase = "first";
+    return [
+      {
+        id,
         score: Math.round(score),
-        targetDate: dayKey(target, offset),
-        completed: completed.filter((item) => item.bankId === group.id).length,
-        candidates,
-      };
-    });
-    const queue = daily
-      .flatMap((project) => project.candidates)
-      .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
-      .slice(0, Math.max(0, capacity - completed.length));
-    const selected = new Set(queue.map((item) => item.id));
-    // 多日模拟：今天的队列视为已按“记得”复习，供后一天推演
-    if (index < days - 1)
-      for (const item of items)
-        if (selected.has(item.id)) {
-          const history = histories.get(item.id) ?? [];
-          history.push({ at: at.toISOString(), rating: 3 });
-          histories.set(item.id, history);
-          item.card = memoryCard(history);
-        }
-    return {
-      day,
-      queue,
-      completed: completed.length,
-      projects: daily.map(
-        ({ id, score, completed: doneCount, candidates, targetDate }) => ({
-          targetDate,
-          id,
-          score,
-          completed: doneCount,
-          remaining: candidates.filter((candidate) =>
-            selected.has(candidate.id),
-          ).length,
-        }),
-      ),
-    };
+        targetDate: examDate,
+        completed,
+        remaining: queue.length - start,
+        nextDate,
+        finalDate,
+        phase,
+      },
+    ];
   });
-}
-
-export interface PlanRequest {
-  days: number;
-  minutes: number;
-  moves: Record<string, string>;
-  offset: number;
-}
-
-// 只接受有限范围内的参数，避免前端传入 1e9 天或负数分钟把服务端拖死
-export function planRequest(input: unknown): PlanRequest {
-  if (input !== undefined && input !== null && typeof input !== "object")
-    throw new InputError("error.plan_invalid");
-  const value = (input ?? {}) as Record<string, unknown>;
-  const days = value.days ?? 1;
-  const minutes = value.minutes ?? 45;
-  const moves = value.moves ?? {};
-  const offset = value.offset ?? 0;
-  if (!Number.isInteger(days) || (days as number) < 1 || (days as number) > 90)
-    throw new InputError("error.plan_invalid");
-  if (
-    !Number.isInteger(minutes) ||
-    (minutes as number) < 1 ||
-    (minutes as number) > 600
-  )
-    throw new InputError("error.plan_invalid");
-  if (!Number.isInteger(offset) || Math.abs(offset as number) > 840)
-    throw new InputError("error.plan_invalid");
-  if (!moves || typeof moves !== "object" || Array.isArray(moves))
-    throw new InputError("error.plan_invalid");
-  const entries = Object.entries(moves as Record<string, unknown>);
-  if (entries.length > 5000) throw new InputError("error.plan_invalid");
-  for (const [, date] of entries)
-    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))
-      throw new InputError("error.plan_invalid");
-  return {
-    days: days as number,
-    minutes: minutes as number,
-    moves: moves as Record<string, string>,
-    offset: offset as number,
-  };
+  return [
+    {
+      day: today,
+      queue,
+      completed: active.reduce((n, p) => n + p.completed, 0),
+      projects: active,
+    },
+  ];
 }

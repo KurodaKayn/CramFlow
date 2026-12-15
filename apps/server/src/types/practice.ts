@@ -4,6 +4,7 @@ export type Snapshot = QuestionInput & { id: string; bankId: string };
 export type Practice = {
   id: string;
   bankId: string;
+  planId?: string;
   questions: Snapshot[];
   cursor: number;
   createdAt: string;

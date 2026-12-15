@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryCard, retention, reviewGain } from "@cramflow/shared";
-import { dailyQueue, memoryStats, mistakeProgress } from "./practice";
+import { memoryStats, mistakeProgress } from "./practice";
 
 test("mistake removal survives threshold increases until another wrong answer", () => {
   const sessions: Practice[] = [];
@@ -68,65 +68,6 @@ test("project statistics derive mastery and accuracy from actual answers", () =>
     1,
   );
   assert.equal(memoryStats([], sessions, new Date(at)).currentRetention, 0);
-});
-
-test("daily queue ranks review gains, caps new questions and excludes today's work", () => {
-  const now = new Date("2026-12-12T12:00:00Z");
-  const questions = Array.from({ length: 40 }, (_, i) => ({
-    id: `q${i}`,
-    bankId: i % 2 ? "a" : "b",
-  }));
-  const sessions: Practice[] = [
-    {
-      id: "s",
-      bankId: "a",
-      questions: [],
-      cursor: 0,
-      createdAt: "",
-      results: {
-        q0: {
-          answer: [],
-          correct: true,
-          blanks: [],
-          rating: 3,
-          at: "2026-12-01T00:00:00Z",
-        },
-        q1: {
-          answer: [],
-          correct: true,
-          blanks: [],
-          rating: 3,
-          at: "2026-12-10T00:00:00Z",
-        },
-        q2: {
-          answer: [],
-          correct: true,
-          blanks: [],
-          rating: 3,
-          at: "2026-12-12T01:00:00Z",
-        },
-      },
-    },
-  ];
-  const plan = dailyQueue(
-    questions,
-    [{ id: "a", examDate: "2026-12-20" }, { id: "b" }],
-    sessions,
-    now,
-  );
-  assert.equal(plan.completed, 1);
-  assert.equal(plan.queue.filter((q) => q.isNew).length, 9);
-  assert.equal(
-    plan.queue.some((q) => q.id === "q2"),
-    false,
-  );
-  assert.equal(plan.queue.filter((q) => !q.isNew).length, 2);
-  assert.ok(plan.queue[0].gain >= plan.queue[1].gain);
-  assert.equal(
-    plan.projects.reduce((sum, p) => sum + p.remaining, 0),
-    plan.queue.length,
-  );
-  assert.deepEqual(dailyQueue([], [], [], now).queue, []);
 });
 
 test("FSRS replays chronological instants and predicts forgetting", () => {

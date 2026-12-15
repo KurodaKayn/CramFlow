@@ -3,177 +3,100 @@ import assert from "node:assert/strict";
 import type { Practice } from "../types/practice";
 import { dayKey, planDays, planRequest } from "./plan";
 
-function session(results: Practice["results"]): Practice {
+const project = {
+  id: "a",
+  planId: "current",
+  examDate: "2026-12-30",
+  targetScore: 100,
+};
+function day(n: number) {
+  return `2026-12-${String(n).padStart(2, "0")}`;
+}
+function session(n: number, correct: boolean, id = "q0"): Practice {
+  const at = `${day(n)}T09:00:00Z`;
   return {
-    id: "s",
+    id: at,
     bankId: "a",
+    planId: "current",
     questions: [],
     cursor: 0,
-    createdAt: "",
-    results,
+    createdAt: at,
+    results: {
+      [id]: { at, correct, rating: correct ? 3 : 1, blanks: [], answer: [] },
+    },
   };
 }
-
-function questions(count: number, bankId = "a") {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `q${index}`,
-    bankId,
+function plan(n: number, sessions: Practice[], count = 1, targetScore = 100) {
+  const questions = Array.from({ length: count }, (_, i) => ({
+    id: `q${i}`,
+    bankId: "a",
   }));
+  return planDays(
+    [...questions, { id: "other", bankId: "b" }],
+    [{ ...project, targetScore }, { id: "b" }],
+    sessions,
+    { now: new Date(`${day(n)}T12:00:00Z`) },
+  )[0];
 }
 
-const now = new Date("2026-12-12T12:00:00Z");
-
-test("caps the daily queue by the available minutes", () => {
-  const days = planDays(questions(10), [{ id: "a", targetScore: 90 }], [], {
-    minutes: 6,
-    now,
-  });
-  assert.equal(days.length, 1);
-  assert.equal(days[0].day, "2026-12-12");
-  assert.equal(days[0].queue.length, 4);
-  assert.equal(
-    days[0].queue.every((item) => item.isNew),
-    true,
-  );
-  assert.equal(days[0].projects[0].remaining, 4);
-  assert.equal(days[0].completed, 0);
-});
-
-test("skips work finished today and simulates the following days", () => {
-  const sessions = [
-    session({
-      q0: {
-        answer: [],
-        correct: true,
-        blanks: [],
-        rating: 3,
-        at: "2026-12-12T01:00:00Z",
-      },
-      q1: {
-        answer: [],
-        correct: true,
-        blanks: [],
-        rating: 3,
-        at: "2026-12-11T01:00:00Z",
-      },
-    }),
+test("首日全库、跨日续练，排除旧计划和临时练习", () => {
+  const sessions: Practice[] = [
+    { ...session(1, true), planId: undefined },
+    { ...session(1, true), planId: "old" },
   ];
-  const days = planDays(questions(10), [{ id: "a" }], sessions, {
-    minutes: 600,
-    days: 2,
-    now,
-  });
-  assert.equal(days[0].completed, 1);
-  assert.equal(
-    days[0].queue.some((item) => item.id === "q0"),
-    false,
-  );
-  assert.equal(
-    days[0].queue.some((item) => item.id === "q1"),
-    true,
-  );
-  assert.equal(days[1].day, "2026-12-13");
-  assert.equal(days[1].completed, 0);
-  // 第一天被排入的题在模拟里视为已复习，第二天仍然全部可选
-  assert.equal(days[1].queue.length, 10);
+  assert.equal(plan(1, sessions, 550).queue.length, 550);
+  sessions.push(session(1, true));
+  assert.equal(plan(1, sessions, 550).completed, 1);
+  assert.equal(plan(2, sessions, 550).queue.length, 549);
+  assert.equal(plan(2, sessions).projects.length, 1);
 });
-
-test("defers questions moved to a later day", () => {
-  const days = planDays(questions(10), [{ id: "a" }], [], {
-    minutes: 600,
-    days: 2,
-    moves: { q1: "2026-12-20" },
-    now,
-  });
-  assert.equal(
-    days[0].queue.some((item) => item.id === "q1"),
-    false,
-  );
-  assert.equal(
-    days[1].queue.some((item) => item.id === "q1"),
-    false,
-  );
+test("答错次日必练，改对后间隔 2、4、8 天，再错重置", () => {
+  const sessions = [session(1, false)];
+  assert.equal(plan(1, sessions).projects[0].nextDate, day(2));
+  assert.equal(plan(2, sessions, 1, 1).queue.length, 1);
+  for (const [n, next] of [
+    [2, 4],
+    [4, 8],
+    [8, 16],
+  ]) {
+    sessions.push(session(n, true));
+    assert.equal(plan(n, sessions).projects[0].nextDate, day(next));
+    assert.equal(plan(next - 1, sessions).queue.length, 0);
+    assert.equal(plan(next, sessions).queue.length, 1);
+  }
+  assert.equal(plan(16, sessions, 1, 1).queue.length, 0);
+  sessions.push(session(16, false));
+  assert.equal(plan(17, sessions).queue.length, 1);
 });
-
-test("pulls a manually scheduled question to the front", () => {
-  const days = planDays(questions(10), [{ id: "a" }], [], {
-    minutes: 6,
-    moves: { q9: "2026-12-12" },
-    now,
-  });
-  assert.equal(days[0].queue[0].id, "q9");
+test("首轮答对十天后按目标决定是否复习，达标保留考前节点", () => {
+  const sessions = [session(1, true)];
+  assert.equal(plan(1, sessions).projects[0].nextDate, day(11));
+  assert.equal(plan(10, sessions).queue.length, 0);
+  assert.equal(plan(11, sessions).queue.length, 1);
+  assert.equal(plan(11, sessions, 1, 1).queue.length, 0);
+  assert.equal(plan(11, sessions, 1, 1).projects[0].nextDate, day(28));
 });
-
-test("projects score against the exam date or a week ahead", () => {
-  const days = planDays(
-    questions(2),
-    [{ id: "a", examDate: "2026-12-20", targetScore: 100 }, { id: "b" }],
-    [],
-    { minutes: 45, now },
-  );
-  assert.equal(days[0].projects[0].targetDate, "2026-12-20");
-  assert.equal(days[0].projects[0].score, 0);
-  assert.equal(days[0].projects[1].targetDate, "2026-12-19");
-});
-
-test("the exam target date stays on the exam day across timezones", () => {
-  const days = planDays(
-    questions(2),
-    [{ id: "a", examDate: "2026-12-20", targetScore: 100 }],
-    [],
-    { minutes: 45, offset: 480, now },
-  );
-  assert.equal(days[0].projects[0].targetDate, "2026-12-20");
-});
-
-test("dayKey stays on UTC by default so it matches /today", () => {
-  assert.equal(dayKey(new Date("2026-12-12T23:30:00Z")), "2026-12-12");
-});
-
-test("day keys follow the client timezone offset", () => {
-  const late = new Date("2026-12-12T23:30:00Z");
-  assert.equal(dayKey(late, 480), "2026-12-13");
-  assert.equal(dayKey(late, -300), "2026-12-12");
-  const days = planDays(questions(2), [{ id: "a" }], [], {
-    days: 2,
-    offset: 480,
-    now: late,
-  });
+test("考前两天全刷，前一天只补错漏，考试日停止", () => {
+  const sessions = [session(27, true)];
+  assert.equal(plan(28, sessions, 3, 1).queue.length, 3);
+  sessions.push(session(28, true), session(28, false, "q1"));
+  assert.equal(plan(28, sessions, 3).projects[0].nextDate, day(29));
   assert.deepEqual(
-    days.map((day) => day.day),
-    ["2026-12-13", "2026-12-14"],
+    plan(29, sessions, 3).queue.map((q) => q.id),
+    ["q1", "q2"],
   );
+  assert.equal(plan(29, [], 3).queue.length, 3);
+  assert.equal(plan(30, sessions, 3).projects.length, 0);
 });
-
-test("planRequest defaults and rejects out-of-range input", () => {
-  assert.deepEqual(planRequest(undefined), {
-    days: 1,
-    minutes: 45,
-    moves: {},
-    offset: 0,
-  });
-  assert.deepEqual(
-    planRequest({
-      days: 7,
-      minutes: 90,
-      moves: { q1: "2026-12-20" },
+test("按客户端自然日计算，拒绝超范围时差", () => {
+  const now = new Date("2026-12-01T16:00:00Z");
+  assert.equal(dayKey(now, 480), day(2));
+  assert.throws(() => planRequest({ offset: 900 }));
+  assert.equal(
+    planDays([{ id: "q0", bankId: "a" }], [project], [session(1, false)], {
+      now,
       offset: 480,
-    }),
-    {
-      days: 7,
-      minutes: 90,
-      moves: { q1: "2026-12-20" },
-      offset: 480,
-    },
-  );
-  assert.throws(() => planRequest({ days: 0 }), /error\.plan_invalid/);
-  assert.throws(() => planRequest({ days: 91 }), /error\.plan_invalid/);
-  assert.throws(() => planRequest({ minutes: 0 }), /error\.plan_invalid/);
-  assert.throws(() => planRequest({ minutes: 601 }), /error\.plan_invalid/);
-  assert.throws(() => planRequest({ offset: 900 }), /error\.plan_invalid/);
-  assert.throws(() => planRequest({ moves: [] }), /error\.plan_invalid/);
-  assert.throws(
-    () => planRequest({ moves: { q1: "12/20" } }),
-    /error\.plan_invalid/,
+    })[0].queue.length,
+    1,
   );
 });

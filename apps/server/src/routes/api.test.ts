@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { createDatabase } from "../libs/database";
+import {
+  createDatabase,
+  retryDatabaseRead,
+  acquireConnection,
+} from "../libs/database";
 import { migrate, workspaceRepository } from "../repositories/mysql/workspace";
 import {
   migrateQuestions,
@@ -55,6 +59,63 @@ test("login timings release both connections and omit inputs", async (t) => {
   );
   for (const { arguments: args } of log.mock.calls)
     assert.deepEqual(args, ["auth.timing", args[1], Number(args[2]), "ms"]);
+});
+
+test("database read retries only one recognized transient failure", async () => {
+  let calls = 0;
+  const result = await retryDatabaseRead(async () => {
+    if (++calls === 1)
+      throw Object.assign(new Error("reset"), { code: "ECONNRESET" });
+    return "ok";
+  });
+  assert.equal(result, "ok");
+  assert.equal(calls, 2);
+  for (const code of [
+    "ER_DUP_ENTRY",
+    "ER_ACCESS_DENIED_ERROR",
+    "ER_LOCK_DEADLOCK",
+    "UNKNOWN",
+  ]) {
+    calls = 0;
+    await assert.rejects(
+      retryDatabaseRead(async () => {
+        calls++;
+        throw Object.assign(new Error(code), { code });
+      }),
+    );
+    assert.equal(calls, 1);
+  }
+  calls = 0;
+  await assert.rejects(
+    retryDatabaseRead(async () => {
+      calls++;
+      throw Object.assign(new Error("reset"), { code: "ECONNRESET" });
+    }),
+  );
+  assert.equal(calls, 2);
+});
+
+test("connection acquisition retries without replaying SQL", async () => {
+  let acquisitions = 0,
+    writes = 0;
+  const db = {
+    getConnection: async () => {
+      if (++acquisitions === 1)
+        throw Object.assign(new Error("reset"), { code: "ECONNRESET" });
+      return {
+        execute: async () => {
+          writes++;
+          throw Object.assign(new Error("reset"), { code: "ECONNRESET" });
+        },
+      };
+    },
+  } as unknown as ReturnType<typeof createDatabase>;
+  const conn = await acquireConnection(db);
+  await assert.rejects(
+    conn.execute("INSERT INTO sessions VALUES (?)", ["hash"]),
+  );
+  assert.equal(acquisitions, 2);
+  assert.equal(writes, 1);
 });
 
 test("pool bounds connection setup and enables idle cleanup", async () => {

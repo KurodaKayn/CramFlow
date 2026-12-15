@@ -1,5 +1,9 @@
 import type { RowDataPacket } from "mysql2";
-import type { Database } from "../../libs/database";
+import {
+  acquireConnection,
+  retryDatabaseRead,
+  type Database,
+} from "../../libs/database";
 import type { Practice } from "../../types/practice";
 
 export async function migratePractice(db: Database) {
@@ -12,9 +16,11 @@ const decode = (row: RowDataPacket): Practice =>
 export function practiceRepository(db: Database) {
   return {
     async list(userId: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT data FROM practice_sessions WHERE user_id = ?",
-        [userId],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          "SELECT data FROM practice_sessions WHERE user_id = ?",
+          [userId],
+        ),
       );
       return rows.map(decode);
     },
@@ -29,7 +35,7 @@ export function practiceRepository(db: Database) {
       id: string,
       change: (session: Practice) => void,
     ) {
-      const connection = await db.getConnection();
+      const connection = await acquireConnection(db);
       try {
         await connection.beginTransaction();
         const [rows] = await connection.execute<RowDataPacket[]>(

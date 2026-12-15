@@ -1,5 +1,31 @@
 import mysql from "mysql2/promise";
 
+const retryableErrors = new Set([
+  "PROTOCOL_CONNECTION_LOST",
+  "ECONNRESET",
+  "EPIPE",
+  "ETIMEDOUT",
+]);
+
+export async function retryDatabaseRead<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (
+        attempt > 0 ||
+        !retryableErrors.has((error as { code?: string })?.code ?? "")
+      )
+        throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+}
+
+export async function acquireConnection(db: Database) {
+  return retryDatabaseRead(() => db.getConnection());
+}
+
 export async function timeAuth<T>(stage: string, run: () => Promise<T>) {
   const start = performance.now();
   try {

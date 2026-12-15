@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2";
-import type { Database } from "../../libs/database";
+import { retryDatabaseRead, type Database } from "../../libs/database";
 
 export async function migrateQuestions(db: Database) {
   await db.execute(`CREATE TABLE IF NOT EXISTS questions (
@@ -13,16 +13,20 @@ const decode = (row: RowDataPacket) =>
 export function questionRepository(db: Database) {
   return {
     async list(userId: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT data FROM questions WHERE user_id = ? ORDER BY id",
-        [userId],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          "SELECT data FROM questions WHERE user_id = ? ORDER BY id",
+          [userId],
+        ),
       );
       return rows.map(decode);
     },
     async get(userId: string, id: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT data FROM questions WHERE user_id = ? AND id = ?",
-        [userId, id],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          "SELECT data FROM questions WHERE user_id = ? AND id = ?",
+          [userId, id],
+        ),
       );
       return rows[0] ? decode(rows[0]) : undefined;
     },

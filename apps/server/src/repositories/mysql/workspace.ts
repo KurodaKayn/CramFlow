@@ -1,5 +1,10 @@
 import type { RowDataPacket } from "mysql2";
-import { timeAuth, type Database } from "../../libs/database";
+import {
+  acquireConnection,
+  retryDatabaseRead,
+  timeAuth,
+  type Database,
+} from "../../libs/database";
 import type { PoolConnection } from "mysql2/promise";
 
 async function authSql<T>(
@@ -7,7 +12,7 @@ async function authSql<T>(
   stage: string,
   run: (conn: PoolConnection) => Promise<T>,
 ) {
-  const conn = await timeAuth(`${stage}.acquire`, () => db.getConnection());
+  const conn = await timeAuth(`${stage}.acquire`, () => acquireConnection(db));
   try {
     return await timeAuth(`${stage}.sql`, () => run(conn));
   } finally {
@@ -45,9 +50,11 @@ export async function migrate(db: Database) {
 export function workspaceRepository(db: Database) {
   return {
     async preferences(userId: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT wrong_threshold FROM preferences WHERE user_id = ?",
-        [userId],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          "SELECT wrong_threshold FROM preferences WHERE user_id = ?",
+          [userId],
+        ),
       );
       return { wrongThreshold: Number(rows[0]?.wrong_threshold ?? 2) };
     },
@@ -83,9 +90,11 @@ export function workspaceRepository(db: Database) {
       );
     },
     async session(hash: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        `SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP()`,
-        [hash],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          `SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP()`,
+          [hash],
+        ),
       );
       return rows[0] as { id: string; email: string; name: string } | undefined;
     },
@@ -93,18 +102,22 @@ export function workspaceRepository(db: Database) {
       await db.execute("DELETE FROM sessions WHERE token_hash = ?", [hash]);
     },
     async projects(userId: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT data FROM projects WHERE user_id = ? ORDER BY created_at, id",
-        [userId],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          "SELECT data FROM projects WHERE user_id = ? ORDER BY created_at, id",
+          [userId],
+        ),
       );
       return rows.map((row) =>
         typeof row.data === "string" ? JSON.parse(row.data) : row.data,
       );
     },
     async project(userId: string, id: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT data FROM projects WHERE id = ? AND user_id = ?",
-        [id, userId],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          "SELECT data FROM projects WHERE id = ? AND user_id = ?",
+          [id, userId],
+        ),
       );
       const data = rows[0]?.data;
       return typeof data === "string" ? JSON.parse(data) : data;
@@ -128,9 +141,11 @@ export function workspaceRepository(db: Database) {
       ]);
     },
     async modelConfigs(userId: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT id, provider, model, base_url FROM model_configs WHERE user_id = ? ORDER BY created_at, id",
-        [userId],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          "SELECT id, provider, model, base_url FROM model_configs WHERE user_id = ? ORDER BY created_at, id",
+          [userId],
+        ),
       );
       return rows.map((row) => ({
         id: String(row.id),
@@ -172,9 +187,11 @@ export function workspaceRepository(db: Database) {
       );
     },
     async modelConfig(userId: string, id: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT provider, model, base_url, api_key FROM model_configs WHERE id = ? AND user_id = ?",
-        [id, userId],
+      const [rows] = await retryDatabaseRead(() =>
+        db.execute<RowDataPacket[]>(
+          "SELECT provider, model, base_url, api_key FROM model_configs WHERE id = ? AND user_id = ?",
+          [id, userId],
+        ),
       );
       const row = rows[0];
       return row

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
-import type { Bank, PlanDay, Question } from "@/model/mock-data";
+import type { Bank, Question } from "@/model/mock-data";
 import { api } from "@/lib/api";
 import { applyLanguage, currentLanguage, type Language } from "@/lib/i18n";
 import { localDb, queueSignature, type PendingMutation } from "@/lib/local-db";
@@ -9,12 +9,9 @@ import { queryClient } from "@/lib/query-client";
 import { syncQueue } from "@/lib/sync";
 import type { Activity } from "./planning";
 
-// 计划在服务端按全量作答历史推演，前端只传本地偏好（时长、手动排期）
-export function usePlan(days = 1) {
+export function usePlan() {
   const owner = useAppStore((state) => state.owner);
-  const dailyMinutes = useAppStore((state) => state.dailyMinutes);
-  const moves = useAppStore((state) => state.moves);
-  return useQuery(planQuery(owner, days, dailyMinutes, moves));
+  return useQuery(planQuery(owner));
 }
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -22,7 +19,6 @@ export type ThemeMode = "light" | "dark" | "system";
 interface AppState {
   banks: Bank[];
   questions: Question[];
-  planDays: PlanDay[];
   practice: {
     shuffleQuestions: boolean;
     shuffleOptions: boolean;
@@ -34,18 +30,17 @@ interface AppState {
   fontScale: number;
   reduceMotion: boolean;
   wrongThreshold: number;
-  dailyMinutes: number;
-  targetScore: number;
   owner: string;
   pendingSync: number;
   activity: Activity[];
-  moves: Record<string, string>;
-  move: (moves: Record<string, string>) => void;
   loadProjects: (owner?: string) => Promise<void>;
   loadQuestions: () => Promise<void>;
   refresh: () => Promise<void>;
   addBank: (bank: Bank) => Promise<void>;
-  updateBank: (id: string, patch: Partial<Bank>) => Promise<void>;
+  updateBank: (
+    id: string,
+    patch: Partial<Bank> & { planAction?: "join" | "update" | "leave" },
+  ) => Promise<void>;
   deleteBank: (id: string) => Promise<void>;
   addQuestion: (question: Question) => Promise<void>;
   updateQuestion: (id: string, patch: Partial<Question>) => Promise<void>;
@@ -53,14 +48,11 @@ interface AppState {
   importQuestions: (
     questions: Question[],
   ) => Promise<{ imported: number; skipped: number }>;
-  setPlanDays: (days: PlanDay[]) => void;
   setTheme: (theme: ThemeMode) => void;
   setLanguage: (language: Language) => void;
   setFontScale: (scale: number) => void;
   setReduceMotion: (reduce: boolean) => void;
   setWrongThreshold: (threshold: number) => Promise<void>;
-  setDailyMinutes: (minutes: number) => void;
-  setTargetScore: (score: number) => void;
 }
 
 function requireOwner(owner: string) {
@@ -89,8 +81,6 @@ function localPreferences(owner: string) {
     theme: savedTheme ?? initialTheme(),
     fontScale: Number(localStorage.getItem(`font:${owner}`)) || 100,
     reduceMotion: localStorage.getItem(`motion:${owner}`) === "true",
-    moves: JSON.parse(localStorage.getItem(`moves:${owner}`) ?? "{}"),
-    dailyMinutes: Number(localStorage.getItem(`minutes:${owner}`)) || 45,
   };
 }
 
@@ -213,7 +203,6 @@ async function queueChange(
 export const useAppStore = create<AppState>((set) => ({
   banks: [],
   questions: [],
-  planDays: [],
   practice: { shuffleQuestions: true, shuffleOptions: true, autoNext: false },
   configure: (change) =>
     set((state) => {
@@ -225,17 +214,11 @@ export const useAppStore = create<AppState>((set) => ({
   theme: initialTheme(),
   pendingSync: 0,
   activity: [],
-  moves: {},
-  move: (moves) => {
-    localStorage.setItem(
-      `moves:${useAppStore.getState().owner}`,
-      JSON.stringify(moves),
-    );
-    set({ moves });
-  },
   loadProjects: async (owner = useAppStore.getState().owner) => {
     const snapshot = await localDb.read(owner);
-    set({ ...localPreferences(owner), owner, planDays: [] });
+    localStorage.removeItem(`moves:${owner}`);
+    localStorage.removeItem(`minutes:${owner}`);
+    set({ ...localPreferences(owner), owner });
     if (!snapshot) {
       // 没有本地快照时才等待网络，保证首次启动仍能拿到数据
       await refreshFromServer(owner, true);
@@ -274,8 +257,6 @@ export const useAppStore = create<AppState>((set) => ({
   fontScale: 100,
   reduceMotion: false,
   wrongThreshold: 2,
-  dailyMinutes: 45,
-  targetScore: 88,
   addBank: async (input) => {
     const bank = await api<Bank>("/projects", "POST", input);
     const owner = requireOwner(useAppStore.getState().owner);
@@ -287,6 +268,30 @@ export const useAppStore = create<AppState>((set) => ({
     const owner = requireOwner(state.owner);
     const old = state.banks.find((bank) => bank.id === id);
     if (!old) throw new Error("项目不存在");
+    if (patch.planAction) {
+      const saved = await api<Bank>(`/projects/${id}`, "PATCH", {
+        ...patch,
+        offset: -new Date().getTimezoneOffset(),
+      });
+      const current = useAppStore.getState();
+      const bank = current.banks.find((item) => item.id === id);
+      if (current.owner !== owner || !bank) return;
+      mutationEpoch++;
+      const next = {
+        ...bank,
+        planId: saved.planId,
+        examDate: saved.examDate,
+        targetScore: saved.targetScore,
+      };
+      set({
+        banks: current.banks.map((item) => (item.id === id ? next : item)),
+      });
+      await Promise.all([
+        localDb.putBank(owner, next),
+        queryClient.invalidateQueries({ queryKey: ["plan", owner] }),
+      ]);
+      return;
+    }
     const next = { ...old, ...patch };
     set({ banks: state.banks.map((bank) => (bank.id === id ? next : bank)) });
     await localDb.putBank(owner, next);
@@ -342,7 +347,6 @@ export const useAppStore = create<AppState>((set) => ({
     await refreshFromServer(owner, true, { questions: true });
     return result;
   },
-  setPlanDays: (planDays) => set({ planDays }),
   setTheme: (theme) => {
     const owner = useAppStore.getState().owner;
     if (owner) {
@@ -379,12 +383,4 @@ export const useAppStore = create<AppState>((set) => ({
       wrongThreshold,
     });
   },
-  setDailyMinutes: (dailyMinutes) => {
-    localStorage.setItem(
-      `minutes:${useAppStore.getState().owner}`,
-      String(dailyMinutes),
-    );
-    set({ dailyMinutes });
-  },
-  setTargetScore: (targetScore) => set({ targetScore }),
 }));

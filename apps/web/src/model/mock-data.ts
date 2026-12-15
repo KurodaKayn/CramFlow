@@ -8,6 +8,7 @@ export type MasteryStatus = "stable" | "borderline" | "high_risk" | "unseen";
 
 export interface Bank {
   id: string;
+  planId?: string | null;
   name: string;
   code: string;
   description: string;

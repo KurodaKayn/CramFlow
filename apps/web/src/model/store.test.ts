@@ -53,8 +53,36 @@ beforeEach(async () => {
     banks: [],
     questions: [],
     activity: [],
-    planDays: [],
     pendingSync: 0,
+  });
+});
+
+test("计划变更以服务端确认的计划编号为准，不覆盖题量", async () => {
+  useAppStore.setState({ owner: "user-a", banks: [bank] });
+  const input = {
+    planAction: "join",
+    examDate: "2099-12-30",
+    targetScore: 88,
+  } as const;
+  mockedApi.mockRejectedValueOnce(new Error("offline"));
+  await expect(
+    useAppStore.getState().updateBank(bank.id, input),
+  ).rejects.toThrow("offline");
+  expect(useAppStore.getState().banks[0]).toEqual(bank);
+  mockedApi.mockResolvedValueOnce({
+    ...input,
+    planId: "plan-a",
+    questionCount: 0,
+  });
+  await useAppStore.getState().updateBank(bank.id, input);
+  expect(mockedApi).toHaveBeenCalledWith(`/projects/${bank.id}`, "PATCH", {
+    ...input,
+    offset: -new Date().getTimezoneOffset(),
+  });
+  expect(useAppStore.getState().banks[0]).toMatchObject({
+    planId: "plan-a",
+    questionCount: 1,
+    targetScore: 88,
   });
 });
 

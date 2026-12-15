@@ -92,8 +92,6 @@ export function SettingsPage() {
   const setReduceMotion = useAppStore((state) => state.setReduceMotion);
   const wrongThreshold = useAppStore((state) => state.wrongThreshold);
   const setWrongThreshold = useAppStore((state) => state.setWrongThreshold);
-  const dailyMinutes = useAppStore((state) => state.dailyMinutes);
-  const setDailyMinutes = useAppStore((state) => state.setDailyMinutes);
 
   const {
     practice: { shuffleQuestions, shuffleOptions, autoNext },
@@ -265,24 +263,6 @@ export function SettingsPage() {
           </p>
         </div>
         <div className="space-y-5 border-t pt-5">
-          <div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium">
-                {t("settings.practice.dailyMinutes")}
-              </span>
-              <span className="text-muted-foreground">
-                {t("common.minutes", { n: dailyMinutes })}
-              </span>
-            </div>
-            <Slider
-              min={15}
-              max={120}
-              step={5}
-              value={dailyMinutes}
-              onValueChange={(value) => setDailyMinutes(Number(value))}
-              className="mt-3 w-full"
-            />
-          </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium">
               {t("settings.practice.threshold")}

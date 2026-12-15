@@ -40,7 +40,6 @@ export const useAuthStore = create<{
       banks: [],
       questions: [],
       activity: [],
-      planDays: [],
       pendingSync: 0,
     });
     queryClient.clear();

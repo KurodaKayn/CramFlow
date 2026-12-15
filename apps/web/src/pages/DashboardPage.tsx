@@ -40,7 +40,10 @@ export function DashboardPage() {
   const { banks, activity } = useAppStore();
   const { data: planDays, isPending } = usePlan();
   const today = planDays?.[0];
-  const [fallbackDay] = useState(() => new Date().toISOString().slice(0, 10));
+  const [fallbackDay] = useState(() => dateKey(new Date()));
+  const plans = new Map(
+    today?.projects.map((project) => [project.id, project]),
+  );
   const day = today?.day ?? fallbackDay;
   const [range, setRange] = useState(7);
   const rangeOptions = [
@@ -49,7 +52,7 @@ export function DashboardPage() {
   ];
   const start = new Date(`${day}T12:00:00`);
   const next = banks
-    .filter((b) => b.examDate >= day)
+    .filter((b) => b.planId && b.examDate >= day)
     .sort((a, b) => a.examDate.localeCompare(b.examDate))[0];
   const weighted = banks.reduce(
     (s, b) => s + b.predictedScore * b.questionCount,
@@ -201,20 +204,21 @@ export function DashboardPage() {
         >
           <BankMark name={b.name} color={b.color} />
           <span className="flex-1">{b.name}</span>
-          <span>
-            {!today && isPending
-              ? t("common.loading")
-              : t("study.dashboard.remaining", {
-                  // 计划里的项目顺序不保证与本地一致，按 id 取剩余量
-                  n: today?.projects.find((p) => p.id === b.id)?.remaining ?? 0,
+          {plans.has(b.id) && (
+            <>
+              <span>
+                {t("study.dashboard.remaining", {
+                  n: plans.get(b.id)?.remaining,
                 })}
-          </span>
-          <span>
-            {t("study.dashboard.expectedVsTarget", {
-              predicted: b.predictedScore,
-              target: b.targetScore,
-            })}
-          </span>
+              </span>
+              <span>
+                {t("study.dashboard.expectedVsTarget", {
+                  predicted: plans.get(b.id)?.score,
+                  target: b.targetScore,
+                })}
+              </span>
+            </>
+          )}
         </button>
       ))}
     </main>

@@ -1,5 +1,20 @@
 import mysql from "mysql2/promise";
 
+export async function timeAuth<T>(stage: string, run: () => Promise<T>) {
+  const start = performance.now();
+  try {
+    return await run();
+  } finally {
+    if (process.env.NODE_ENV === "development")
+      console.info(
+        "auth.timing",
+        stage,
+        Math.round(performance.now() - start),
+        "ms",
+      );
+  }
+}
+
 export function createDatabase() {
   return mysql.createPool({
     host: process.env.DB_HOST ?? "localhost",

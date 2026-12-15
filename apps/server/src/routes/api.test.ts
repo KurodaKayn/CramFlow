@@ -15,11 +15,47 @@ import {
 import { grade } from "../services/practice";
 import { previewQuestions, questionSchema } from "@cramflow/shared";
 import {
+  workspaceService,
   hashPassword,
   verifyPassword,
   credentials,
   projectInput,
 } from "../services/workspace";
+
+test("login timings release both connections and omit inputs", async (t) => {
+  const input = { email: "sample@example.invalid", password: "sample-only" };
+  const password_hash = await hashPassword(input.password);
+  const release = t.mock.fn();
+  const db = {
+    getConnection: async () => ({
+      release,
+      execute: async () => [
+        [{ ...input, password_hash, id: "1", name: "Test" }],
+      ],
+    }),
+  } as unknown as ReturnType<typeof createDatabase>;
+  const env = process.env.NODE_ENV;
+  t.after(() => {
+    if (env === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = env;
+  });
+  process.env.NODE_ENV = "development";
+  const log = t.mock.method(console, "info", () => {});
+  await workspaceService(workspaceRepository(db)).authenticate(input, false);
+  assert.equal(release.mock.callCount(), 2);
+  assert.deepEqual(
+    log.mock.calls.map(({ arguments: args }) => args[1]),
+    [
+      "userByEmail.acquire",
+      "userByEmail.sql",
+      "verifyPassword",
+      "createSession.acquire",
+      "createSession.sql",
+    ],
+  );
+  for (const { arguments: args } of log.mock.calls)
+    assert.deepEqual(args, ["auth.timing", args[1], Number(args[2]), "ms"]);
+});
 
 test("密码加盐哈希及边界校验", async () => {
   const hash = await hashPassword("test-password");

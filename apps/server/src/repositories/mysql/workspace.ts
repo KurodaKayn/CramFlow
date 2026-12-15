@@ -1,5 +1,19 @@
 import type { RowDataPacket } from "mysql2";
-import type { Database } from "../../libs/database";
+import { timeAuth, type Database } from "../../libs/database";
+import type { PoolConnection } from "mysql2/promise";
+
+async function authSql<T>(
+  db: Database,
+  stage: string,
+  run: (conn: PoolConnection) => Promise<T>,
+) {
+  const conn = await timeAuth(`${stage}.acquire`, () => db.getConnection());
+  try {
+    return await timeAuth(`${stage}.sql`, () => run(conn));
+  } finally {
+    conn.release();
+  }
+}
 
 export async function migrate(db: Database) {
   await db.execute(`CREATE TABLE IF NOT EXISTS preferences (
@@ -45,9 +59,10 @@ export function workspaceRepository(db: Database) {
       return { wrongThreshold: threshold };
     },
     async userByEmail(email: string) {
-      const [rows] = await db.execute<RowDataPacket[]>(
-        "SELECT * FROM users WHERE email = ?",
-        [email],
+      const [rows] = await authSql(db, "userByEmail", (conn) =>
+        conn.execute<RowDataPacket[]>("SELECT * FROM users WHERE email = ?", [
+          email,
+        ]),
       );
       return rows[0] as
         | { id: string; email: string; name: string; password_hash: string }
@@ -60,9 +75,11 @@ export function workspaceRepository(db: Database) {
       );
     },
     async createSession(hash: string, userId: string, expires: Date) {
-      await db.execute(
-        "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-        [hash, userId, expires],
+      await authSql(db, "createSession", (conn) =>
+        conn.execute(
+          "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+          [hash, userId, expires],
+        ),
       );
     },
     async session(hash: string) {

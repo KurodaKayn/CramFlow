@@ -6,6 +6,7 @@ import {
   createHash,
 } from "node:crypto";
 import { promisify } from "node:util";
+import { timeAuth } from "../libs/database";
 import type { WorkspaceRepository } from "../repositories/interfaces";
 
 const scrypt = promisify(scryptCallback);
@@ -158,7 +159,9 @@ export function workspaceService(repo: WorkspaceRepository) {
         user = { id, email, name };
       } else if (
         !user ||
-        !(await verifyPassword(password, user.password_hash!))
+        !(await timeAuth("verifyPassword", () =>
+          verifyPassword(password, user!.password_hash!),
+        ))
       ) {
         throw new InputError("error.invalid_credentials", 401);
       }

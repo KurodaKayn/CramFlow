@@ -319,8 +319,10 @@ export function PracticeSession({
                     {question.type === "blank"
                       ? `${t("practice.blankIndex", { n: i + 1 })}：${result?.blanks[i] ? "✓" : "×"} `
                       : t("practice.referenceAnswer")}
+                    {question.type === "truefalse"
+                      ? t(a === "T" ? "question.tf.true" : "question.tf.false")
+                      : a}
                   </span>
-                  <Markdown>{a}</Markdown>
                 </div>
               ))}
               <Markdown>

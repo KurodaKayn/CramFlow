@@ -57,6 +57,19 @@ test("login timings release both connections and omit inputs", async (t) => {
     assert.deepEqual(args, ["auth.timing", args[1], Number(args[2]), "ms"]);
 });
 
+test("pool bounds connection setup and enables idle cleanup", async () => {
+  const db = createDatabase();
+  try {
+    const { config } = db.pool;
+    assert.equal(config.maxIdle, 4);
+    assert.equal(config.connectionLimit, 10);
+    assert.equal(config.idleTimeout, 60_000);
+    assert.equal(Reflect.get(config, "connectionConfig").connectTimeout, 5_000);
+  } finally {
+    await db.end();
+  }
+});
+
 test("密码加盐哈希及边界校验", async () => {
   const hash = await hashPassword("test-password");
   assert.notEqual(hash, await hashPassword("test-password"));

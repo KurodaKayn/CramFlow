@@ -25,6 +25,10 @@ export function createDatabase() {
     ssl:
       process.env.DB_SSL === "true" ? { rejectUnauthorized: true } : undefined,
     connectionLimit: 10,
+    connectTimeout: 5_000,
+    // mysql2 only schedules idle cleanup when maxIdle is below connectionLimit.
+    maxIdle: 4,
+    idleTimeout: 60_000,
     timezone: "Z",
   });
 }

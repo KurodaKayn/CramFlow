@@ -185,12 +185,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </div>
             <div className="nice-scrollbar max-h-[40vh] space-y-0.5 overflow-y-auto">
               {sessions.map((session) => (
-                <div key={session.id} className="group flex items-center">
+                <div key={session.id} className="group relative">
                   <button
                     type="button"
                     onClick={() => openSession(session.id)}
                     className={cn(
-                      "flex h-8 min-w-0 flex-1 items-center rounded-md px-3 text-left text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
+                      "flex h-8 w-full min-w-0 items-center rounded-md px-3 pr-8 text-left text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
                       session.id === activeId &&
                         "bg-sidebar-accent text-foreground",
                     )}
@@ -206,11 +206,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                           type="button"
                           aria-label={t("assistant.deleteSession")}
                           onClick={() => removeSession(session.id)}
-                          className="ml-0.5 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent/70 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100"
+                          className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100"
                         />
                       }
                     >
-                      <X className="size-3" />
+                      <X className="size-3.5" />
                     </TooltipTrigger>
                     <TooltipContent>
                       {t("assistant.deleteSession")}

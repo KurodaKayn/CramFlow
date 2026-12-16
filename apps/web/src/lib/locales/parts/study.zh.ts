@@ -41,6 +41,9 @@ export const studyZh = {
     plan: {
       title: "复习规划",
       goToday: "今日练习",
+      week: "未来七天项目数 · 今日、下次及考前全库练习",
+      countdown_one: "还剩 {{count}} 天",
+      countdown_other: "还剩 {{count}} 天",
       active: "计划中的项目",
       available: "可加入的题库",
       emptyTitle: "暂无可加入的题库，请先在项目中导入题目。",

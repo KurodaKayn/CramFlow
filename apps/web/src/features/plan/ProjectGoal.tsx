@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { differenceInCalendarDays, parseISO } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { BankMark, ProgressBar } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -16,17 +17,27 @@ import { useAppStore } from "@/model/store";
 
 function Milestones({
   project,
+  today,
   color,
 }: {
+  today: string;
   project: PlanProject;
   color: string;
 }) {
   const { t } = useTranslation();
   const total = project.completed + project.remaining;
+  const daysLeft = differenceInCalendarDays(
+    parseISO(project.targetDate),
+    parseISO(today),
+  );
   const dates = [
     [t("study.plan.next"), project.nextDate ?? t("study.plan.unknown")],
     [t("study.plan.final"), project.finalDate],
-    [t("study.plan.exam"), project.targetDate],
+    [
+      t("study.plan.exam"),
+      project.targetDate,
+      daysLeft > 0 ? t("study.plan.countdown", { count: daysLeft }) : null,
+    ],
   ];
   return (
     <dl className="mt-4 grid grid-cols-2 gap-4 text-xs tabular-nums sm:grid-cols-4 sm:pl-10">
@@ -51,10 +62,13 @@ function Milestones({
           )}
         </dd>
       </div>
-      {dates.map(([label, date]) => (
+      {dates.map(([label, date, countdown]) => (
         <div key={label}>
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="mt-1">{date}</dd>
+          <dd className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
+            {date}
+            {countdown && <span className="font-medium">{countdown}</span>}
+          </dd>
         </div>
       ))}
     </dl>
@@ -64,8 +78,10 @@ function Milestones({
 export function ProjectGoal({
   bank,
   project,
+  today,
 }: {
   bank: Bank;
+  today?: string;
   project?: PlanProject;
 }) {
   const { t } = useTranslation();
@@ -120,7 +136,7 @@ export function ProjectGoal({
   }
   return (
     <article className="border-b py-5">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <BankMark name={bank.name} color={bank.color} size="sm" />
         <div className="min-w-0 flex-1">
           <Tooltip>
@@ -136,7 +152,7 @@ export function ProjectGoal({
           </p>
         </div>
         {!mode && (
-          <div className="flex flex-wrap justify-end gap-1">
+          <div className="flex w-full flex-wrap gap-1 pl-10 sm:w-auto sm:justify-end sm:pl-0">
             <Button variant="outline" size="sm" onClick={edit}>
               {action}
             </Button>
@@ -153,7 +169,9 @@ export function ProjectGoal({
           </div>
         )}
       </div>
-      {project && <Milestones project={project} color={bank.color} />}
+      {project && today && (
+        <Milestones project={project} today={today} color={bank.color} />
+      )}
       {mode && (
         <form
           className="mt-4 sm:pl-10"

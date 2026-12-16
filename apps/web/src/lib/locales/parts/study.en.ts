@@ -41,6 +41,9 @@ export const studyEn: typeof import("./study.zh").studyZh = {
     plan: {
       title: "Study plan",
       goToday: "Today's practice",
+      week: "Project counts for the next 7 days · Today’s practice, next tasks and pre-exam full reviews",
+      countdown_one: "{{count}} day left",
+      countdown_other: "{{count}} days left",
       active: "Projects in your plan",
       available: "Available question banks",
       emptyTitle: "Import questions into a project to add it to your plan.",

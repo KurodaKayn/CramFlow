@@ -2,7 +2,9 @@ import { useState } from "react";
 import { ArrowRight, CircleCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { BankMark } from "@/components/shared";
+import { parseISO } from "date-fns";
+import { BankMark, ProgressBar } from "@/components/shared";
+import { practiceOrder } from "./schedule";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import {
@@ -26,14 +28,15 @@ export function DailyProjects({
   failed: boolean;
   reload: () => Promise<unknown>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const banks = useAppStore((s) => s.banks);
   const refresh = useAppStore((s) => s.refresh);
   const [active, setActive] = useState<PracticeData>();
   const [starting, setStarting] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<"start" | "refresh">();
-  const projects = day?.projects ?? [];
+  const [fallbackDate] = useState(() => new Date());
+  const projects = practiceOrder(day?.projects ?? []);
   const byId = new Map(banks.map((b) => [b.id, b]));
   async function start(bankId: string) {
     if (!day || starting) return;
@@ -88,14 +91,21 @@ export function DailyProjects({
       />
     );
   if (refreshing) return <LoadingSpinner size="sm" showLabel />;
+  const total = day ? day.completed + day.queue.length : 0;
   const blocked =
     failed || error === "refresh" || projects.some((p) => !byId.has(p.id));
   return (
-    <div className="page-enter mx-auto max-w-4xl text-sm">
-      <div className="flex items-center justify-between gap-3 border-b pb-3">
-        <span className="font-medium tabular-nums">
-          {day?.day ?? t("study.today.title")}
-        </span>
+    <div className="page-enter mx-auto w-full max-w-[1080px] text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <time
+          dateTime={day?.day}
+          className="text-base font-medium tabular-nums"
+        >
+          {(day ? parseISO(day.day) : fallbackDate).toLocaleDateString(
+            i18n.language,
+            { month: "long", day: "numeric", weekday: "long" },
+          )}
+        </time>
         <Link
           to="/plan"
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -122,6 +132,17 @@ export function DailyProjects({
       )}
       {!blocked && (
         <>
+          {day && total > 0 && (
+            <div className="pt-5 pb-2">
+              <div className="mb-2 flex justify-between text-xs tabular-nums text-muted-foreground">
+                <span>{t("study.plan.today")}</span>
+                <span>
+                  {day.completed} / {t("common.questions", { n: total })}
+                </span>
+              </div>
+              <ProgressBar value={(100 * day.completed) / total} />
+            </div>
+          )}
           {!projects.length ? (
             <p className="py-6 text-muted-foreground">
               {t("study.today.empty")}
@@ -133,7 +154,7 @@ export function DailyProjects({
               </p>
             )
           )}
-          {projects.map((project) => {
+          {projects.map((project, index) => {
             const bank = byId.get(project.id);
             if (!bank) return null;
             const { completed, remaining } = project;
@@ -159,6 +180,7 @@ export function DailyProjects({
                 </div>
                 {remaining > 0 ? (
                   <Button
+                    variant={index === 0 ? "default" : "ghost"}
                     size="sm"
                     disabled={!!starting}
                     onClick={() => void start(bank.id)}
@@ -170,7 +192,7 @@ export function DailyProjects({
                     )}
                   </Button>
                 ) : (
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <span className="flex max-w-28 items-center gap-1 text-right text-xs text-muted-foreground sm:max-w-none">
                     {!!completed && <CircleCheck className="size-3.5" />}
                     {t(completed ? "study.today.done" : "study.today.idle")}
                   </span>

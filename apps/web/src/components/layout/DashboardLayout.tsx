@@ -286,7 +286,7 @@ export function DashboardLayout() {
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] border-r border-sidebar-border bg-sidebar lg:block">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[216px] border-r border-sidebar-border bg-sidebar lg:block">
         <SidebarContent />
       </aside>
 
@@ -313,7 +313,7 @@ export function DashboardLayout() {
         </div>
       )}
 
-      <div className="min-h-screen lg:pl-[232px]">
+      <div className="min-h-screen lg:pl-[216px]">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur-xl md:px-6 xl:px-8">
           <Button
             variant="ghost"
@@ -356,7 +356,8 @@ export function DashboardLayout() {
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
-            className="ml-auto flex h-8 w-full max-w-[240px] items-center gap-2 rounded-md border border-transparent bg-muted/60 px-3 text-xs text-muted-foreground transition-colors hover:border-border sm:w-auto sm:min-w-[210px]"
+            aria-label={t("nav.searchOrJump")}
+            className="ml-auto flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground sm:min-w-[190px] sm:bg-muted/30"
           >
             <Search className="size-3.5" />
             <span className="hidden sm:inline">{t("nav.searchOrJump")}</span>
@@ -365,7 +366,7 @@ export function DashboardLayout() {
             </span>
           </button>
         </header>
-        <main className="mx-auto w-full max-w-[1600px] p-4 md:p-6 xl:p-8">
+        <main className="mx-auto w-full max-w-[1440px] p-4 md:p-6 xl:p-8">
           <Outlet />
         </main>
       </div>

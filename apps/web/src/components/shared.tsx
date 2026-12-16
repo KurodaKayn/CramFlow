@@ -26,20 +26,20 @@ export function StatCard({
 }) {
   const TrendIcon = trend === "down" ? ArrowDownRight : ArrowUpRight;
   return (
-    <div className="px-4 py-5 first:pl-0 sm:px-6">
+    <div className="min-w-0 py-4 pr-3 [overflow-wrap:anywhere]">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Icon className="size-3.5" style={{ color: accent }} />
         {label}
       </div>
       <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="font-heading text-[30px] leading-none font-medium tracking-[-0.045em]">
+        <span className="font-heading text-[28px] tabular-nums leading-none font-medium tracking-[-0.045em]">
           {value}
         </span>
         {suffix && (
           <span className="text-xs text-muted-foreground">{suffix}</span>
         )}
       </div>
-      <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+      <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
         {trend && (
           <TrendIcon
             className={cn("size-3", trend === "down" && "text-[#b66d4d]")}
@@ -64,7 +64,7 @@ export function ProgressBar({
     <Progress
       value={Math.min(100, Math.max(0, value))}
       className={cn(
-        "[&_[data-slot=progress-track]]:h-1.5",
+        "[&_[data-slot=progress-track]]:h-1",
         color && "[&_[data-slot=progress-indicator]]:bg-(--bar-color)",
         className,
       )}

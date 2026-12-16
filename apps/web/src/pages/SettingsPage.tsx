@@ -149,7 +149,7 @@ export function SettingsPage() {
   ]);
 
   return (
-    <div className="page-enter mx-auto max-w-3xl space-y-10">
+    <div className="page-enter mx-auto max-w-[1080px] space-y-8">
       {notice && (
         <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/[0.06] px-4 py-2.5 text-xs text-primary">
           <CheckCircle2 className="size-4" />

@@ -9,14 +9,12 @@ import {
   Pencil,
   Plus,
   Search,
-  Target,
+  Play,
   Trash2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +31,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { BankMark, PageHeader, ProgressBar } from "@/components/shared";
 import { dateKey } from "@/model/planning";
 import type { Bank } from "@/model/mock-data";
@@ -135,7 +138,7 @@ export function BanksPage() {
     <div className="page-enter">
       <PageHeader title={t("banks.list.title")} />
       {notice && (
-        <div className="mb-5 flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/[0.06] px-4 py-3 text-xs text-primary">
+        <div className="mb-4 flex items-center gap-2 border-b pb-3 text-xs text-primary">
           {notice}
           <button
             type="button"
@@ -157,12 +160,13 @@ export function BanksPage() {
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex rounded-lg border bg-card p-0.5">
+          <div className="flex gap-1">
             <Button
               variant="ghost"
               size="icon-sm"
               onClick={() => setLayout("grid")}
-              className={layout === "grid" ? "bg-muted" : ""}
+              aria-pressed={layout === "grid"}
+              className="text-muted-foreground aria-pressed:text-foreground"
               aria-label={t("banks.list.gridView")}
             >
               <Grid2X2 />
@@ -171,7 +175,8 @@ export function BanksPage() {
               variant="ghost"
               size="icon-sm"
               onClick={() => setLayout("list")}
-              className={layout === "list" ? "bg-muted" : ""}
+              aria-pressed={layout === "list"}
+              className="text-muted-foreground aria-pressed:text-foreground"
               aria-label={t("banks.list.listView")}
             >
               <List />
@@ -184,182 +189,169 @@ export function BanksPage() {
         </div>
       </div>
       {filtered.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center">
-            <BookOpen className="mx-auto size-8 text-muted-foreground" />
-            <h2 className="mt-3 text-sm font-semibold">
-              {t("banks.list.empty")}
-            </h2>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("banks.list.emptyHint")}
-            </p>
-            <Button className="mt-4" onClick={() => openEditor()}>
-              <Plus />
-              {t("banks.list.newProjectShort")}
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="border-t py-16 text-center">
+          <BookOpen className="mx-auto size-8 text-muted-foreground" />
+          <h2 className="mt-3 text-sm font-semibold">
+            {t("banks.list.empty")}
+          </h2>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t("banks.list.emptyHint")}
+          </p>
+          <Button className="mt-4" onClick={() => openEditor()}>
+            <Plus />
+            {t("banks.list.newProjectShort")}
+          </Button>
+        </div>
       ) : (
         <div
           className={cn(
-            "grid gap-4",
-            layout === "grid"
-              ? "md:grid-cols-2 2xl:grid-cols-3"
-              : "grid-cols-1",
+            "@container grid grid-cols-1 gap-x-8",
+            layout === "grid" && "md:grid-cols-2 2xl:grid-cols-3",
           )}
         >
           {filtered.map((bank) => (
-            <Card
+            <article
               key={bank.id}
-              className="group rounded-none border-0 border-b bg-transparent transition-colors hover:bg-muted/25"
+              className={cn(
+                "group relative isolate grid min-w-0 grid-cols-1 items-center gap-3 border-t py-4 transition-colors hover:bg-muted/30",
+                layout === "list" &&
+                  "@4xl:grid-cols-[minmax(0,1fr)_15rem_9rem_10rem] @4xl:gap-5 @4xl:py-3",
+              )}
             >
-              <CardContent
-                className={cn(
-                  "p-5",
-                  layout === "list" && "md:flex md:items-center md:gap-6",
-                )}
-              >
-                <div className="flex items-start gap-4">
-                  <BankMark name={bank.name} color={bank.color} size="lg" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h2 className="truncate text-base font-semibold">
+              <div className="flex min-w-0 items-center gap-2">
+                <BankMark name={bank.name} color={bank.color} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="min-w-0 text-sm font-semibold">
+                      <button
+                        type="button"
+                        className="block max-w-full truncate after:absolute after:inset-0 after:z-10 focus-visible:underline"
+                        onClick={() => navigate(`/banks/${bank.id}`)}
+                      >
                         {bank.name}
-                      </h2>
-                      <Badge variant="secondary">{bank.code}</Badge>
-                    </div>
-                    <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                      {bank.description}
-                    </p>
-                    <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <CalendarDays className="size-3.5" />
-                      {bank.examDate
-                        ? t("banks.list.examInfo", {
-                            date: bank.examDate,
-                            days: remainingDays(bank.examDate),
-                          })
-                        : t("banks.list.noExamPlan")}
-                    </div>
-                  </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t("banks.list.projectActions")}
-                        />
-                      }
-                    >
-                      <MoreHorizontal />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => openEditor(bank)}>
-                        <Pencil />
-                        {t("banks.list.editProject")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => navigate(`/banks/${bank.id}/import`)}
-                      >
-                        <Plus />
-                        {t("banks.list.importQuestions")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => setDeleting(bank)}
-                      >
-                        <Trash2 />
-                        {t("banks.list.deleteProject")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-                <div
-                  className={cn(
-                    "mt-5 grid grid-cols-3 gap-3",
-                    layout === "list" && "md:mt-0 md:min-w-[310px]",
-                  )}
-                >
-                  <div className="border-l pl-3">
-                    <div className="text-lg font-semibold">
-                      {bank.questionCount}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-muted-foreground">
-                      {t("banks.list.totalQuestions")}
-                    </div>
-                  </div>
-                  <div className="border-l pl-3">
-                    <div className="text-lg font-semibold">
-                      {bank.accuracy}%
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-muted-foreground">
-                      {t("banks.list.accuracy")}
-                    </div>
-                  </div>
-                  <div className="border-l pl-3">
-                    <div className="flex items-center gap-1 text-lg font-semibold">
-                      <Target className="size-3.5 text-primary" />
-                      {bank.predictedScore}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-muted-foreground">
-                      {t("banks.list.predictedScore")}
-                    </div>
-                  </div>
-                </div>
-                <div
-                  className={cn(
-                    "mt-5",
-                    layout === "list" && "md:mt-0 md:min-w-48",
-                  )}
-                >
-                  <div className="mb-2 flex items-center justify-between text-[11px]">
-                    <span className="text-muted-foreground">
-                      {t("banks.list.masteryProgress")}
-                    </span>
-                    <span>
-                      {bank.questionCount
-                        ? Math.round((bank.mastered / bank.questionCount) * 100)
-                        : 0}
-                      %
+                      </button>
+                    </h2>
+                    <span className="max-w-1/3 truncate text-[11px] text-muted-foreground">
+                      {bank.code}
                     </span>
                   </div>
-                  <ProgressBar
-                    value={
-                      bank.questionCount
-                        ? (bank.mastered / bank.questionCount) * 100
-                        : 0
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
+                    {bank.description}
+                  </p>
+                  <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <CalendarDays className="size-3.5" />
+                    {bank.examDate
+                      ? t("banks.list.examInfo", {
+                          date: bank.examDate,
+                          days: remainingDays(bank.examDate),
+                        })
+                      : t("banks.list.noExamPlan")}
+                  </div>
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="relative z-20"
+                        aria-label={t("banks.list.projectActions")}
+                      />
                     }
-                    color={bank.color}
-                  />
-                  <Button
-                    variant="outline"
-                    className="mt-4 w-full group-hover:border-primary/30"
-                    onClick={() => navigate(`/banks/${bank.id}`)}
                   >
-                    {t("banks.list.enterProject")}
-                    <ArrowRight />
-                  </Button>
+                    <MoreHorizontal />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => openEditor(bank)}>
+                      <Pencil />
+                      {t("banks.list.editProject")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => navigate(`/banks/${bank.id}/import`)}
+                    >
+                      <Plus />
+                      {t("banks.list.importQuestions")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setDeleting(bank)}
+                    >
+                      <Trash2 />
+                      {t("banks.list.deleteProject")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-sm font-medium tabular-nums">
+                <div>
+                  <div>{bank.questionCount}</div>
+                  <div className="mt-0.5 text-[10px] text-muted-foreground">
+                    {t("banks.list.totalQuestions")}
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
+                <div>
+                  <div>{bank.accuracy}%</div>
+                  <div className="mt-0.5 text-[10px] text-muted-foreground">
+                    {t("banks.list.accuracy")}
+                  </div>
+                </div>
+                <div>
+                  <div>{bank.predictedScore}</div>
+                  <div className="mt-0.5 text-[10px] text-muted-foreground">
+                    {t("banks.list.predictedScore")}
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div className="mb-2 flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">
+                    {t("banks.list.masteryProgress")}
+                  </span>
+                  <span>
+                    {bank.questionCount
+                      ? Math.round((bank.mastered / bank.questionCount) * 100)
+                      : 0}
+                    %
+                  </span>
+                </div>
+                <ProgressBar
+                  value={
+                    bank.questionCount
+                      ? (bank.mastered / bank.questionCount) * 100
+                      : 0
+                  }
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-1 [&_button]:relative [&_button]:z-20">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("banks.layout.practiceAction")}
+                        className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 any-pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100"
+                        onClick={() => navigate(`/banks/${bank.id}/practice`)}
+                      />
+                    }
+                  >
+                    <Play />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t("banks.layout.practiceAction")}
+                  </TooltipContent>
+                </Tooltip>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => navigate(`/banks/${bank.id}`)}
+                >
+                  {t("banks.list.enterProject")}
+                  <ArrowRight />
+                </Button>
+              </div>
+            </article>
           ))}
-          {layout === "grid" && (
-            <button
-              type="button"
-              onClick={() => openEditor()}
-              className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed text-muted-foreground transition hover:border-primary/40 hover:bg-primary/[0.025] hover:text-primary"
-            >
-              <span className="flex size-11 items-center justify-center rounded-full border bg-card">
-                <Plus className="size-5" />
-              </span>
-              <span className="mt-3 text-sm font-medium">
-                {t("banks.list.createAnother")}
-              </span>
-              <span className="mt-1 text-xs text-muted-foreground">
-                {t("banks.list.createAnotherHint")}
-              </span>
-            </button>
-          )}
         </div>
       )}
 

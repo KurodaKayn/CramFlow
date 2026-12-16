@@ -8,6 +8,7 @@ import {
   LibraryBig,
   ListTodo,
   Menu,
+  Plus,
   Search,
   Settings,
   X,
@@ -38,7 +39,13 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useAppStore, usePlan } from "@/model/store";
+import { useAssistantStore } from "@/model/assistant";
 import { cn } from "@/lib/utils";
 
 const navigation: { label: string; to: string; icon: LucideIcon }[] = [
@@ -90,9 +97,38 @@ function Brand() {
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const owner = useAppStore((state) => state.owner);
   const pendingSync = useAppStore((state) => state.pendingSync);
   const { data: planDays } = usePlan();
   const todayCount = planDays?.[0]?.queue.length ?? 0;
+  const sessions = useAssistantStore((state) => state.sessions);
+  const activeId = useAssistantStore((state) => state.activeId);
+  const loadSessions = useAssistantStore((state) => state.load);
+  const createSession = useAssistantStore((state) => state.create);
+  const selectSession = useAssistantStore((state) => state.select);
+  const removeSession = useAssistantStore((state) => state.remove);
+  const onAssistant = location.pathname === "/assistant";
+
+  useEffect(() => {
+    if (onAssistant && owner) loadSessions(owner);
+  }, [onAssistant, owner, loadSessions]);
+
+  function startNewSession() {
+    const current = sessions.find((session) => session.id === activeId);
+    if (!current || current.messages.length > 0 || current.questionId) {
+      createSession();
+    }
+    navigate("/assistant");
+    onNavigate?.();
+  }
+
+  function openSession(id: string) {
+    selectSession(id);
+    navigate("/assistant");
+    onNavigate?.();
+  }
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center px-4">
@@ -125,6 +161,66 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </NavLink>
           ))}
         </nav>
+        {onAssistant && (
+          <div className="mt-4 border-t border-sidebar-border pt-3">
+            <div className="mb-1 flex items-center justify-between px-3">
+              <span className="text-[10px] font-medium text-muted-foreground">
+                {t("assistant.sessions")}
+              </span>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={t("assistant.newChat")}
+                      onClick={startNewSession}
+                      className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground"
+                    />
+                  }
+                >
+                  <Plus className="size-3.5" />
+                </TooltipTrigger>
+                <TooltipContent>{t("assistant.newChat")}</TooltipContent>
+              </Tooltip>
+            </div>
+            <div className="nice-scrollbar max-h-[40vh] space-y-0.5 overflow-y-auto">
+              {sessions.map((session) => (
+                <div key={session.id} className="group flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => openSession(session.id)}
+                    className={cn(
+                      "flex h-8 min-w-0 flex-1 items-center rounded-md px-3 text-left text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
+                      session.id === activeId &&
+                        "bg-sidebar-accent text-foreground",
+                    )}
+                  >
+                    <span className="truncate">
+                      {session.title || t("assistant.newChat")}
+                    </span>
+                  </button>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          aria-label={t("assistant.deleteSession")}
+                          onClick={() => removeSession(session.id)}
+                          className="ml-0.5 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent/70 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100"
+                        />
+                      }
+                    >
+                      <X className="size-3" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t("assistant.deleteSession")}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       <div className="mt-auto px-3 pb-4">
         {pendingSync > 0 && (

@@ -1,6 +1,11 @@
 export const assistantEn: typeof import("./assistant.zh").assistantZh = {
   assistant: {
+    sessions: "Sessions",
+    newChat: "New chat",
+    deleteSession: "Delete session",
+    empty: "What can I help you with?",
     questionSelectAria: "Linked question",
+    questionPlaceholder: "Link a question…",
     freeChat: "Free chat",
     modelAria: "Chat model",
     addModel: "Add a model",

@@ -1,6 +1,11 @@
 export const assistantZh = {
   assistant: {
+    sessions: "会话",
+    newChat: "新对话",
+    deleteSession: "删除会话",
+    empty: "有什么可以帮你的？",
     questionSelectAria: "关联题目",
+    questionPlaceholder: "关联题目…",
     freeChat: "自由对话",
     modelAria: "对话模型",
     addModel: "添加模型",

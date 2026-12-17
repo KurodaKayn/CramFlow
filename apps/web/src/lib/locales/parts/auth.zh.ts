@@ -15,12 +15,6 @@ export const authZh = {
     noAccount: "还没有账号？",
     goRegister: "注册",
     learnMore: "了解更多",
-    demoButton: "体验示例题库（退出后无法找回）",
-    demoName: "体验用户",
-    demoProjectName: "HTTP 状态码",
-    demoProjectDescription:
-      "原创练习 · https://www.rfc-editor.org/rfc/rfc9110#section-15",
-    demoFailed: "体验空间加载失败",
     errorEmail: "邮箱格式不对",
     errorPassword: "密码至少 8 位",
     errorName: "请填写昵称",

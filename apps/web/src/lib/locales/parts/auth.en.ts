@@ -15,12 +15,6 @@ export const authEn: typeof import("./auth.zh").authZh = {
     noAccount: "No account yet?",
     goRegister: "Sign up",
     learnMore: "Learn more",
-    demoButton: "Try the demo question bank (lost after sign-out)",
-    demoName: "Demo user",
-    demoProjectName: "HTTP status codes",
-    demoProjectDescription:
-      "Original practice set · https://www.rfc-editor.org/rfc/rfc9110#section-15",
-    demoFailed: "Failed to load the demo workspace",
     errorEmail: "Invalid email address",
     errorPassword: "Password must be at least 8 characters",
     errorName: "Please enter a display name",

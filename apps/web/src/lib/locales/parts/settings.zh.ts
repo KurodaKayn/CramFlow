@@ -44,7 +44,6 @@ export const settingsZh = {
     account: {
       title: "账号",
       signedIn: "已登录",
-      guestNote: "体验账号退出后无法找回。",
       logout: "退出到登录页",
     },
     provider: {

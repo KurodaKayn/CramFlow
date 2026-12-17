@@ -44,7 +44,6 @@ export const settingsEn: typeof import("./settings.zh").settingsZh = {
     account: {
       title: "Account",
       signedIn: "Signed in",
-      guestNote: "Demo accounts cannot be recovered after signing out.",
       logout: "Sign out",
     },
     provider: {

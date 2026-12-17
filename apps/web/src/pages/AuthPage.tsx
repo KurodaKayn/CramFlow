@@ -6,8 +6,6 @@ import logoLight from "@/assets/cramflow-logo.svg";
 import logoDark from "@/assets/cramflow-logo-dark.svg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
-import { questionSchema } from "@cramflow/shared";
 import { useAuthStore } from "@/model/auth";
 
 function Logo({ className = "h-14 w-14" }: { className?: string }) {
@@ -31,88 +29,6 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const [registered, markRegistered] = useState(false);
-  const [project, keepProject] = useState("");
-  const [seeded, markSeeded] = useState(false);
-  async function demo() {
-    setLoading(true);
-    setError("");
-    try {
-      const credentials = {
-        email: `demo-${crypto.randomUUID()}@example.invalid`,
-        password: crypto.randomUUID(),
-        name: t("auth.demoName"),
-      };
-      const demoQuestions = [
-        {
-          type: "single",
-          stem: "HTTP 资源未找到通常对应哪个状态码？",
-          options: ["404", "200"],
-          answer: ["A"],
-          explanation: "404 Not Found，见 §15.5.5。",
-        },
-        {
-          type: "multiple",
-          stem: "哪些状态码属于成功响应？",
-          options: ["200", "204", "404"],
-          answer: ["A", "B"],
-          explanation: "2xx 为成功响应，见 §15.3。",
-        },
-        {
-          type: "truefalse",
-          stem: "HTTP 204 响应可以包含消息内容。",
-          answer: ["F"],
-          explanation: "204 No Content 不包含内容，见 §15.3.5。",
-        },
-        {
-          type: "blank",
-          stem: "HTTP OK 的状态码是 ____。",
-          answer: ["200"],
-          explanation: "见 §15.3.1。",
-        },
-        {
-          type: "essay",
-          stem: "HTTP 401 与 403 有何区别？",
-          answer: [
-            "401 表示缺少有效认证凭据，403 表示服务器理解请求但拒绝执行。",
-          ],
-          explanation: "见 §15.5.2 与 §15.5.4。",
-        },
-      ].map((q) =>
-        questionSchema.parse({
-          options: [],
-          tags: ["HTTP"],
-          difficulty: "medium",
-          ...q,
-          explanation: q.explanation + " 来源：RFC 9110",
-        }),
-      );
-      if (!registered) {
-        await api("/auth/register", "POST", credentials);
-        markRegistered(true);
-      }
-      const id =
-        project ||
-        (
-          await api<{ id: string }>("/projects", "POST", {
-            name: t("auth.demoProjectName"),
-            description: t("auth.demoProjectDescription"),
-          })
-        ).id;
-      keepProject(id);
-      if (!seeded) {
-        await api(`/projects/${id}/questions`, "POST", demoQuestions);
-        markSeeded(true);
-      }
-      await useAuthStore.getState().load();
-      if (!useAuthStore.getState().user) throw new Error(t("auth.demoFailed"));
-      navigate("/today");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }
   let submitLabel = t("auth.login");
   if (isRegister) submitLabel = t("auth.register");
   if (loading)
@@ -233,17 +149,6 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             {submitLabel}
           </Button>
         </form>
-        {!isRegister && (
-          <Button
-            className="mt-3 w-full"
-            variant="outline"
-            disabled={loading}
-            onClick={demo}
-          >
-            {t("auth.demoButton")}
-          </Button>
-        )}
-
         <p className="mt-7 text-center text-sm text-muted-foreground">
           {isRegister ? (
             <>

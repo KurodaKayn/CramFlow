@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { BankMark, ProgressBar } from "@/components/shared";
@@ -100,33 +100,36 @@ export function ProjectGoal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tomorrow, setTomorrow] = useState("");
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSave = useRef<{ date: string; score: string } | null>(null);
   const joinLabel = t(bank.planId ? "study.plan.rejoin" : "study.plan.join");
   const action = project ? t("study.plan.edit") : joinLabel;
-  const saveLabel = project ? t("study.plan.save") : joinLabel;
-  const submitLabel = mode === "leave" ? t("study.plan.leave") : saveLabel;
   let dialogTitle = t(
     project ? "study.plan.editTitle" : "study.plan.joinTitle",
   );
   if (mode === "leave") dialogTitle = t("study.plan.leaveTitle");
+  const isValid = (date: string, value: string) => {
+    const targetScore = Number(value);
+    return (
+      date > dateKey(new Date()) &&
+      Number.isInteger(targetScore) &&
+      targetScore >= 1 &&
+      targetScore <= 100
+    );
+  };
   function edit() {
     const minDate = dateKey(after(new Date(), 1));
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    pendingSave.current = null;
     setTomorrow(minDate);
     setDate(bank.examDate >= minDate ? bank.examDate : "");
-    setScore("");
+    setScore(String(bank.targetScore));
     setError("");
     setMode("edit");
   }
-  async function save() {
-    if (busy) return;
-    const leaving = mode === "leave";
-    const targetScore = Number(score);
-    if (
-      !leaving &&
-      (examDate <= dateKey(new Date()) ||
-        !Number.isInteger(targetScore) ||
-        targetScore < 1 ||
-        targetScore > 100)
-    ) {
+  async function commit(date: string, value: string, leaving: boolean) {
+    if (!leaving && !isValid(date, value)) {
       setError(t("study.plan.invalid"));
       return;
     }
@@ -136,16 +139,40 @@ export function ProjectGoal({
       // 过期题库可能仍有旧计划标识，重新加入时应创建新计划。
       const planAction = project ? "update" : "join";
       await updateBank(bank.id, {
-        examDate: leaving ? "" : examDate,
-        targetScore: leaving ? bank.targetScore : targetScore,
+        examDate: leaving ? "" : date,
+        targetScore: leaving ? bank.targetScore : Number(value),
         planAction: leaving ? "leave" : planAction,
       });
-      setMode(null);
+      if (leaving) setMode(null);
     } catch {
       setError(t("study.plan.saveFailed"));
     } finally {
       setBusy(false);
     }
+  }
+  function scheduleSave(date: string, value: string) {
+    pendingSave.current = { date, score: value };
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (!isValid(date, value)) {
+      saveTimer.current = null;
+      setError(t("study.plan.invalid"));
+      return;
+    }
+    setError("");
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
+      const next = pendingSave.current;
+      pendingSave.current = null;
+      if (next) void commit(next.date, next.score, false);
+    }, 350);
+  }
+  function flushSave() {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const next = pendingSave.current;
+    pendingSave.current = null;
+    if (mode === "edit" && next && isValid(next.date, next.score))
+      void commit(next.date, next.score, false);
   }
   return (
     <article className="border-b py-5">
@@ -189,17 +216,18 @@ export function ProjectGoal({
       <Dialog
         open={mode !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setMode(null);
-            setError("");
-          }
+          if (open) return;
+          flushSave();
+          setMode(null);
+          setError("");
         }}
       >
         <DialogContent className="sm:max-w-md">
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void save();
+              if (mode === "leave") void commit(examDate, score, true);
+              else flushSave();
             }}
           >
             <DialogHeader>
@@ -211,14 +239,14 @@ export function ProjectGoal({
               </DialogDescription>
             </DialogHeader>
             {mode === "edit" && (
-              <fieldset
-                disabled={busy}
-                className="grid grid-cols-2 gap-3 py-4 text-xs"
-              >
+              <div className="grid grid-cols-2 gap-3 py-4 text-xs">
                 <DatePicker
                   min={tomorrow}
                   value={examDate}
-                  onChange={setDate}
+                  onChange={(value) => {
+                    setDate(value);
+                    scheduleSave(value, score);
+                  }}
                   placeholder={t("study.plan.selectDate")}
                   className="w-full"
                 />
@@ -234,32 +262,31 @@ export function ProjectGoal({
                       value={score}
                       onChange={(e) => {
                         setScore(e.target.value);
-                        if (error) setError("");
+                        scheduleSave(examDate, e.target.value);
                       }}
                     />
                   </TooltipTrigger>
                   <TooltipContent side="bottom">{error}</TooltipContent>
                 </Tooltip>
-              </fieldset>
+              </div>
             )}
-            <DialogFooter className="mt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setMode(null);
-                  setError("");
-                }}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                type="submit"
-                variant={mode === "leave" ? "destructive" : "default"}
-              >
-                {busy ? t("study.plan.saving") : submitLabel}
-              </Button>
-            </DialogFooter>
+            {mode === "leave" && (
+              <DialogFooter className="mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setMode(null);
+                    setError("");
+                  }}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" variant="destructive">
+                  {busy ? t("study.plan.saving") : t("study.plan.leave")}
+                </Button>
+              </DialogFooter>
+            )}
           </form>
         </DialogContent>
       </Dialog>

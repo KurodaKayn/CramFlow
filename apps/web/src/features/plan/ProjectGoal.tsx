@@ -4,6 +4,14 @@ import { useTranslation } from "react-i18next";
 import { BankMark, ProgressBar } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Tooltip,
@@ -96,11 +104,16 @@ export function ProjectGoal({
   const action = project ? t("study.plan.edit") : joinLabel;
   const saveLabel = project ? t("study.plan.save") : joinLabel;
   const submitLabel = mode === "leave" ? t("study.plan.leave") : saveLabel;
+  let dialogTitle = t(
+    project ? "study.plan.editTitle" : "study.plan.joinTitle",
+  );
+  if (mode === "leave") dialogTitle = t("study.plan.leaveTitle");
   function edit() {
     const minDate = dateKey(after(new Date(), 1));
     setTomorrow(minDate);
     setDate(bank.examDate >= minDate ? bank.examDate : "");
     setScore("");
+    setError("");
     setMode("edit");
   }
   async function save() {
@@ -151,52 +164,68 @@ export function ProjectGoal({
               ` · ${t("study.plan.target", { score: bank.targetScore })}`}
           </p>
         </div>
-        {!mode && (
-          <div className="flex w-full flex-wrap gap-1 pl-10 sm:w-auto sm:justify-end sm:pl-0">
-            <Button variant="outline" size="sm" onClick={edit}>
-              {action}
+        <div className="flex w-full flex-wrap gap-1 pl-10 sm:w-auto sm:justify-end sm:pl-0">
+          <Button variant="outline" size="sm" onClick={edit}>
+            {action}
+          </Button>
+          {project && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => {
+                setError("");
+                setMode("leave");
+              }}
+            >
+              {t("study.plan.leave")}
             </Button>
-            {project && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground"
-                onClick={() => setMode("leave")}
-              >
-                {t("study.plan.leave")}
-              </Button>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
       {project && today && (
         <Milestones project={project} today={today} color={bank.color} />
       )}
-      {mode && (
-        <form
-          className="mt-4 sm:pl-10"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <fieldset
-            disabled={busy}
-            className="flex flex-wrap items-end gap-3 text-xs"
+      <Dialog
+        open={mode !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMode(null);
+            setError("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
           >
-            {mode === "edit" ? (
-              <>
+            <DialogHeader>
+              <DialogTitle>{dialogTitle}</DialogTitle>
+              <DialogDescription>
+                {mode === "leave"
+                  ? t("study.plan.confirm")
+                  : t("study.plan.dialogDescription")}
+              </DialogDescription>
+            </DialogHeader>
+            {mode === "edit" && (
+              <fieldset
+                disabled={busy}
+                className="grid grid-cols-2 gap-3 py-4 text-xs"
+              >
                 <DatePicker
                   min={tomorrow}
                   value={examDate}
                   onChange={setDate}
                   placeholder={t("study.plan.selectDate")}
-                  className="w-44"
+                  className="w-full"
                 />
                 <Tooltip open={!!error} onOpenChange={() => {}}>
                   <TooltipTrigger>
                     <Input
-                      className="w-44"
+                      className="w-full"
                       type="number"
                       min={1}
                       max={100}
@@ -211,22 +240,12 @@ export function ProjectGoal({
                   </TooltipTrigger>
                   <TooltipContent side="bottom">{error}</TooltipContent>
                 </Tooltip>
-              </>
-            ) : (
-              <p className="self-center">{t("study.plan.confirm")}</p>
+              </fieldset>
             )}
-            <div className="flex gap-2">
-              <Button
-                type="submit"
-                size="sm"
-                variant={mode === "leave" ? "destructive" : "default"}
-              >
-                {busy ? t("study.plan.saving") : submitLabel}
-              </Button>
+            <DialogFooter className="mt-4">
               <Button
                 type="button"
-                size="sm"
-                variant="ghost"
+                variant="outline"
                 onClick={() => {
                   setMode(null);
                   setError("");
@@ -234,10 +253,16 @@ export function ProjectGoal({
               >
                 {t("common.cancel")}
               </Button>
-            </div>
-          </fieldset>
-        </form>
-      )}
+              <Button
+                type="submit"
+                variant={mode === "leave" ? "destructive" : "default"}
+              >
+                {busy ? t("study.plan.saving") : submitLabel}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </article>
   );
 }

@@ -68,6 +68,11 @@ export const studyEn: typeof import("./study.zh").studyZh = {
       join: "Add to plan",
       rejoin: "Add again",
       edit: "Edit goal",
+      editTitle: "Edit study plan",
+      joinTitle: "Add to study plan",
+      leaveTitle: "Remove from study plan",
+      dialogDescription:
+        "Set an exam date and target score; the schedule adapts to your answers.",
       leave: "Remove",
       confirm: "Remove this project from your plan?",
       save: "Save goal",

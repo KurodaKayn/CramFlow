@@ -54,27 +54,32 @@ beforeEach(async () => {
     questions: [],
     activity: [],
     pendingSync: 0,
+    pendingGoals: new Map(),
   });
 });
 
-test("计划变更以服务端确认的计划编号为准，不覆盖题量", async () => {
+test("计划先乐观更新，服务端失败时恢复原项目状态", async () => {
   useAppStore.setState({ owner: "user-a", banks: [bank] });
   const input = {
     planAction: "join",
     examDate: "2099-12-30",
     targetScore: 88,
   } as const;
-  mockedApi.mockRejectedValueOnce(new Error("offline"));
-  await expect(
-    useAppStore.getState().updateBank(bank.id, input),
-  ).rejects.toThrow("offline");
-  expect(useAppStore.getState().banks[0]).toEqual(bank);
-  mockedApi.mockResolvedValueOnce({
-    ...input,
-    planId: "plan-a",
-    questionCount: 0,
+  let resolveRequest!: (value: Bank) => void;
+  mockedApi.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveRequest = resolve;
+    }),
+  );
+  const update = useAppStore.getState().updateBank(bank.id, input);
+  expect(useAppStore.getState().banks[0]).toMatchObject({
+    planId: `pending-${bank.id}`,
+    examDate: input.examDate,
+    targetScore: input.targetScore,
+    questionCount: 1,
   });
-  await useAppStore.getState().updateBank(bank.id, input);
+  resolveRequest({ ...bank, ...input, planId: "plan-a", questionCount: 0 });
+  await update;
   expect(mockedApi).toHaveBeenCalledWith(`/projects/${bank.id}`, "PATCH", {
     ...input,
     offset: -new Date().getTimezoneOffset(),
@@ -82,6 +87,15 @@ test("计划变更以服务端确认的计划编号为准，不覆盖题量", as
   expect(useAppStore.getState().banks[0]).toMatchObject({
     planId: "plan-a",
     questionCount: 1,
+    targetScore: 88,
+  });
+
+  mockedApi.mockRejectedValueOnce(new Error("offline"));
+  await expect(
+    useAppStore.getState().updateBank(bank.id, { ...input, targetScore: 90 }),
+  ).rejects.toThrow("offline");
+  expect(useAppStore.getState().banks[0]).toMatchObject({
+    planId: "plan-a",
     targetScore: 88,
   });
 });

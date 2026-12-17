@@ -7,7 +7,7 @@ import { localDb, queueSignature, type PendingMutation } from "@/lib/local-db";
 import { planQuery } from "@/lib/queries";
 import { queryClient } from "@/lib/query-client";
 import { syncQueue } from "@/lib/sync";
-import type { Activity } from "./planning";
+import { dateKey, type Activity } from "./planning";
 
 export function usePlan() {
   const owner = useAppStore((state) => state.owner);
@@ -16,7 +16,9 @@ export function usePlan() {
 
 export type ThemeMode = "light" | "dark" | "system";
 
+type Goal = Pick<Bank, "examDate" | "targetScore">;
 interface AppState {
+  pendingGoals: Map<string, Goal>;
   banks: Bank[];
   questions: Question[];
   practice: {
@@ -86,6 +88,7 @@ function localPreferences(owner: string) {
 
 // 队列每发生一次入队或成功上传就自增，用来判断“取数期间本地是否又改过”
 let mutationEpoch = 0;
+const planWrites = new Map<string, Promise<void>>();
 
 type EntityOp = PendingMutation["op"];
 
@@ -201,6 +204,7 @@ async function queueChange(
 }
 
 export const useAppStore = create<AppState>((set) => ({
+  pendingGoals: new Map(),
   banks: [],
   questions: [],
   practice: { shuffleQuestions: true, shuffleOptions: true, autoNext: false },
@@ -269,27 +273,104 @@ export const useAppStore = create<AppState>((set) => ({
     const old = state.banks.find((bank) => bank.id === id);
     if (!old) throw new Error("项目不存在");
     if (patch.planAction) {
-      const saved = await api<Bank>(`/projects/${id}`, "PATCH", {
-        ...patch,
-        offset: -new Date().getTimezoneOffset(),
-      });
-      const current = useAppStore.getState();
-      const bank = current.banks.find((item) => item.id === id);
-      if (current.owner !== owner || !bank) return;
-      mutationEpoch++;
-      const next = {
-        ...bank,
-        planId: saved.planId,
-        examDate: saved.examDate,
-        targetScore: saved.targetScore,
+      const key = `${owner}:${id}`;
+      const previous = planWrites.get(key);
+      const goal = {
+        examDate:
+          patch.planAction === "leave" ? "" : (patch.examDate ?? old.examDate),
+        targetScore: patch.targetScore ?? old.targetScore,
       };
       set({
-        banks: current.banks.map((item) => (item.id === id ? next : item)),
+        pendingGoals: new Map(state.pendingGoals).set(key, goal),
+        banks: state.banks.map((bank) =>
+          bank.id === id
+            ? {
+                ...bank,
+                ...goal,
+                planId:
+                  patch.planAction === "leave"
+                    ? undefined
+                    : (bank.planId ?? `pending-${id}`),
+              }
+            : bank,
+        ),
       });
-      await Promise.all([
-        localDb.putBank(owner, next),
-        queryClient.invalidateQueries({ queryKey: ["plan", owner] }),
-      ]);
+      mutationEpoch++;
+      void localDb.putBank(owner, {
+        ...old,
+        ...goal,
+        planId:
+          patch.planAction === "leave"
+            ? undefined
+            : (old.planId ?? `pending-${id}`),
+      });
+      // 只串行化同一项目的写入，不让计划重算阻塞下一次保存。
+      let request: Promise<void>;
+      const write = async () => {
+        if (previous) {
+          try {
+            await previous;
+          } catch {
+            // 后续目标仍需尝试写入，修正前一次失败。
+          }
+        }
+        const current = useAppStore.getState();
+        const bank = current.banks.find((item) => item.id === id);
+        if (current.owner !== owner || !bank) return;
+        let planAction = patch.planAction;
+        if (previous && goal.examDate) {
+          planAction =
+            bank.planId && bank.examDate >= dateKey(new Date())
+              ? "update"
+              : "join";
+        }
+        let saved: Bank;
+        try {
+          saved = await api<Bank>(`/projects/${id}`, "PATCH", {
+            ...patch,
+            planAction,
+            offset: -new Date().getTimezoneOffset(),
+          });
+        } catch (error) {
+          if (planWrites.get(key) === request) {
+            const latestState = useAppStore.getState();
+            set({
+              banks: latestState.banks.map((b) => (b.id === id ? old : b)),
+            });
+            await localDb.putBank(owner, old);
+          }
+          throw error;
+        }
+        const latest = useAppStore.getState();
+        const item = latest.banks.find((b) => b.id === id);
+        if (latest.owner !== owner || !item) return;
+        mutationEpoch++;
+        const next = {
+          ...item,
+          planId: saved.planId,
+          examDate: saved.examDate,
+          targetScore: saved.targetScore,
+        };
+        set({ banks: latest.banks.map((b) => (b.id === id ? next : b)) });
+        await localDb.putBank(owner, next);
+      };
+      request = Promise.resolve().then(write);
+      planWrites.set(key, request);
+      try {
+        await request;
+      } catch (error) {
+        if (planWrites.get(key) === request) throw error;
+      } finally {
+        if (planWrites.get(key) === request) {
+          await queryClient.invalidateQueries({ queryKey: ["plan", owner] });
+          if (planWrites.get(key) === request) {
+            planWrites.delete(key);
+            const pendingGoals = new Map(useAppStore.getState().pendingGoals);
+            pendingGoals.delete(key);
+            set({ pendingGoals });
+          }
+        }
+      }
       return;
     }
     const next = { ...old, ...patch };

@@ -45,7 +45,10 @@ export function ProjectGoal({
   const [tomorrow, setTomorrow] = useState("");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSave = useRef<{ date: string; score: string } | null>(null);
-  const joinLabel = t(bank.planId ? "study.plan.rejoin" : "study.plan.join");
+  const goalKey = `${useAppStore.getState().owner}:${bank.id}`;
+  const pendingGoal = useAppStore((s) => s.pendingGoals.get(goalKey));
+  const joined = pendingGoal ? !!pendingGoal.examDate : !!bank.planId;
+  const joinLabel = t(joined ? "study.plan.rejoin" : "study.plan.join");
   let dialogTitle = t(
     project ? "study.plan.editTitle" : "study.plan.joinTitle",
   );
@@ -129,8 +132,8 @@ export function ProjectGoal({
             render={
               <Checkbox
                 className="mx-auto"
-                checked={!!project}
-                aria-label={project ? t("study.plan.leaveTitle") : joinLabel}
+                checked={joined}
+                aria-label={joined ? t("study.plan.leaveTitle") : joinLabel}
                 onCheckedChange={(checked) => {
                   if (checked) edit();
                   else {
@@ -142,7 +145,7 @@ export function ProjectGoal({
             }
           />
           <TooltipContent>
-            {project ? t("study.plan.leave") : joinLabel}
+            {joined ? t("study.plan.leave") : joinLabel}
           </TooltipContent>
         </Tooltip>
       </td>

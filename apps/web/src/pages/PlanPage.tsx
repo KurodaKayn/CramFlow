@@ -1,6 +1,4 @@
-import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Button } from "@/components/ui/button";
 import { ProjectGoal, reviewWeek } from "@/features/plan";
@@ -58,25 +56,19 @@ export function PlanPage() {
           </dl>
         </section>
       )}
-      <div className="flex items-center justify-end">
-        <Link
-          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          to="/today"
-        >
-          {t("study.plan.goToday")}
-          <ArrowRight className="size-3.5" />
-        </Link>
-      </div>
       {rows.length ? (
         <div className="nice-scrollbar mt-2 overflow-x-auto">
-          <table className="w-full min-w-[52rem] border-collapse text-left tabular-nums">
+          <table className="w-full min-w-[56rem] border-collapse text-left tabular-nums">
             <thead>
               <tr className="border-b text-[11px] text-muted-foreground">
-                <th className="w-24 py-3 pr-3 font-medium">
+                <th className="w-24 py-3 pr-3 text-center font-medium">
                   {t("study.plan.columns.join")}
                 </th>
                 <th className="px-3 py-3 font-medium">
                   {t("study.plan.columns.bank")}
+                </th>
+                <th className="w-20 px-3 py-3 font-medium">
+                  {t("study.plan.columns.score")}
                 </th>
                 <th className="w-32 px-3 py-3 font-medium">
                   {t("study.plan.columns.examDate")}
@@ -112,12 +104,6 @@ export function PlanPage() {
           {t("study.plan.emptyTitle")}
         </p>
       )}
-      <Link
-        className="mt-5 inline-block text-xs text-muted-foreground hover:text-foreground"
-        to="/banks"
-      >
-        {t("study.plan.manageProjects")}
-      </Link>
     </div>
   );
 }

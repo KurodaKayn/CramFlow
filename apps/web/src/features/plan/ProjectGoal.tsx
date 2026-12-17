@@ -123,11 +123,12 @@ export function ProjectGoal({
   }
   return (
     <tr className="border-b last:border-0">
-      <td className="py-4 pr-3 align-top">
+      <td className="py-4 pr-3 text-center align-top">
         <Tooltip>
           <TooltipTrigger
             render={
               <Checkbox
+                className="mx-auto"
                 checked={!!project}
                 aria-label={project ? t("study.plan.leaveTitle") : joinLabel}
                 onCheckedChange={(checked) => {
@@ -155,13 +156,11 @@ export function ProjectGoal({
               </TooltipTrigger>
               <TooltipContent>{bank.name}</TooltipContent>
             </Tooltip>
-            <p className="text-xs text-muted-foreground">
-              {t("common.questions", { n: bank.questionCount })}
-              {project &&
-                ` · ${t("study.plan.target", { score: bank.targetScore })}`}
-            </p>
           </div>
         </div>
+      </td>
+      <td className="px-3 py-4 align-top">
+        {project ? bank.targetScore : "—"}
       </td>
       <td className="px-3 py-4 align-top">
         {project ? (

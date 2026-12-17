@@ -181,6 +181,23 @@ test("optional exam dates reject nonexistent calendar days", () => {
     assert.throws(() => projectInput({ name: "Project", examDate }));
 });
 
+test("project appearance accepts safe icon ids and colors", () => {
+  assert.deepEqual(
+    {
+      icon: projectInput({ name: "Project", icon: "flask-conical" }).icon,
+      color: projectInput({ name: "Project", color: "#566baa" }).color,
+    },
+    { icon: "flask-conical", color: "#566baa" },
+  );
+  assert.deepEqual(
+    {
+      icon: projectInput({ name: "Project", icon: "<svg>" }).icon,
+      color: projectInput({ name: "Project", color: "red" }).color,
+    },
+    { icon: "book-open", color: "#9a7448" },
+  );
+});
+
 test("导入 JSON/CSV 校验与精确去重", () => {
   const q = {
     type: "single",

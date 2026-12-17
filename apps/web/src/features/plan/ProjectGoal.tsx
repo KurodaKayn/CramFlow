@@ -137,7 +137,7 @@ export function ProjectGoal({
   return (
     <article className="border-b py-5">
       <div className="flex flex-wrap items-center gap-3">
-        <BankMark name={bank.name} color={bank.color} size="sm" />
+        <BankMark icon={bank.icon} color={bank.color} size="sm" />
         <div className="min-w-0 flex-1">
           <Tooltip>
             <TooltipTrigger>

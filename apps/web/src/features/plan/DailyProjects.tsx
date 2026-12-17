@@ -163,7 +163,7 @@ export function DailyProjects({
                 key={bank.id}
                 className="flex items-center gap-3 border-b py-5"
               >
-                <BankMark size="sm" name={bank.name} color={bank.color} />
+                <BankMark size="sm" icon={bank.icon} color={bank.color} />
                 <div className="min-w-0 flex-1">
                   <Tooltip>
                     <TooltipTrigger>

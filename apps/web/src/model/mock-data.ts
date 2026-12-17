@@ -13,6 +13,7 @@ export interface Bank {
   code: string;
   description: string;
   color: string;
+  icon?: string;
   examDate: string;
   daysLeft: number;
   targetScore: number;
@@ -74,6 +75,7 @@ export const initialBanks: Bank[] = [
     code: "CS·301",
     description: "期末重点：网络层、传输层与常用应用协议",
     color: "#9a7448",
+    icon: "network",
     examDate: "12 月 25 日",
     daysLeft: 14,
     targetScore: 90,
@@ -93,6 +95,7 @@ export const initialBanks: Bank[] = [
     code: "CS·302",
     description: "进程调度、内存管理、文件系统与 I/O",
     color: "#ad8050",
+    icon: "cpu",
     examDate: "12 月 28 日",
     daysLeft: 17,
     targetScore: 85,
@@ -112,6 +115,7 @@ export const initialBanks: Bank[] = [
     code: "FE·DEV",
     description: "JavaScript、浏览器原理与 React 高频题",
     color: "#7c766b",
+    icon: "code-2",
     examDate: "1 月 3 日",
     daysLeft: 23,
     targetScore: 88,

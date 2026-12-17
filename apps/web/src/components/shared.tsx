@@ -1,6 +1,7 @@
-import type { CSSProperties, ReactNode } from "react";
+import { createElement, type CSSProperties, type ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, type LucideIcon } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { resolveBankIcon } from "@/config/bank-appearance";
 import { cn } from "@/lib/utils";
 
 export function PageHeader({ title }: { title: string }) {
@@ -74,11 +75,11 @@ export function ProgressBar({
 }
 
 export function BankMark({
-  name,
+  icon,
   color,
   size = "md",
 }: {
-  name: string;
+  icon?: string;
   color: string;
   size?: "sm" | "md" | "lg";
 }) {
@@ -86,13 +87,19 @@ export function BankMark({
     <div
       className={cn(
         "flex shrink-0 items-center justify-center rounded-lg font-medium",
-        size === "sm" && "size-8 rounded-lg text-xs",
-        size === "md" && "size-11 text-sm",
-        size === "lg" && "size-14 rounded-2xl text-base",
+        size === "sm" && "size-8 rounded-lg",
+        size === "md" && "size-11",
+        size === "lg" && "size-14 rounded-2xl",
       )}
       style={{ backgroundColor: `${color}14`, color }}
     >
-      {name.slice(0, 1)}
+      {createElement(resolveBankIcon(icon), {
+        className: cn(
+          size === "sm" && "size-4",
+          size === "md" && "size-5",
+          size === "lg" && "size-6",
+        ),
+      })}
     </div>
   );
 }

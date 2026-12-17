@@ -304,7 +304,7 @@ export function DashboardPage() {
                 key={b.id}
                 onClick={() => navigate(`/banks/${b.id}`)}
               >
-                <BankMark size="sm" name={b.name} color={b.color} />
+                <BankMark size="sm" icon={b.icon} color={b.color} />
                 <span className="truncate font-medium" title={b.name}>
                   {b.name}
                 </span>

@@ -30,6 +30,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -37,12 +42,16 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { BankMark, PageHeader, ProgressBar } from "@/components/shared";
+import {
+  BANK_ICON_PRESETS,
+  DEFAULT_BANK_COLOR,
+  DEFAULT_BANK_ICON,
+} from "@/config/bank-appearance";
 import { dateKey } from "@/model/planning";
 import type { Bank } from "@/model/mock-data";
 import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
-
-const colors = ["#9a7448", "#ad8050", "#847b6d", "#9b7380", "#8a7b66"];
+import { HexColorInput, HexColorPicker } from "react-colorful";
 
 export function BanksPage() {
   const { t } = useTranslation();
@@ -62,6 +71,8 @@ export function BanksPage() {
     description: "",
     examDate: "",
     targetScore: 85,
+    icon: DEFAULT_BANK_ICON,
+    color: DEFAULT_BANK_COLOR,
   });
   const filtered = banks.filter(
     (bank) =>
@@ -88,8 +99,17 @@ export function BanksPage() {
             description: bank.description,
             examDate: bank.examDate,
             targetScore: bank.targetScore,
+            icon: bank.icon ?? DEFAULT_BANK_ICON,
+            color: bank.color,
           }
-        : { name: "", description: "", examDate: "", targetScore: 85 },
+        : {
+            name: "",
+            description: "",
+            examDate: "",
+            targetScore: 85,
+            icon: DEFAULT_BANK_ICON,
+            color: DEFAULT_BANK_COLOR,
+          },
     );
     setEditorOpen(true);
   };
@@ -109,7 +129,8 @@ export function BanksPage() {
           name: form.name,
           code: "NEW·BANK",
           description: form.description || t("banks.list.defaultDescription"),
-          color: colors[banks.length % colors.length]!,
+          color: form.color,
+          icon: form.icon,
           examDate: form.examDate,
           daysLeft: 20,
           targetScore: form.targetScore,
@@ -219,7 +240,7 @@ export function BanksPage() {
               )}
             >
               <div className="flex min-w-0 items-center gap-2">
-                <BankMark name={bank.name} color={bank.color} size="sm" />
+                <BankMark icon={bank.icon} color={bank.color} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <h2 className="min-w-0 text-sm font-semibold">
@@ -381,6 +402,84 @@ export function BanksPage() {
                   }
                   placeholder={t("banks.list.namePlaceholder")}
                 />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">
+                  {t("banks.list.iconLabel")}
+                </label>
+                <div className="grid grid-cols-6 gap-1.5">
+                  {BANK_ICON_PRESETS.map(({ id, icon: Icon }) => {
+                    const selected = form.icon === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-label={t(`banks.list.iconNames.${id}`)}
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setForm((current) => ({ ...current, icon: id }))
+                        }
+                        className={cn(
+                          "flex size-9 items-center justify-center rounded-lg border border-input transition-colors hover:bg-muted",
+                          selected && "border-transparent",
+                        )}
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: `${form.color}1a`,
+                                borderColor: form.color,
+                                color: form.color,
+                              }
+                            : undefined
+                        }
+                      >
+                        <Icon className="size-4" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">
+                  {t("banks.list.colorLabel")}
+                </label>
+                <div className="flex items-center gap-3">
+                  <Popover>
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="gap-2 font-mono text-xs"
+                          aria-label={t("banks.list.colorPicker")}
+                        >
+                          <span
+                            className="size-4 rounded-full border border-input"
+                            style={{ backgroundColor: form.color }}
+                          />
+                          {form.color}
+                        </Button>
+                      }
+                    />
+                    <PopoverContent align="start" className="w-auto gap-3 p-3">
+                      <HexColorPicker
+                        color={form.color}
+                        onChange={(color) =>
+                          setForm((current) => ({ ...current, color }))
+                        }
+                      />
+                      <HexColorInput
+                        color={form.color}
+                        onChange={(color) =>
+                          setForm((current) => ({ ...current, color }))
+                        }
+                        prefixed
+                        className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <BankMark icon={form.icon} color={form.color} size="sm" />
+                </div>
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium">

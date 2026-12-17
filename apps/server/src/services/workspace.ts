@@ -72,10 +72,15 @@ export function projectInput(input: Record<string, unknown>) {
     typeof input.color === "string" && /^#[0-9a-f]{6}$/i.test(input.color)
       ? input.color
       : "#9a7448";
+  const icon =
+    typeof input.icon === "string" && /^[a-z0-9-]{1,40}$/.test(input.icon)
+      ? input.icon
+      : "book-open";
   return {
     name,
     description,
     color,
+    icon,
     examDate,
     ...(targetScore === undefined ? {} : { targetScore }),
   };

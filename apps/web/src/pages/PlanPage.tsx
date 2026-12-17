@@ -21,10 +21,10 @@ export function PlanPage() {
       </div>
     );
   const projects = new Map(data?.[0]?.projects.map((p) => [p.id, p]));
-  const active = banks.filter((b) => projects.has(b.id));
-  const available = banks.filter(
-    (b) => !projects.has(b.id) && b.questionCount > 0,
-  );
+  const rows = [
+    ...banks.filter((b) => projects.has(b.id)),
+    ...banks.filter((b) => !projects.has(b.id) && b.questionCount > 0),
+  ];
   return (
     <div className="page-enter mx-auto w-full max-w-[1080px] text-sm">
       {data?.[0] && (
@@ -58,11 +58,7 @@ export function PlanPage() {
           </dl>
         </section>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <h2 className="font-medium">
-          {t("study.plan.active")}{" "}
-          <span className="ml-1 text-muted-foreground">{active.length}</span>
-        </h2>
+      <div className="flex items-center justify-end">
         <Link
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
           to="/today"
@@ -71,36 +67,50 @@ export function PlanPage() {
           <ArrowRight className="size-3.5" />
         </Link>
       </div>
-      {active.length ? (
-        <>
-          <p className="pt-4 text-xs text-muted-foreground">
-            {t("study.plan.rule")}
-          </p>
-          {active.map((bank) => (
-            <ProjectGoal
-              key={bank.id}
-              bank={bank}
-              project={projects.get(bank.id)}
-              today={data[0].day}
-            />
-          ))}
-        </>
+      {rows.length ? (
+        <div className="nice-scrollbar mt-2 overflow-x-auto">
+          <table className="w-full min-w-[52rem] border-collapse text-left tabular-nums">
+            <thead>
+              <tr className="border-b text-[11px] text-muted-foreground">
+                <th className="w-24 py-3 pr-3 font-medium">
+                  {t("study.plan.columns.join")}
+                </th>
+                <th className="px-3 py-3 font-medium">
+                  {t("study.plan.columns.bank")}
+                </th>
+                <th className="w-32 px-3 py-3 font-medium">
+                  {t("study.plan.columns.examDate")}
+                </th>
+                <th className="w-36 px-3 py-3 font-medium">
+                  {t("study.plan.columns.today")}
+                </th>
+                <th className="w-28 px-3 py-3 font-medium">
+                  {t("study.plan.columns.next")}
+                </th>
+                <th className="w-28 px-3 py-3 font-medium">
+                  {t("study.plan.columns.final")}
+                </th>
+                <th className="w-12 py-3 pl-3 text-right font-medium">
+                  {t("study.plan.columns.edit")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((bank) => (
+                <ProjectGoal
+                  key={bank.id}
+                  bank={bank}
+                  project={projects.get(bank.id)}
+                  today={data[0]?.day}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <p className="py-6 text-muted-foreground">
-          {t(
-            available.length ? "study.plan.noActive" : "study.plan.emptyTitle",
-          )}
+          {t("study.plan.emptyTitle")}
         </p>
-      )}
-      {available.length > 0 && (
-        <section className="mt-8">
-          <h2 className="border-b pb-3 font-medium">
-            {t("study.plan.available")}
-          </h2>
-          {available.map((bank) => (
-            <ProjectGoal key={bank.id} bank={bank} />
-          ))}
-        </section>
       )}
       <Link
         className="mt-5 inline-block text-xs text-muted-foreground hover:text-foreground"

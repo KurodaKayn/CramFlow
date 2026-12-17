@@ -44,13 +44,17 @@ export const studyEn: typeof import("./study.zh").studyZh = {
       week: "Project counts for the next 7 days · Today’s practice, next tasks and pre-exam full reviews",
       countdown_one: "{{count}} day left",
       countdown_other: "{{count}} days left",
-      active: "Projects in your plan",
-      available: "Available question banks",
       emptyTitle: "Import questions into a project to add it to your plan.",
-      noActive:
-        "Choose a question bank and set an exam date and target score to get started.",
       manageProjects: "Manage projects",
-      rule: "Practice the full bank two days before the exam. The day before, focus only on gaps. You can add the project again after the exam.",
+      columns: {
+        join: "Add to plan",
+        bank: "Question bank",
+        examDate: "Exam date",
+        today: "Today's progress",
+        next: "Next task",
+        final: "Full bank review",
+        edit: "Edit",
+      },
       today: "Today",
       phase: {
         first: "First pass",

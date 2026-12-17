@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { differenceInCalendarDays, parseISO } from "date-fns";
+import { Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BankMark, ProgressBar } from "@/components/shared";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
@@ -24,66 +26,6 @@ import { after, dateKey } from "@/model/planning";
 import { useAppStore } from "@/model/store";
 import { planGoalSchema } from "@/lib/validation";
 
-function Milestones({
-  project,
-  today,
-  color,
-}: {
-  today: string;
-  project: PlanProject;
-  color: string;
-}) {
-  const { t } = useTranslation();
-  const total = project.completed + project.remaining;
-  const daysLeft = differenceInCalendarDays(
-    parseISO(project.targetDate),
-    parseISO(today),
-  );
-  const dates = [
-    [t("study.plan.next"), project.nextDate ?? t("study.plan.unknown")],
-    [t("study.plan.final"), project.finalDate],
-    [
-      t("study.plan.exam"),
-      project.targetDate,
-      daysLeft > 0 ? t("study.plan.countdown", { count: daysLeft }) : null,
-    ],
-  ];
-  return (
-    <dl className="mt-4 grid grid-cols-2 gap-4 text-xs tabular-nums sm:grid-cols-4 sm:pl-10">
-      <div>
-        <dt className="text-muted-foreground">
-          {t("study.plan.today")} · {t(`study.plan.phase.${project.phase}`)}
-        </dt>
-        <dd className="mt-1 flex items-center gap-2">
-          {total ? (
-            <>
-              <span>
-                {project.completed} / {total}
-              </span>
-              <ProgressBar
-                className="w-14"
-                value={(project.completed / total) * 100}
-                color={color}
-              />
-            </>
-          ) : (
-            t("study.today.idle")
-          )}
-        </dd>
-      </div>
-      {dates.map(([label, date, countdown]) => (
-        <div key={label}>
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
-            {date}
-            {countdown && <span className="font-medium">{countdown}</span>}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 export function ProjectGoal({
   bank,
   project,
@@ -104,7 +46,6 @@ export function ProjectGoal({
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSave = useRef<{ date: string; score: string } | null>(null);
   const joinLabel = t(bank.planId ? "study.plan.rejoin" : "study.plan.join");
-  const action = project ? t("study.plan.edit") : joinLabel;
   let dialogTitle = t(
     project ? "study.plan.editTitle" : "study.plan.joinTitle",
   );
@@ -114,6 +55,11 @@ export function ProjectGoal({
       examDate: date,
       targetScore: value,
     }).success;
+  const total = project ? project.completed + project.remaining : 0;
+  const daysLeft =
+    project && today
+      ? differenceInCalendarDays(parseISO(project.targetDate), parseISO(today))
+      : 0;
   function edit() {
     const minDate = dateKey(after(new Date(), 1));
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -176,44 +122,111 @@ export function ProjectGoal({
       void commit(next.date, next.score, false);
   }
   return (
-    <article className="border-b py-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <BankMark icon={bank.icon} color={bank.color} size="sm" />
-        <div className="min-w-0 flex-1">
+    <tr className="border-b last:border-0">
+      <td className="py-4 pr-3 align-top">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Checkbox
+                checked={!!project}
+                aria-label={project ? t("study.plan.leaveTitle") : joinLabel}
+                onCheckedChange={(checked) => {
+                  if (checked) edit();
+                  else {
+                    setError("");
+                    setMode("leave");
+                  }
+                }}
+              />
+            }
+          />
+          <TooltipContent>
+            {project ? t("study.plan.leave") : joinLabel}
+          </TooltipContent>
+        </Tooltip>
+      </td>
+      <td className="px-3 py-4 align-top">
+        <div className="flex items-center gap-3">
+          <BankMark icon={bank.icon} color={bank.color} size="sm" />
+          <div className="min-w-0">
+            <Tooltip>
+              <TooltipTrigger>
+                <h3 className="truncate font-medium">{bank.name}</h3>
+              </TooltipTrigger>
+              <TooltipContent>{bank.name}</TooltipContent>
+            </Tooltip>
+            <p className="text-xs text-muted-foreground">
+              {t("common.questions", { n: bank.questionCount })}
+              {project &&
+                ` · ${t("study.plan.target", { score: bank.targetScore })}`}
+            </p>
+          </div>
+        </div>
+      </td>
+      <td className="px-3 py-4 align-top">
+        {project ? (
+          <>
+            <div>{project.targetDate}</div>
+            {daysLeft > 0 && (
+              <div className="mt-1 text-[11px] text-muted-foreground">
+                {t("study.plan.countdown", { count: daysLeft })}
+              </div>
+            )}
+          </>
+        ) : (
+          "—"
+        )}
+      </td>
+      <td className="px-3 py-4 align-top">
+        {project ? (
+          <div className="space-y-1.5">
+            {total ? (
+              <div className="flex items-center gap-2">
+                <span>
+                  {project.completed} / {total}
+                </span>
+                <ProgressBar
+                  className="w-14"
+                  value={(project.completed / total) * 100}
+                  color={bank.color}
+                />
+              </div>
+            ) : (
+              <span>{t("study.today.idle")}</span>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              {t(`study.plan.phase.${project.phase}`)}
+            </p>
+          </div>
+        ) : (
+          "—"
+        )}
+      </td>
+      <td className="px-3 py-4 align-top">
+        {project ? (project.nextDate ?? t("study.plan.unknown")) : "—"}
+      </td>
+      <td className="px-3 py-4 align-top">
+        {project ? project.finalDate : "—"}
+      </td>
+      <td className="py-4 pl-3 text-right align-top">
+        {project && (
           <Tooltip>
-            <TooltipTrigger>
-              <h3 className="truncate font-medium">{bank.name}</h3>
-            </TooltipTrigger>
-            <TooltipContent>{bank.name}</TooltipContent>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("study.plan.edit")}
+                  onClick={edit}
+                >
+                  <Pencil className="size-3.5" />
+                </Button>
+              }
+            />
+            <TooltipContent>{t("study.plan.edit")}</TooltipContent>
           </Tooltip>
-          <p className="text-xs text-muted-foreground">
-            {t("common.questions", { n: bank.questionCount })}
-            {project &&
-              ` · ${t("study.plan.target", { score: bank.targetScore })}`}
-          </p>
-        </div>
-        <div className="flex w-full flex-wrap gap-1 pl-10 sm:w-auto sm:justify-end sm:pl-0">
-          <Button variant="outline" size="sm" onClick={edit}>
-            {action}
-          </Button>
-          {project && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              onClick={() => {
-                setError("");
-                setMode("leave");
-              }}
-            >
-              {t("study.plan.leave")}
-            </Button>
-          )}
-        </div>
-      </div>
-      {project && today && (
-        <Milestones project={project} today={today} color={bank.color} />
-      )}
+        )}
+      </td>
       <Dialog
         open={mode !== null}
         onOpenChange={(open) => {
@@ -291,6 +304,6 @@ export function ProjectGoal({
           </form>
         </DialogContent>
       </Dialog>
-    </article>
+    </tr>
   );
 }

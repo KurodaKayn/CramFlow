@@ -7,6 +7,7 @@
     "dev": "tsx watch --include '../../packages/shared/dist/**/*.js' src/serve.ts",
     "build": "pnpm typecheck && tsup src/serve.ts --format esm --target node20 --clean --sourcemap",
     "start": "node dist/serve.js",
+    "seed": "tsx --env-file=../../.env seed.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint",
     "format": "oxfmt",

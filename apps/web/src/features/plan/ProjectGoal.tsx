@@ -123,7 +123,7 @@ export function ProjectGoal({
   }
   return (
     <tr className="border-b last:border-0">
-      <td className="py-4 pr-3 text-center align-top">
+      <td className="py-4 pr-3 text-center align-middle">
         <Tooltip>
           <TooltipTrigger
             render={
@@ -146,7 +146,7 @@ export function ProjectGoal({
           </TooltipContent>
         </Tooltip>
       </td>
-      <td className="px-3 py-4 align-top">
+      <td className="px-3 py-4 align-middle">
         <div className="flex items-center gap-3">
           <BankMark icon={bank.icon} color={bank.color} size="sm" />
           <div className="min-w-0">
@@ -159,10 +159,10 @@ export function ProjectGoal({
           </div>
         </div>
       </td>
-      <td className="px-3 py-4 align-top">
+      <td className="px-3 py-4 align-middle">
         {project ? bank.targetScore : "—"}
       </td>
-      <td className="px-3 py-4 align-top">
+      <td className="px-3 py-4 align-middle">
         {project ? (
           <>
             <div>{project.targetDate}</div>
@@ -176,7 +176,7 @@ export function ProjectGoal({
           "—"
         )}
       </td>
-      <td className="px-3 py-4 align-top">
+      <td className="px-3 py-4 align-middle">
         {project ? (
           <div className="space-y-1.5">
             {total ? (
@@ -201,13 +201,13 @@ export function ProjectGoal({
           "—"
         )}
       </td>
-      <td className="px-3 py-4 align-top">
+      <td className="px-3 py-4 align-middle">
         {project ? (project.nextDate ?? t("study.plan.unknown")) : "—"}
       </td>
-      <td className="px-3 py-4 align-top">
+      <td className="px-3 py-4 align-middle">
         {project ? project.finalDate : "—"}
       </td>
-      <td className="py-4 pl-3 text-right align-top">
+      <td className="py-4 pl-3 text-right align-middle">
         {project && (
           <Tooltip>
             <TooltipTrigger

@@ -18,6 +18,7 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       emptyHint: "Try another keyword, or create a new project.",
       newProjectShort: "New project",
       examInfo: "{{date}} · in {{days}} day(s)",
+      examDaysLeft: "in {{days}} day(s)",
       noExamPlan: "Not added to the exam plan",
       projectActions: "Project actions",
       editProject: "Edit project",

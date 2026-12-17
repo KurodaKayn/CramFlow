@@ -18,6 +18,7 @@ export const banksZh = {
       emptyHint: "换个关键词，或创建一个新项目。",
       newProjectShort: "新建项目",
       examInfo: "{{date}} · {{days}} 天后",
+      examDaysLeft: "{{days}} 天后",
       noExamPlan: "未加入考试规划",
       projectActions: "项目操作",
       editProject: "编辑项目",

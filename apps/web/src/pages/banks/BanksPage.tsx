@@ -236,30 +236,30 @@ export function BanksPage() {
               className={cn(
                 "group relative isolate grid min-w-0 grid-cols-1 items-center gap-3 border-t py-4 transition-colors hover:bg-muted/30",
                 layout === "list" &&
-                  "@4xl:grid-cols-[minmax(0,1fr)_15rem_9rem_10rem] @4xl:gap-5 @4xl:py-3",
+                  "@4xl:grid-cols-[minmax(0,1fr)_15rem_9rem_9rem_10rem] @4xl:gap-5 @4xl:py-3",
               )}
             >
               <div className="flex min-w-0 items-center gap-2">
                 <BankMark icon={bank.icon} color={bank.color} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <h2 className="min-w-0 text-sm font-semibold">
-                      <button
-                        type="button"
-                        className="block max-w-full truncate after:absolute after:inset-0 after:z-10 focus-visible:underline"
-                        onClick={() => navigate(`/banks/${bank.id}`)}
-                      >
-                        {bank.name}
-                      </button>
-                    </h2>
-                    <span className="max-w-1/3 truncate text-[11px] text-muted-foreground">
-                      {bank.code}
-                    </span>
-                  </div>
+                  <h2 className="min-w-0 text-sm font-semibold">
+                    <button
+                      type="button"
+                      className="block max-w-full truncate after:absolute after:inset-0 after:z-10 focus-visible:underline"
+                      onClick={() => navigate(`/banks/${bank.id}`)}
+                    >
+                      {bank.name}
+                    </button>
+                  </h2>
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
                     {bank.description}
                   </p>
-                  <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <div
+                    className={cn(
+                      "mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground",
+                      layout === "list" && "@4xl:hidden",
+                    )}
+                  >
                     <CalendarDays className="size-3.5" />
                     {bank.examDate
                       ? t("banks.list.examInfo", {
@@ -342,6 +342,26 @@ export function BanksPage() {
                       : 0
                   }
                 />
+              </div>
+              <div
+                className={cn(
+                  "hidden min-w-0 flex-col",
+                  layout === "list" && "@4xl:flex",
+                )}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-medium tabular-nums">
+                  <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">
+                    {bank.examDate || t("banks.list.noExamPlan")}
+                  </span>
+                </div>
+                {bank.examDate && (
+                  <div className="mt-0.5 pl-5 text-[10px] text-muted-foreground tabular-nums">
+                    {t("banks.list.examDaysLeft", {
+                      days: remainingDays(bank.examDate),
+                    })}
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-1 [&_button]:relative [&_button]:z-20">
                 <Tooltip>

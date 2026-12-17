@@ -32,6 +32,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared";
+import { questionSchema } from "@cramflow/shared";
+import { questionFormSchema, zodErrorKey } from "@/lib/validation";
 import type { Question, QuestionType } from "@/model/mock-data";
 import { useAppStore } from "@/model/store";
 
@@ -125,33 +127,23 @@ export function QuestionsPage() {
   const [saving, setSaving] = useState(false);
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.stem.trim() || !form.answer.trim() || saving) return;
+    if (saving) return;
+    const formParsed = questionFormSchema.safeParse(form);
+    if (!formParsed.success) {
+      setNotice(t(zodErrorKey(formParsed.error)));
+      return;
+    }
+    const parsed = questionSchema.safeParse(formParsed.data);
+    if (!parsed.success) {
+      setNotice(t(zodErrorKey(parsed.error)));
+      return;
+    }
     setSaving(true);
     try {
-      const isText = form.type === "blank" || form.type === "essay";
-      const answer = (
-        form.type === "essay" ? [form.answer] : form.answer.split(/\n/)
-      )
-        .map((item) => (isText ? item.trim() : item.trim().toUpperCase()))
-        .filter(Boolean);
-      let options: string[] = [];
-      if (!isText)
-        options =
-          form.type === "truefalse"
-            ? ["T", "F"]
-            : form.options.split("\n").filter((item) => item.trim());
       const patch = {
-        stem: form.stem,
-        type: form.type,
-        options,
-        answer,
+        ...parsed.data,
         explanation:
-          form.explanation || t("banks.questions.defaultExplanation"),
-        tags: form.tags
-          .split(/[，,]/)
-          .map((item) => item.trim())
-          .filter(Boolean),
-        difficulty: form.difficulty,
+          parsed.data.explanation || t("banks.questions.defaultExplanation"),
       };
       if (editing) await updateQuestion(editing.id, patch);
       else

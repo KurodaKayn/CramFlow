@@ -50,6 +50,7 @@ import {
 import { dateKey } from "@/model/planning";
 import type { Bank } from "@/model/mock-data";
 import { useAppStore } from "@/model/store";
+import { bankFormSchema } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 
@@ -117,23 +118,25 @@ export function BanksPage() {
   const [saving, setSaving] = useState(false);
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.name.trim() || saving) return;
+    const parsed = bankFormSchema.safeParse(form);
+    if (saving || !parsed.success) return;
+    const data = parsed.data;
     setSaving(true);
     try {
       if (editing) {
-        await updateBank(editing.id, form);
-        setNotice(t("banks.list.saved", { name: form.name }));
+        await updateBank(editing.id, data);
+        setNotice(t("banks.list.saved", { name: data.name }));
       } else {
         const bank: Bank = {
           id: `bank-${Date.now()}`,
-          name: form.name,
+          name: data.name,
           code: "NEW·BANK",
-          description: form.description || t("banks.list.defaultDescription"),
-          color: form.color,
-          icon: form.icon,
-          examDate: form.examDate,
+          description: data.description || t("banks.list.defaultDescription"),
+          color: data.color,
+          icon: data.icon,
+          examDate: data.examDate,
           daysLeft: 20,
-          targetScore: form.targetScore,
+          targetScore: data.targetScore,
           predictedScore: 60,
           accuracy: 0,
           questionCount: 0,

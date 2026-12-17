@@ -4,6 +4,7 @@ import {
   reviewGain,
   type MemoryReview,
 } from "@cramflow/shared";
+import { z } from "zod";
 import type { Practice } from "../types/practice";
 import { InputError } from "./workspace";
 
@@ -15,13 +16,27 @@ function shift(day: string, days: number) {
   return dayKey(new Date(Date.parse(day) + days * 86400000));
 }
 
+const planRequestSchema = z.object({
+  offset: z
+    .unknown()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined) return 0;
+      if (
+        typeof value === "number" &&
+        Number.isInteger(value) &&
+        Math.abs(value) <= 840
+      )
+        return value;
+      ctx.addIssue({ code: "custom", message: "error.plan_invalid" });
+      return z.NEVER;
+    }),
+});
+
 export function planRequest(input: unknown) {
-  if (!input || typeof input !== "object" || Array.isArray(input))
-    throw new InputError("error.plan_invalid");
-  const { offset = 0 } = input as { offset?: number };
-  if (!Number.isInteger(offset) || Math.abs(offset) > 840)
-    throw new InputError("error.plan_invalid");
-  return { offset };
+  const parsed = planRequestSchema.safeParse(input);
+  if (!parsed.success) throw new InputError("error.plan_invalid");
+  return parsed.data;
 }
 
 type Project = {

@@ -40,6 +40,7 @@ import { cn, labelFrom } from "@/lib/utils";
 import { translateError } from "@/lib/i18n";
 
 import { models, removeModel, saveModel } from "@/lib/models";
+import { modelRequiredSchema } from "@/lib/validation";
 interface ModelKey {
   id: string;
   provider: string;
@@ -563,7 +564,7 @@ export function SettingsPage() {
               {t("common.cancel")}
             </Button>
             <Button
-              disabled={!keyForm.key.trim() || !keyForm.model.trim()}
+              disabled={!modelRequiredSchema.safeParse(keyForm).success}
               onClick={() => {
                 if (keyBusy) return;
                 setKeyBusy(true);

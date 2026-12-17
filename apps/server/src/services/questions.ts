@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { questionSchema, questionIdentity } from "@cramflow/shared";
+import { z } from "zod";
 import type {
   QuestionRepository,
   WorkspaceRepository,
@@ -24,9 +25,9 @@ export function questionService(
     async import(userId: string, bankId: string, input: unknown) {
       if (!(await workspace.project(userId, bankId)))
         throw new InputError("error.project_not_found", 404);
-      if (!Array.isArray(input) || !input.length || input.length > 5000)
-        throw new InputError("error.batch_limit");
-      const parsed = input.map(parseQuestion);
+      const batch = z.array(z.unknown()).min(1).max(5000).safeParse(input);
+      if (!batch.success) throw new InputError("error.batch_limit");
+      const parsed = batch.data.map(parseQuestion);
       let imported = 0;
       for (const q of parsed) {
         const id = randomUUID();
@@ -42,7 +43,7 @@ export function questionService(
         if (await repo.insert(userId, bankId, id, fingerprint(q), data))
           imported++;
       }
-      return { imported, skipped: input.length - imported };
+      return { imported, skipped: batch.data.length - imported };
     },
     async update(userId: string, id: string, input: unknown) {
       const old = await repo.get(userId, id);

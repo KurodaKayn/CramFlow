@@ -7,6 +7,7 @@ import logoDark from "@/assets/cramflow-logo-dark.svg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/model/auth";
+import { authSchema, zodErrorKey } from "@/lib/validation";
 
 function Logo({ className = "h-14 w-14" }: { className?: string }) {
   return (
@@ -36,26 +37,24 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!email.includes("@")) {
-      setError(t("auth.errorEmail"));
-      return;
-    }
-    if (password.length < 8) {
-      setError(t("auth.errorPassword"));
-      return;
-    }
-    if (isRegister && !name.trim()) {
-      setError(t("auth.errorName"));
-      return;
-    }
-    if (isRegister && password !== confirm) {
-      setError(t("auth.errorConfirm"));
+    const parsed = authSchema(mode).safeParse({
+      email,
+      password,
+      name,
+      confirm,
+    });
+    if (!parsed.success) {
+      setError(t(zodErrorKey(parsed.error)));
       return;
     }
     setError("");
     setLoading(true);
     try {
-      await useAuthStore.getState().login(mode, { email, password, name });
+      await useAuthStore.getState().login(mode, {
+        email: parsed.data.email,
+        password: parsed.data.password,
+        name: parsed.data.name,
+      });
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setError((err as Error).message);

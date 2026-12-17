@@ -154,6 +154,8 @@ export const commonZh = {
     not_found: "接口不存在",
   },
   validation: {
+    stem_required: "题干不能为空",
+    answer_required: "答案不能为空",
     "choice.need_options": "选择题至少需要两个选项",
     "single.one_answer": "单选题只能有一个答案",
     "multiple.at_least_two": "多选题至少有两个答案",

@@ -11,6 +11,7 @@ import {
   conversionPrompt,
   messagesSchema,
 } from "@cramflow/shared";
+import { z } from "zod";
 import type { WorkspaceRepository } from "../repositories/interfaces";
 import { InputError } from "./workspace";
 
@@ -45,28 +46,64 @@ function decrypt(value: string) {
   ]).toString("utf8");
 }
 
+const saveConfigSchema = z
+  .unknown()
+  .optional()
+  .refine(
+    (value): value is Record<string, unknown> =>
+      !!value && typeof value === "object" && !Array.isArray(value),
+    "error.ai_config_invalid",
+  )
+  .pipe(
+    z
+      .object({
+        provider: z
+          .unknown()
+          .optional()
+          .transform((value) =>
+            value === "anthropic" ? "anthropic" : "openai-compatible",
+          ),
+        model: z.preprocess(
+          (value) => (typeof value === "string" ? value.trim() : ""),
+          z.string().min(1, "error.ai_fields_required"),
+        ),
+        baseUrl: z.preprocess(
+          (value) =>
+            typeof value === "string" ? value.trim().replace(/\/$/, "") : "",
+          z.string().min(1, "error.ai_fields_required"),
+        ),
+        apiKey: z.preprocess(
+          (value) => (typeof value === "string" ? value.trim() : ""),
+          z.string().min(1, "error.ai_fields_required"),
+        ),
+      })
+      .superRefine((value, ctx) => {
+        if (
+          !URL.canParse(value.baseUrl) ||
+          new URL(value.baseUrl).protocol !== "https:"
+        )
+          ctx.addIssue({
+            code: "custom",
+            path: ["baseUrl"],
+            message: "error.ai_https_required",
+          });
+      }),
+  );
+
+const chatInputSchema = z.object({
+  configId: z.string(),
+  messages: messagesSchema,
+});
+
 export function aiService(repo: WorkspaceRepository) {
   return {
     async configs(userId: string) {
       return repo.modelConfigs(userId);
     },
     async saveConfig(userId: string, input: unknown) {
-      if (!input || typeof input !== "object")
-        throw new InputError("error.ai_config_invalid");
-      const value = input as Record<string, unknown>;
-      const provider =
-        value.provider === "anthropic" ? value.provider : "openai-compatible";
-      const model = typeof value.model === "string" ? value.model.trim() : "";
-      const baseUrl =
-        typeof value.baseUrl === "string"
-          ? value.baseUrl.trim().replace(/\/$/, "")
-          : "";
-      const apiKey =
-        typeof value.apiKey === "string" ? value.apiKey.trim() : "";
-      if (!model || !baseUrl || !apiKey)
-        throw new InputError("error.ai_fields_required");
-      if (!URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:")
-        throw new InputError("error.ai_https_required");
+      const parsed = saveConfigSchema.safeParse(input);
+      if (!parsed.success) throw new InputError(parsed.error.issues[0].message);
+      const { provider, model, baseUrl, apiKey } = parsed.data;
       const id = randomUUID();
       await repo.saveModelConfig(userId, {
         id,
@@ -86,16 +123,15 @@ export function aiService(repo: WorkspaceRepository) {
       input: unknown,
       system?: string,
     ) {
-      const messages = messagesSchema.safeParse(input);
-      if (!messages.success || typeof configId !== "string")
-        throw new InputError("error.ai_messages_invalid");
-      const config = await repo.modelConfig(userId, configId);
+      const parsed = chatInputSchema.safeParse({ configId, messages: input });
+      if (!parsed.success) throw new InputError("error.ai_messages_invalid");
+      const config = await repo.modelConfig(userId, parsed.data.configId);
       if (!config) throw new InputError("error.ai_config_not_found", 404);
       try {
         return {
           content: await complete(
             { ...config, apiKey: decrypt(config.apiKey) },
-            messages.data,
+            parsed.data.messages,
             system,
           ),
         };
@@ -116,9 +152,9 @@ export function aiService(repo: WorkspaceRepository) {
       } catch {
         throw new InputError("error.ai_not_json");
       }
-      if (!Array.isArray(parsed) || !parsed.length || parsed.length > 500)
-        throw new InputError("error.ai_invalid_count");
-      const questions = parsed.map((item) => {
+      const list = z.array(z.unknown()).min(1).max(500).safeParse(parsed);
+      if (!list.success) throw new InputError("error.ai_invalid_count");
+      const questions = list.data.map((item) => {
         const result = questionSchema.safeParse(item);
         if (!result.success) throw new InputError("error.ai_invalid_format");
         return result.data;

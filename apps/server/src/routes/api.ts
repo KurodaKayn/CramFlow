@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { WorkspaceRepository } from "../repositories/mysql/workspace";
 import { InputError, tokenHash, workspaceService } from "../services/workspace";
@@ -10,6 +11,26 @@ import { activityFrom, mountPractice } from "./practice";
 import { memoryStats } from "../services/practice";
 import { planDays, planRequest } from "../services/plan";
 import { aiService } from "../services/ai";
+
+const jsonObjectSchema = z
+  .unknown()
+  .optional()
+  .refine(
+    (value): value is Record<string, unknown> =>
+      !!value && typeof value === "object" && !Array.isArray(value),
+    "error.json_object_required",
+  );
+const thresholdSchema = z.number().int().min(1).max(4);
+const memoryAtSchema = z
+  .string()
+  .optional()
+  .transform((value) => {
+    if (value === undefined) return new Date();
+    return new Date(
+      /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T23:59:59.999Z` : value,
+    );
+  })
+  .refine((date) => !Number.isNaN(date.getTime()), "error.invalid_date");
 
 type Env = { Variables: { user: { id: string; email: string; name: string } } };
 export function createApi(
@@ -47,11 +68,10 @@ export function createApi(
   api.get("/health", (c) => c.json({ ok: true }));
   for (const action of ["register", "login"] as const) {
     api.post(`/auth/${action}`, async (c) => {
-      const input = await c.req.json();
-      if (!input || typeof input !== "object" || Array.isArray(input))
-        throw new InputError("error.json_object_required");
+      const input = jsonObjectSchema.safeParse(await c.req.json());
+      if (!input.success) throw new InputError(input.error.issues[0].message);
       const { token, user } = await service.authenticate(
-        input,
+        input.data,
         action === "register",
       );
       setCookie(c, "session", token, {
@@ -104,10 +124,9 @@ export function createApi(
   });
   api.patch("/preferences", async (c) => {
     const input = await c.req.json();
-    const threshold = input?.wrongThreshold;
-    if (!Number.isInteger(threshold) || threshold < 1 || threshold > 4)
-      throw new InputError("error.threshold_invalid");
-    return c.json(await repo.setPreferences(c.get("user").id, threshold));
+    const threshold = thresholdSchema.safeParse(input?.wrongThreshold);
+    if (!threshold.success) throw new InputError("error.threshold_invalid");
+    return c.json(await repo.setPreferences(c.get("user").id, threshold.data));
   });
   mountQuestions(api, questions, repo, practice);
   mountPractice(api, practice, questions, repo);
@@ -175,18 +194,14 @@ export function createApi(
     const items = (await questions.list(userId)).filter(
       (question) => question.bankId === c.req.param("id"),
     );
-    const requestedAt = c.req.query("at");
-    const at = new Date(
-      requestedAt && /^\d{4}-\d{2}-\d{2}$/.test(requestedAt)
-        ? `${requestedAt}T23:59:59.999Z`
-        : (requestedAt ?? new Date().toISOString()),
-    );
-    if (Number.isNaN(at.getTime())) throw new InputError("error.invalid_date");
+    const parsedAt = memoryAtSchema.safeParse(c.req.query("at"));
+    if (!parsedAt.success)
+      throw new InputError(parsedAt.error.issues[0].message);
     return c.json(
       memoryStats(
         items.map((question) => question.id),
         await practice.list(userId),
-        at,
+        parsedAt.data,
         typeof project.examDate === "string" ? project.examDate : undefined,
       ),
     );

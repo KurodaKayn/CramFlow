@@ -6,6 +6,7 @@ import {
   createHash,
 } from "node:crypto";
 import { promisify } from "node:util";
+import { z } from "zod";
 import { timeAuth } from "../libs/database";
 import type { WorkspaceRepository } from "../repositories/interfaces";
 
@@ -30,60 +31,118 @@ export async function verifyPassword(password: string, stored: string) {
   const key = (await scrypt(password, salt, 64)) as Buffer;
   return timingSafeEqual(key, Buffer.from(hex, "hex"));
 }
+const emailField = z.preprocess(
+  (value) => (typeof value === "string" ? value.trim().toLowerCase() : ""),
+  z
+    .string()
+    .max(254, "error.invalid_email")
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "error.invalid_email"),
+);
+const passwordField = z.preprocess(
+  (value) => (typeof value === "string" ? value : ""),
+  z
+    .string()
+    .min(8, "error.invalid_password")
+    .max(128, "error.invalid_password"),
+);
+const loginCredentialsSchema = z.object({
+  email: emailField,
+  password: passwordField,
+});
+const registerCredentialsSchema = loginCredentialsSchema.extend({
+  name: z.preprocess(
+    (value) => (typeof value === "string" ? value.trim() : ""),
+    z.string().min(1, "error.invalid_name").max(80, "error.invalid_name"),
+  ),
+});
 export function credentials(input: Record<string, unknown>, register: boolean) {
-  const email =
-    typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
-  const password = typeof input.password === "string" ? input.password : "";
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
-    throw new InputError("error.invalid_email");
-  if (password.length < 8 || password.length > 128)
-    throw new InputError("error.invalid_password");
-  if (register && (!name || name.length > 80))
-    throw new InputError("error.invalid_name");
-  return { email, password, name };
-}
-export function projectInput(input: Record<string, unknown>) {
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  const description =
-    typeof input.description === "string" ? input.description.trim() : "";
-  const examDate = typeof input.examDate === "string" ? input.examDate : "";
-  const targetScore = input.targetScore;
-  if (!name || name.length > 100 || description.length > 2000)
-    throw new InputError("error.invalid_project_name");
-  if (examDate) {
-    const date = new Date(`${examDate}T00:00:00Z`);
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(examDate) ||
-      Number.isNaN(date.getTime()) ||
-      date.toISOString().slice(0, 10) !== examDate
-    )
-      throw new InputError("error.invalid_exam_date");
-  }
-  if (
-    targetScore !== undefined &&
-    (typeof targetScore !== "number" ||
-      !Number.isInteger(targetScore) ||
-      targetScore < 1 ||
-      targetScore > 100)
-  )
-    throw new InputError("error.invalid_target_score");
-  const color =
-    typeof input.color === "string" && /^#[0-9a-f]{6}$/i.test(input.color)
-      ? input.color
-      : "#9a7448";
-  const icon =
-    typeof input.icon === "string" && /^[a-z0-9-]{1,40}$/.test(input.icon)
-      ? input.icon
-      : "book-open";
+  const parsed = register
+    ? registerCredentialsSchema.safeParse(input)
+    : loginCredentialsSchema.safeParse(input);
+  if (!parsed.success) throw new InputError(parsed.error.issues[0].message);
   return {
-    name,
-    description,
-    color,
-    icon,
-    examDate,
-    ...(targetScore === undefined ? {} : { targetScore }),
+    email: parsed.data.email,
+    password: parsed.data.password,
+    name: "name" in parsed.data ? (parsed.data.name as string) : "",
   };
+}
+
+function isCalendarDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
+}
+
+const projectInputSchema = z
+  .object({
+    name: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : ""),
+      z
+        .string()
+        .min(1, "error.invalid_project_name")
+        .max(100, "error.invalid_project_name"),
+    ),
+    description: z.preprocess(
+      (value) => (typeof value === "string" ? value.trim() : ""),
+      z.string().max(2000, "error.invalid_project_name"),
+    ),
+    examDate: z.preprocess(
+      (value) => (typeof value === "string" ? value : ""),
+      z
+        .string()
+        .refine(
+          (value) => value === "" || isCalendarDate(value),
+          "error.invalid_exam_date",
+        ),
+    ),
+    targetScore: z.unknown().optional(),
+    color: z.preprocess(
+      (value) =>
+        typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
+          ? value
+          : "#9a7448",
+      z.string(),
+    ),
+    icon: z.preprocess(
+      (value) =>
+        typeof value === "string" && /^[a-z0-9-]{1,40}$/.test(value)
+          ? value
+          : "book-open",
+      z.string(),
+    ),
+  })
+  .superRefine((value, ctx) => {
+    const score = value.targetScore;
+    if (
+      score !== undefined &&
+      (typeof score !== "number" ||
+        !Number.isInteger(score) ||
+        score < 1 ||
+        score > 100)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["targetScore"],
+        message: "error.invalid_target_score",
+      });
+  })
+  .transform((value) => ({
+    name: value.name,
+    description: value.description,
+    color: value.color,
+    icon: value.icon,
+    examDate: value.examDate,
+    ...(value.targetScore === undefined
+      ? {}
+      : { targetScore: value.targetScore as number }),
+  }));
+
+export function projectInput(input: Record<string, unknown>) {
+  const parsed = projectInputSchema.safeParse(input);
+  if (!parsed.success) throw new InputError(parsed.error.issues[0].message);
+  return parsed.data;
 }
 
 // 旧项目也可能有日期和目标分，只有服务端生成的计划编号代表已加入。
@@ -92,14 +151,20 @@ function projectPlanId(project: Record<string, unknown>) {
   return typeof planId === "string" && planId.trim() ? planId : null;
 }
 
+const planOffsetSchema = z
+  .unknown()
+  .refine(
+    (value): value is number =>
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      Math.abs(value) <= 840,
+    "error.plan_invalid",
+  );
+
 export function localDay(offset: unknown = 0) {
-  if (
-    typeof offset !== "number" ||
-    !Number.isInteger(offset) ||
-    Math.abs(offset) > 840
-  )
-    throw new InputError("error.plan_invalid");
-  return new Date(Date.now() + offset * 60_000).toISOString().slice(0, 10);
+  const parsed = planOffsetSchema.safeParse(offset);
+  if (!parsed.success) throw new InputError(parsed.error.issues[0].message);
+  return new Date(Date.now() + parsed.data * 60_000).toISOString().slice(0, 10);
 }
 
 export function activePlanId(project: Record<string, unknown>, today: string) {
@@ -108,12 +173,17 @@ export function activePlanId(project: Record<string, unknown>, today: string) {
     : null;
 }
 
+const planActionSchema = z.enum(["join", "update", "leave"]).optional();
+
 function projectUpdate(
   old: Record<string, unknown>,
   input: Record<string, unknown>,
 ) {
   const planId = projectPlanId(old);
-  const { planAction, offset = 0 } = input;
+  const { offset = 0 } = input;
+  const parsedAction = planActionSchema.safeParse(input.planAction);
+  if (!parsedAction.success) throw new InputError("error.plan_invalid");
+  const planAction = parsedAction.data;
   const fields = { ...old, ...input };
   if (planAction === undefined || planAction === "leave") {
     const leaving = planAction === "leave";
@@ -124,8 +194,6 @@ function projectUpdate(
     });
     return { ...patch, planId: leaving ? null : planId };
   }
-  if (planAction !== "join" && planAction !== "update")
-    throw new InputError("error.plan_invalid");
   const today = localDay(offset);
   const activeId = activePlanId(old, today);
   if (planAction === "join" ? activeId !== null : activeId === null)

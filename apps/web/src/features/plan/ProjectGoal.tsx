@@ -22,6 +22,7 @@ import type { PlanProject } from "@/lib/queries";
 import type { Bank } from "@/model/mock-data";
 import { after, dateKey } from "@/model/planning";
 import { useAppStore } from "@/model/store";
+import { planGoalSchema } from "@/lib/validation";
 
 function Milestones({
   project,
@@ -108,15 +109,11 @@ export function ProjectGoal({
     project ? "study.plan.editTitle" : "study.plan.joinTitle",
   );
   if (mode === "leave") dialogTitle = t("study.plan.leaveTitle");
-  const isValid = (date: string, value: string) => {
-    const targetScore = Number(value);
-    return (
-      date > dateKey(new Date()) &&
-      Number.isInteger(targetScore) &&
-      targetScore >= 1 &&
-      targetScore <= 100
-    );
-  };
+  const isValid = (date: string, value: string) =>
+    planGoalSchema(dateKey(new Date())).safeParse({
+      examDate: date,
+      targetScore: value,
+    }).success;
   function edit() {
     const minDate = dateKey(after(new Date(), 1));
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -129,7 +126,11 @@ export function ProjectGoal({
     setMode("edit");
   }
   async function commit(date: string, value: string, leaving: boolean) {
-    if (!leaving && !isValid(date, value)) {
+    const parsed = planGoalSchema(dateKey(new Date())).safeParse({
+      examDate: date,
+      targetScore: value,
+    });
+    if (!leaving && !parsed.success) {
       setError(t("study.plan.invalid"));
       return;
     }
@@ -139,8 +140,8 @@ export function ProjectGoal({
       // 过期题库可能仍有旧计划标识，重新加入时应创建新计划。
       const planAction = project ? "update" : "join";
       await updateBank(bank.id, {
-        examDate: leaving ? "" : date,
-        targetScore: leaving ? bank.targetScore : Number(value),
+        examDate: leaving ? "" : parsed.data!.examDate,
+        targetScore: leaving ? bank.targetScore : parsed.data!.targetScore,
         planAction: leaving ? "leave" : planAction,
       });
       if (leaving) setMode(null);

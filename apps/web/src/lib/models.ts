@@ -7,6 +7,7 @@ import {
 } from "@cramflow/shared";
 import { get, set, del, keys } from "idb-keyval";
 import { api } from "./api";
+import { modelConfigSchema } from "./validation";
 export type Model = {
   id: string;
   provider: string;
@@ -41,19 +42,16 @@ export async function saveModel(
   owner: string,
   input: Omit<Model, "id">,
 ): Promise<Model> {
-  let provider = "openai";
-  if (input.provider === "anthropic" || input.provider === "custom")
-    provider = input.provider;
-  const baseUrl = input.baseUrl.trim().replace(/\/$/, "");
-  if (new URL(baseUrl).protocol !== "https:")
-    throw new Error("error.ai_https_required");
-  const model = input.model.trim();
-  if (input.storage === "local") {
+  const parsed = modelConfigSchema.safeParse(input);
+  if (!parsed.success) throw new Error(parsed.error.issues[0].message);
+  const { provider, baseUrl, model, key, storage } = parsed.data;
+  if (storage === "local") {
     const item = {
-      ...input,
       provider,
       baseUrl,
       model,
+      key,
+      storage,
       id: crypto.randomUUID(),
     };
     await set(`model:${owner}:${item.id}`, item);
@@ -64,7 +62,7 @@ export async function saveModel(
       model,
       provider,
       baseUrl,
-      apiKey: input.key,
+      apiKey: key,
     })),
     key: "",
     storage: "remote",

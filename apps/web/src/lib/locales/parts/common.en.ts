@@ -154,6 +154,8 @@ export const commonEn: typeof import("./common.zh").commonZh = {
     not_found: "Endpoint not found",
   },
   validation: {
+    stem_required: "Stem is required",
+    answer_required: "Answer is required",
     "choice.need_options": "Choice questions need at least two options",
     "single.one_answer": "Single choice accepts exactly one answer",
     "multiple.at_least_two": "Multiple choice needs at least two answers",

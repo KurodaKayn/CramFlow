@@ -1,4 +1,5 @@
 import { randomUUID, randomInt } from "node:crypto";
+import { z } from "zod";
 import {
   memoryCard,
   retention,
@@ -90,52 +91,37 @@ export function mistakeProgress(questionId: string, sessions: Practice[]) {
   }
   return { wrongCount, correctStreak, inMistakes };
 }
+const startInputSchema = z.object({
+  bankId: z.string().min(1),
+  ids: z.array(z.string()).min(1).max(500),
+  daily: z
+    .unknown()
+    .optional()
+    .transform((value) => value === true),
+  offset: z.unknown().optional(),
+  shuffle: z
+    .unknown()
+    .optional()
+    .transform((value) => value === true),
+  shuffleOptions: z
+    .unknown()
+    .optional()
+    .transform((value) => value === true),
+});
 function startInput(input: unknown) {
-  if (!input || typeof input !== "object" || Array.isArray(input))
-    throw new InputError("error.practice_invalid");
-  const value = input as Record<string, unknown>;
-  if (
-    typeof value.bankId !== "string" ||
-    !value.bankId ||
-    !Array.isArray(value.ids) ||
-    value.ids.length < 1 ||
-    value.ids.length > 500 ||
-    value.ids.some((id) => typeof id !== "string")
-  )
-    throw new InputError("error.practice_invalid");
-  return {
-    bankId: value.bankId,
-    ids: value.ids as string[],
-    daily: value.daily === true,
-    offset: value.offset,
-    shuffle: value.shuffle === true,
-    shuffleOptions: value.shuffleOptions === true,
-  };
+  const parsed = startInputSchema.safeParse(input);
+  if (!parsed.success) throw new InputError("error.practice_invalid");
+  return parsed.data;
 }
+const submissionInputSchema = z.object({
+  questionId: z.string(),
+  answer: z.array(z.string()).max(100),
+  rating: z.number().int().min(1).max(4).optional(),
+});
 function submissionInput(input: unknown) {
-  if (!input || typeof input !== "object" || Array.isArray(input))
-    throw new InputError("error.submission_invalid");
-  const value = input as Record<string, unknown>;
-  if (
-    typeof value.questionId !== "string" ||
-    !Array.isArray(value.answer) ||
-    value.answer.length > 100 ||
-    value.answer.some((answer) => typeof answer !== "string")
-  )
-    throw new InputError("error.submission_invalid");
-  const rating = value.rating;
-  if (
-    rating !== undefined &&
-    (!Number.isInteger(rating) ||
-      (rating as number) < 1 ||
-      (rating as number) > 4)
-  )
-    throw new InputError("error.submission_invalid");
-  return {
-    questionId: value.questionId,
-    answer: value.answer as string[],
-    rating: rating as number | undefined,
-  };
+  const parsed = submissionInputSchema.safeParse(input);
+  if (!parsed.success) throw new InputError("error.submission_invalid");
+  return parsed.data;
 }
 function shuffled<T>(values: T[]) {
   const result = [...values];
@@ -235,10 +221,11 @@ export function practiceService(
       return session;
     },
     async next(userId: string, id: string, questionId: unknown) {
-      if (typeof questionId !== "string")
-        throw new InputError("error.question_id_required");
+      const parsed = z.string().safeParse(questionId);
+      if (!parsed.success) throw new InputError("error.question_id_required");
+      const currentId = parsed.data;
       const session = await repo.change(userId, id, (s) => {
-        if (s.questions[s.cursor]?.id === questionId && s.results[questionId])
+        if (s.questions[s.cursor]?.id === currentId && s.results[currentId])
           s.cursor++;
       });
       if (!session) throw new InputError("error.practice_not_found", 404);

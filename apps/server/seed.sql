@@ -4,17 +4,17 @@ VALUES ('2cd05dad-97c3-44bb-a07f-27d4d7c35082', 'test@cramflow.example', '测试
 
 INSERT INTO projects (id, user_id, data)
 WITH banks AS (
-  SELECT 1 AS k, '进制转换' AS topic, '二进制数的位权与十进制转换' AS intro, '#9a7448' AS color
-  UNION ALL SELECT 2, '数据结构', '完全二叉树与满二叉树的节点数量', '#566baa'
-  UNION ALL SELECT 3, '等差数列', '根据首项、公差求通项', '#986092'
-  UNION ALL SELECT 4, '平面几何', '矩形的边长与面积', '#b15e47'
-  UNION ALL SELECT 5, '排列组合', '无序选取与握手问题', '#655f94'
-  UNION ALL SELECT 6, '计算机组成', '存储容量与字节换算', '#52647a'
+  SELECT 1 AS k, '进制转换' AS topic, '二进制数的位权与十进制转换' AS intro, '#9a7448' AS color, 'binary' AS icon
+  UNION ALL SELECT 2, '数据结构', '完全二叉树与满二叉树的节点数量', '#566baa', 'network'
+  UNION ALL SELECT 3, '等差数列', '根据首项、公差求通项', '#986092', 'sigma'
+  UNION ALL SELECT 4, '平面几何', '矩形的边长与面积', '#b15e47', 'shapes'
+  UNION ALL SELECT 5, '排列组合', '无序选取与握手问题', '#655f94', 'calculator'
+  UNION ALL SELECT 6, '计算机组成', '存储容量与字节换算', '#52647a', 'cpu'
 ), ids AS (
   SELECT *, CONCAT('cf5eed01-21cd-4400-9100-00000000000', k) AS bank FROM banks
 )
 SELECT bank, '2cd05dad-97c3-44bb-a07f-27d4d7c35082', JSON_OBJECT(
-  'id', bank, 'name', topic, 'description', intro, 'color', color, 'code', 'PROJECT',
+  'id', bank, 'name', topic, 'description', intro, 'color', color, 'icon', icon, 'code', 'PROJECT',
   'examDate', IF(k <= 2, DATE_FORMAT(DATE_ADD(CURRENT_DATE, INTERVAL (k * 14) DAY), '%Y-%m-%d'), ''),
   'planId', IF(k <= 2, UUID(), NULL), 'daysLeft', IF(k <= 2, k * 14, 0), 'targetScore', 85,
   'questionCount', 50, 'predictedScore', 0, 'accuracy', 0, 'mastered', 0, 'highRisk', 0,

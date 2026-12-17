@@ -5,11 +5,16 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
-import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Lightbulb, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ProgressBar, ScoreRing } from "@/components/shared";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { Question } from "@/model/mock-data";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -45,7 +50,7 @@ import { useAppStore } from "@/model/store";
 export function PracticeSession({
   questions,
   title,
-  subtitle,
+  subtitle: _subtitle,
   onExit,
   initialSession,
   daily = false,
@@ -225,21 +230,33 @@ export function PracticeSession({
         </Button>
         <div>
           <h1 className="text-sm font-semibold">{title}</h1>
-          <p className="text-xs text-muted-foreground">
-            {subtitle ?? t("practice.autoSaveHint")}
-          </p>
         </div>
-        <span className="ml-auto shrink-0 text-sm tabular-nums">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={t("practice.keyboardHint")}
+                className="ml-auto shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2"
+              >
+                <Lightbulb className="size-4" />
+              </button>
+            }
+          />
+          <TooltipContent side="bottom">
+            {t("practice.keyboardHint")}
+          </TooltipContent>
+        </Tooltip>
+        <span className="shrink-0 text-sm tabular-nums">
           {session.cursor + 1} / {session.questions.length}
         </span>
       </div>
       <ProgressBar value={(values.length / session.questions.length) * 100} />
-      <section className="space-y-6 pt-3 text-sm leading-6">
-        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>{t(typeKey)}</span>
-          <span className="hidden sm:inline">{t("practice.keyboardHint")}</span>
-        </div>
-        <div className="overflow-x-auto text-lg font-medium leading-8">
+      <section className="space-y-4 pt-3 text-sm leading-6">
+        <div className="flex items-start gap-3 overflow-x-auto text-lg font-medium leading-8">
+          <span className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted/60 px-3 py-0.5 text-sm font-medium text-muted-foreground leading-6">
+            {t(typeKey)}
+          </span>
           <Markdown>{question.stem}</Markdown>
         </div>
         {optionLabels.length > 0 && (
@@ -386,9 +403,13 @@ export function PracticeSession({
             {error}
           </p>
         )}
-        <div className="flex justify-end empty:hidden">
+        <div className="flex empty:hidden">
           {result ? (
-            <Button disabled={busy} onClick={() => void next()}>
+            <Button
+              className="w-full"
+              disabled={busy}
+              onClick={() => void next()}
+            >
               {session.cursor === session.questions.length - 1
                 ? t("practice.finish")
                 : t("practice.next")}
@@ -397,6 +418,7 @@ export function PracticeSession({
           ) : (
             !revealed && (
               <Button
+                className="w-full"
                 disabled={
                   busy ||
                   (question.type === "blank"
@@ -411,9 +433,6 @@ export function PracticeSession({
           )}
         </div>
       </section>
-      <p className="text-center text-xs text-muted-foreground">
-        {t("practice.progress", { done: values.length, correct })}
-      </p>
     </div>
   );
 }

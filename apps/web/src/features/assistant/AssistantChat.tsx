@@ -57,16 +57,17 @@ export function AssistantChat() {
     async function loadContext() {
       try {
         await loadQuestions();
+        if (!cancelled) setQuestionsReady(true);
       } catch {
-        /* 离线时继续使用本地题目。 */
+        // 无法确认题目是否存在时，保留原链接供恢复连接后重试。
+        if (!cancelled) ensure();
       }
-      if (!cancelled) setQuestionsReady(true);
     }
     void loadContext();
     return () => {
       cancelled = true;
     };
-  }, [loadQuestions]);
+  }, [loadQuestions, ensure]);
 
   useEffect(() => {
     if (owner) load(owner);

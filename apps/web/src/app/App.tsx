@@ -24,6 +24,12 @@ import { QuestionsPage } from "@/pages/banks/QuestionsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { PlanPage } from "@/pages/PlanPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import {
+  bankSearch,
+  questionSearch,
+  textSearch,
+  memorySearch,
+} from "@/features/banks";
 import { TodayPage } from "@/pages/TodayPage";
 import { PracticePage, practiceSearch } from "@/features/practice";
 
@@ -115,6 +121,9 @@ export const routeTree = root.addChildren([
         getParentRoute: () => layout,
         path: "dashboard",
         component: DashboardPage,
+        validateSearch: ({ range }): { range?: number } => ({
+          range: range === 30 ? 30 : undefined,
+        }),
       }),
       createRoute({
         getParentRoute: () => layout,
@@ -136,17 +145,20 @@ export const routeTree = root.addChildren([
         getParentRoute: () => layout,
         path: "banks",
         component: BanksPage,
+        validateSearch: bankSearch,
       }),
       bank.addChildren([
         createRoute({
           getParentRoute: () => bank,
           path: "/",
           component: BankOverviewPage,
+          validateSearch: memorySearch,
         }),
         createRoute({
           getParentRoute: () => bank,
           path: "questions",
           component: QuestionsPage,
+          validateSearch: questionSearch,
         }),
         createRoute({
           getParentRoute: () => bank,
@@ -157,6 +169,7 @@ export const routeTree = root.addChildren([
           getParentRoute: () => bank,
           path: "mistakes",
           component: MistakesPage,
+          validateSearch: textSearch,
         }),
         createRoute({
           getParentRoute: () => bank,

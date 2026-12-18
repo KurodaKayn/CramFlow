@@ -12,17 +12,37 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { api } from "@/lib/api";
 import { useAppStore } from "@/model/store";
 import { PracticeSession, type PracticeData } from "./PracticeSession";
+import { types } from "@/features/banks";
 
 type Source = "today" | "practice" | "confusables";
 type PracticeSearch = {
+  count?: number;
+  type?: (typeof types)[number];
+  shuffle?: boolean;
+  wrongFirst?: boolean;
+  shuffleOptions?: boolean;
   mode?: "mistakes" | "confusables";
   question?: number | "done";
 };
 export function practiceSearch({
   mode,
+  count,
+  type,
+  shuffle,
+  wrongFirst,
+  shuffleOptions,
   question,
 }: Record<string, unknown>): PracticeSearch {
   return {
+    count:
+      typeof count === "number" && count >= 2 && count <= 20 && count % 2 === 0
+        ? count
+        : undefined,
+    type: types.find((item) => item === type),
+    shuffle: typeof shuffle === "boolean" ? shuffle : undefined,
+    wrongFirst: typeof wrongFirst === "boolean" ? wrongFirst : undefined,
+    shuffleOptions:
+      typeof shuffleOptions === "boolean" ? shuffleOptions : undefined,
     mode: mode === "mistakes" || mode === "confusables" ? mode : undefined,
     question:
       question === "done" ||

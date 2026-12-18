@@ -12,7 +12,7 @@ import {
   Play,
   Trash2,
 } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,8 +61,15 @@ export function BanksPage() {
   const addBank = useAppStore((state) => state.addBank);
   const updateBank = useAppStore((state) => state.updateBank);
   const deleteBank = useAppStore((state) => state.deleteBank);
-  const [query, setQuery] = useState("");
-  const [layout, setLayout] = useState<"grid" | "list">("list");
+  const filters = useSearch({ from: "/auth/layout/banks" });
+  const { q: query = "", layout = "list" } = filters;
+  const update = (patch: typeof filters) =>
+    void navigate({
+      to: "/banks",
+      search: { ...filters, ...patch },
+      replace: true,
+      resetScroll: false,
+    });
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Bank | null>(null);
   const [deleting, setDeleting] = useState<Bank | null>(null);
@@ -178,7 +185,7 @@ export function BanksPage() {
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => update({ q: event.target.value || undefined })}
             placeholder={t("banks.list.searchPlaceholder")}
             className="pl-9"
           />
@@ -188,7 +195,7 @@ export function BanksPage() {
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => setLayout("grid")}
+              onClick={() => update({ layout: "grid" })}
               aria-pressed={layout === "grid"}
               className="text-muted-foreground aria-pressed:text-foreground"
               aria-label={t("banks.list.gridView")}
@@ -198,7 +205,7 @@ export function BanksPage() {
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => setLayout("list")}
+              onClick={() => update({ layout: undefined })}
               aria-pressed={layout === "list"}
               className="text-muted-foreground aria-pressed:text-foreground"
               aria-label={t("banks.list.listView")}

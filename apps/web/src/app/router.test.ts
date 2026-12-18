@@ -1,7 +1,11 @@
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { expect, it } from "vitest";
 import { routeTree } from "./App";
-import { position, type PracticeData } from "@/features/practice";
+import {
+  position,
+  practiceSearch,
+  type PracticeData,
+} from "@/features/practice";
 
 async function open(url: string) {
   const history = createMemoryHistory({ initialEntries: [url] });
@@ -34,6 +38,30 @@ it.each(["/today/b1/s1", "/banks/b1/practice/s1", "/banks/b1/confusables/s1"])(
     });
   },
 );
+it.each([
+  ["/dashboard?range=30", { range: 30 }],
+  ["/banks?layout=grid&q=math", { layout: "grid", q: "math" }],
+  ["/banks/b1?at=2027-02-14", { at: "2027-02-14" }],
+  [
+    "/banks/b1/questions?q=test&type=essay&status=unseen",
+    { q: "test", type: "essay", status: "unseen" },
+  ],
+  ["/banks/b1/mistakes?q=test", { q: "test" }],
+  [
+    "/banks/b1/practice?count=12&shuffle=false&type=single",
+    { count: 12, shuffle: false, type: "single" },
+  ],
+])("刷新后恢复有效的视图参数 %s", async (url, expected) => {
+  const router = await open(url);
+  expect(router.state.matches.at(-1)?.search).toMatchObject(expected);
+});
+
+it("忽略不支持的临时练习配置", () => {
+  expect(
+    practiceSearch({ count: 99, shuffle: "yes", type: "unknown" }),
+  ).toMatchObject({ count: undefined, shuffle: undefined, type: undefined });
+});
+
 it("服务端进度转换成从 1 开始的题号或结算状态", () => {
   const session: PracticeData = {
     id: "s1",

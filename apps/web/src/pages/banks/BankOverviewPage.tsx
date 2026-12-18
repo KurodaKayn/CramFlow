@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
   Area,
   AreaChart,
@@ -62,9 +62,19 @@ export function BankOverviewPage() {
     highRisk: number;
   } | null>(null);
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
-  const [at, setAt] = useState(today);
+  const { at = today } = useSearch({ from: "/auth/layout/banks/$bankId/" });
+  const setAt = (date: string) =>
+    void navigate({
+      to: "/banks/$bankId",
+      params: { bankId },
+      search: { at: date === today ? undefined : date },
+      replace: true,
+      resetScroll: false,
+    });
   const memory =
-    response?.date === at && response.bankId === bankId ? response : null;
+    response && response.date === at && response.bankId === bankId
+      ? response
+      : null;
   const [error, setError] = useState("");
   useEffect(() => {
     if (!bankId || !at) return;

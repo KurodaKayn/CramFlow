@@ -8,7 +8,7 @@ import {
   Target,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   LineChart,
   Line,
@@ -73,7 +73,14 @@ export function DashboardPage() {
     today?.projects.map((project) => [project.id, project]),
   );
   const day = today?.day ?? fallbackDay;
-  const [range, setRange] = useState(7);
+  const { range = 7 } = useSearch({ from: "/auth/layout/dashboard" });
+  const setRange = (days: number) =>
+    void navigate({
+      to: "/dashboard",
+      search: { range: days === 7 ? undefined : days },
+      replace: true,
+      resetScroll: false,
+    });
   const rangeOptions = [
     { value: 7, label: t("study.dashboard.last7Days") },
     { value: 30, label: t("study.dashboard.last30Days") },

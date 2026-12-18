@@ -18,7 +18,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { PageHeader } from "@/components/shared";
-import type { QuestionType } from "@/model/mock-data";
+import { types } from "@/features/banks";
 import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
 
@@ -38,9 +38,23 @@ export function ProjectPracticePage() {
   );
   const open = useOpenPractice("practice");
   const [resumable, setResumable] = useState<PracticeData>();
-  const [shuffleOptions, setShuffleOptions] = useState(
-    () => useAppStore.getState().practice.shuffleOptions,
-  );
+  const defaults = useAppStore((state) => state.practice);
+  const {
+    count = 10,
+    type = "mixed",
+    mode,
+    shuffle = defaults.shuffleQuestions,
+    shuffleOptions = defaults.shuffleOptions,
+    wrongFirst = mode === "mistakes",
+  } = searchParams;
+  const update = (patch: typeof searchParams) =>
+    void navigate({
+      to: "/banks/$bankId/practice",
+      params: { bankId },
+      search: { ...searchParams, ...patch },
+      replace: true,
+      resetScroll: false,
+    });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const refresh = () =>
@@ -61,15 +75,6 @@ export function ProjectPracticePage() {
   useEffect(() => {
     void refresh();
   }, [bankId]);
-  const [count, setCount] = useState(10);
-  const [type, setType] = useState<"mixed" | QuestionType>("mixed");
-  const [shuffle, setShuffle] = useState(
-    () => useAppStore.getState().practice.shuffleQuestions,
-  );
-  const [wrongFirst, setWrongFirst] = useState(
-    searchParams.mode === "mistakes",
-  );
-  const mode = searchParams.mode;
 
   const start = async () => {
     if (busy) return;
@@ -154,7 +159,7 @@ export function ProjectPracticePage() {
               max={20}
               step={2}
               value={count}
-              onValueChange={(value) => setCount(Number(value))}
+              onValueChange={(value) => update({ count: Number(value) })}
               className="mt-4 w-full"
             />
             <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
@@ -170,20 +175,13 @@ export function ProjectPracticePage() {
               {t("banks.practice.typeLabel")}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {(
-                [
-                  "mixed",
-                  "single",
-                  "multiple",
-                  "truefalse",
-                  "blank",
-                  "essay",
-                ] as const
-              ).map((item) => (
+              {(["mixed", ...types] as const).map((item) => (
                 <button
                   type="button"
                   key={item}
-                  onClick={() => setType(item)}
+                  onClick={() =>
+                    update({ type: item === "mixed" ? undefined : item })
+                  }
                   className={cn(
                     "flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs transition",
                     type === item &&
@@ -201,7 +199,7 @@ export function ProjectPracticePage() {
           <div className="mt-7 grid gap-3 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => setShuffle((value) => !value)}
+              onClick={() => update({ shuffle: !shuffle })}
               className={cn(
                 "flex items-center gap-3 rounded-xl border p-4 text-left",
                 shuffle && "border-primary/30 bg-primary/[0.035]",
@@ -232,7 +230,7 @@ export function ProjectPracticePage() {
             </button>
             <button
               type="button"
-              onClick={() => setWrongFirst((value) => !value)}
+              onClick={() => update({ wrongFirst: !wrongFirst })}
               className={cn(
                 "flex items-center gap-3 rounded-xl border p-4 text-left",
                 wrongFirst && "border-primary/30 bg-primary/[0.035]",
@@ -265,7 +263,9 @@ export function ProjectPracticePage() {
           <label className="mt-5 flex items-center gap-2 text-sm">
             <Checkbox
               checked={shuffleOptions}
-              onCheckedChange={(checked) => setShuffleOptions(checked === true)}
+              onCheckedChange={(checked) =>
+                update({ shuffleOptions: checked === true })
+              }
             />
             {t("banks.practice.shuffleOptions")}
           </label>

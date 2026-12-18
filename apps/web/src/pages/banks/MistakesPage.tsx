@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, CheckCircle2, RotateCcw, Settings2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,7 +27,17 @@ export function MistakesPage() {
   );
   const threshold = useAppStore((state) => state.wrongThreshold);
   const setThreshold = useAppStore((state) => state.setWrongThreshold);
-  const [query, setQuery] = useState("");
+  const { q: query = "" } = useSearch({
+    from: "/auth/layout/banks/$bankId/mistakes",
+  });
+  const setQuery = (q: string) =>
+    void navigate({
+      to: "/banks/$bankId/mistakes",
+      params: { bankId },
+      search: { q: q || undefined },
+      replace: true,
+      resetScroll: false,
+    });
   const [notice, setNotice] = useState("");
   const thresholdOptions = [1, 2, 3, 4].map((n) => ({
     value: n,

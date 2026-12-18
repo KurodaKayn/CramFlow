@@ -9,7 +9,8 @@ import {
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { types, statuses } from "@/features/banks";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { labelFrom } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,19 +47,6 @@ const emptyForm = {
   tags: "",
   difficulty: "medium" as Question["difficulty"],
 };
-const types: QuestionType[] = [
-  "single",
-  "multiple",
-  "truefalse",
-  "blank",
-  "essay",
-];
-const statuses: Question["status"][] = [
-  "stable",
-  "borderline",
-  "high_risk",
-  "unseen",
-];
 
 function statusColor(status: Question["status"]) {
   if (status === "stable") return "bg-primary";
@@ -77,9 +65,16 @@ export function QuestionsPage() {
   const addQuestion = useAppStore((state) => state.addQuestion);
   const updateQuestion = useAppStore((state) => state.updateQuestion);
   const deleteQuestion = useAppStore((state) => state.deleteQuestion);
-  const [query, setQuery] = useState("");
-  const [type, setType] = useState<QuestionType | "all">("all");
-  const [status, setStatus] = useState<Question["status"] | "all">("all");
+  const filters = useSearch({ from: "/auth/layout/banks/$bankId/questions" });
+  const { q: query = "", type = "all", status = "all" } = filters;
+  const update = (patch: typeof filters) =>
+    void navigate({
+      to: "/banks/$bankId/questions",
+      params: { bankId },
+      search: { ...filters, ...patch },
+      replace: true,
+      resetScroll: false,
+    });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Question | null>(null);
@@ -220,7 +215,9 @@ export function QuestionsPage() {
             <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) =>
+                update({ q: event.target.value || undefined })
+              }
               placeholder={t("banks.questions.searchPlaceholder")}
               className="pl-9"
             />
@@ -237,7 +234,7 @@ export function QuestionsPage() {
               value={type}
               onValueChange={(v) => {
                 if (!v) return;
-                setType(v as QuestionType | "all");
+                update({ type: types.find((item) => item === v) });
               }}
             >
               <SelectTrigger className="h-9 min-w-28 text-xs">
@@ -265,7 +262,7 @@ export function QuestionsPage() {
               value={status}
               onValueChange={(v) => {
                 if (!v) return;
-                setStatus(v as Question["status"] | "all");
+                update({ status: statuses.find((item) => item === v) });
               }}
             >
               <SelectTrigger className="h-9 min-w-28 text-xs">

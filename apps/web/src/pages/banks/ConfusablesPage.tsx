@@ -3,7 +3,8 @@ import { Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { PracticeSession } from "@/features/practice";
+import { type PracticeData, useOpenPractice } from "@/features/practice";
+import { api } from "@/lib/api";
 import { useAppStore } from "@/model/store";
 import type { Question } from "@/model/mock-data";
 import { diffChars } from "diff";
@@ -65,24 +66,31 @@ function Diff({ a, b }: { a: string; b: string }) {
 export function ConfusablesPage() {
   const { t } = useTranslation();
   const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
-  const { questions, loadProjects } = useAppStore();
+  const questions = useAppStore((s) => s.questions);
   const groups = useMemo(
     () => pairs(questions.filter((q) => q.bankId === bankId)),
     [questions, bankId],
   );
-  const [active, set] = useState<Question[]>([]);
-  if (active.length && active[0].bankId === bankId)
-    return (
-      <PracticeSession
-        questions={active}
-        title={t("banks.confusables.title")}
-        subtitle={t("banks.confusables.subtitle")}
-        onExit={() => {
-          set([]);
-          void loadProjects();
-        }}
-      />
-    );
+  const open = useOpenPractice("confusables");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function start(group: Question[]) {
+    setBusy(true);
+    setError("");
+    try {
+      await open(
+        await api<PracticeData>("/practice", "POST", {
+          bankId,
+          ids: group.map((q) => q.id),
+          offset: -new Date().getTimezoneOffset(),
+        }),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="text-sm">
       <p className="text-muted-foreground py-3">
@@ -90,6 +98,7 @@ export function ConfusablesPage() {
           ? t("banks.confusables.groups", { n: groups.length })
           : t("banks.confusables.empty")}
       </p>
+      {error && <p role="alert">{error}</p>}
       {groups.map((group) => (
         <article className="border-t py-5" key={group[1].id}>
           <div className="grid md:grid-cols-2 gap-5">
@@ -123,7 +132,7 @@ export function ConfusablesPage() {
                 </p>
               ))}
             </details>
-            <Button onClick={() => set(group)}>
+            <Button disabled={busy} onClick={() => start(group)}>
               <Play />
               {t("banks.confusables.compare")}
             </Button>

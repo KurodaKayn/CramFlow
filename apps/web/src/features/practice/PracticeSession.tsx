@@ -39,46 +39,26 @@ const Markdown = ({ children }: { children: string }) => (
   </ReactMarkdown>
 );
 interface PracticeSessionProps {
-  questions: Question[];
+  session: PracticeData;
   title: string;
-  subtitle?: string;
   onExit: () => void;
-  initialSession?: PracticeData;
-  daily?: boolean;
+  onChange: (session: PracticeData) => void;
 }
 import { useAppStore } from "@/model/store";
 export function PracticeSession({
-  questions,
+  session,
   title,
-  subtitle: _subtitle,
   onExit,
-  initialSession,
-  daily = false,
+  onChange,
 }: PracticeSessionProps) {
   const { t } = useTranslation();
-  const [session, setSession] = useState<PracticeData | undefined>(
-    initialSession,
-  );
   const [answer, setAnswer] = useState<string[]>([]);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const starting = useRef(false);
   const locked = useRef(false);
-  useEffect(() => {
-    if (session || starting.current || !questions.length) return;
-    starting.current = true;
-    api<PracticeData>("/practice", "POST", {
-      bankId: questions[0].bankId,
-      daily,
-      offset: -new Date().getTimezoneOffset(),
-      ids: questions.map((q) => q.id),
-    })
-      .then(setSession)
-      .catch((e) => setError(e.message));
-  }, [questions, session, daily]);
-  const question = session?.questions[session.cursor];
-  const result = question && session?.results[question.id];
+  const question = session.questions[session.cursor];
+  const result = question && session.results[question.id];
   const submitted = !!result || revealed;
   const choose = useCallback(
     (value: string) => {
@@ -103,7 +83,7 @@ export function PracticeSession({
       setBusy(true);
       setError("");
       try {
-        setSession(
+        onChange(
           await api<PracticeData>(`/practice/${session.id}/answer`, "POST", {
             questionId: question.id,
             answer,
@@ -117,7 +97,7 @@ export function PracticeSession({
         setBusy(false);
       }
     },
-    [session, question, answer],
+    [session, question, answer, onChange],
   );
   const next = useCallback(async () => {
     if (!session || !question || !result || locked.current) return;
@@ -125,7 +105,7 @@ export function PracticeSession({
     setBusy(true);
     setError("");
     try {
-      setSession(
+      onChange(
         await api<PracticeData>(`/practice/${session.id}/next`, "POST", {
           questionId: question.id,
         }),
@@ -138,7 +118,7 @@ export function PracticeSession({
       locked.current = false;
       setBusy(false);
     }
-  }, [session, question, result]);
+  }, [session, question, result, onChange]);
   const autoNext = useAppStore((s) => s.practice.autoNext);
   useEffect(() => {
     if (!autoNext || !result?.correct || busy || error || !question) return;
@@ -177,16 +157,6 @@ export function PracticeSession({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [question, answer, submitted, result, next, save, choose]);
-  if (!session)
-    return (
-      <div className="p-8">
-        {error ||
-          (questions.length ? t("practice.loading") : t("practice.empty"))}
-        <Button variant="ghost" onClick={onExit}>
-          {t("common.back")}
-        </Button>
-      </div>
-    );
   const values = Object.values(session.results);
   const correct = values.filter((r) => r.correct).length;
   if (!question)

@@ -12,7 +12,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { PracticeSession, type PracticeData } from "@/features/practice";
+import { type PracticeData, useOpenPractice } from "@/features/practice";
 import { api } from "@/lib/api";
 import type { PlanDay } from "@/lib/queries";
 import { useAppStore } from "@/model/store";
@@ -31,7 +31,7 @@ export function DailyProjects({
   const { t, i18n } = useTranslation();
   const banks = useAppStore((s) => s.banks);
   const refresh = useAppStore((s) => s.refresh);
-  const [active, setActive] = useState<PracticeData>();
+  const open = useOpenPractice("today");
   const [starting, setStarting] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<"start" | "refresh">();
@@ -58,7 +58,7 @@ export function DailyProjects({
         daily: true,
         offset: -new Date().getTimezoneOffset(),
       });
-      if (session.questions.length) setActive(session);
+      if (session.questions.length) await open(session);
       else setError("start");
     } catch {
       setError("start");
@@ -67,7 +67,6 @@ export function DailyProjects({
     }
   }
   async function sync() {
-    setActive(undefined);
     setRefreshing(true);
     try {
       await refresh();
@@ -79,17 +78,6 @@ export function DailyProjects({
       setRefreshing(false);
     }
   }
-  if (active)
-    return (
-      <PracticeSession
-        daily
-        initialSession={active}
-        questions={active.questions}
-        title={byId.get(active.bankId)?.name ?? t("study.today.title")}
-        subtitle={t("common.questions", { n: active.questions.length })}
-        onExit={sync}
-      />
-    );
   if (refreshing) return <LoadingSpinner size="sm" showLabel />;
   const total = day ? day.completed + day.queue.length : 0;
   const blocked =

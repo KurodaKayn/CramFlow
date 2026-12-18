@@ -329,7 +329,13 @@ export function DashboardLayout() {
   const subPage = location.pathname.match(/^\/banks\/[^/]+\/([^/]+)/)?.[1];
   const currentBank = banks.find((bank) => bank.id === bankId);
   let breadcrumbs: { label: string; to?: "/banks" | "/banks/$bankId" }[] = [
-    { label: t(pageTitles[location.pathname] ?? "CramFlow") },
+    {
+      label: t(
+        location.pathname.startsWith("/today/")
+          ? "nav.today"
+          : (pageTitles[location.pathname] ?? "CramFlow"),
+      ),
+    },
   ];
   if (bankId) {
     breadcrumbs = [{ label: t("nav.banks"), to: "/banks" }];

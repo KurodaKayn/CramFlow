@@ -25,6 +25,7 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { PlanPage } from "@/pages/PlanPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { TodayPage } from "@/pages/TodayPage";
+import { PracticePage, practiceSearch } from "@/features/practice";
 
 function RequireAuth() {
   const user = useAuthStore((state) => state.user);
@@ -122,6 +123,12 @@ export const routeTree = root.addChildren([
       }),
       createRoute({
         getParentRoute: () => layout,
+        path: "today/$bankId/$sessionId",
+        validateSearch: practiceSearch,
+        component: () => <PracticePage source="today" />,
+      }),
+      createRoute({
+        getParentRoute: () => layout,
         path: "plan",
         component: PlanPage,
       }),
@@ -160,8 +167,19 @@ export const routeTree = root.addChildren([
           getParentRoute: () => bank,
           path: "practice",
           component: ProjectPracticePage,
-          validateSearch: ({ mode }): { mode?: "mistakes" | "confusables" } =>
-            mode === "mistakes" || mode === "confusables" ? { mode } : {},
+          validateSearch: practiceSearch,
+        }),
+        createRoute({
+          getParentRoute: () => bank,
+          path: "practice/$sessionId",
+          validateSearch: practiceSearch,
+          component: () => <PracticePage source="practice" />,
+        }),
+        createRoute({
+          getParentRoute: () => bank,
+          path: "confusables/$sessionId",
+          validateSearch: practiceSearch,
+          component: () => <PracticePage source="confusables" />,
         }),
       ]),
       createRoute({

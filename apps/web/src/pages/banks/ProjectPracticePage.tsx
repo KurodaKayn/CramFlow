@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { PracticeData } from "@/features/practice";
+import { useOpenPractice, type PracticeData } from "@/features/practice";
 import {
   BookOpen,
   Check,
@@ -18,8 +18,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { PageHeader } from "@/components/shared";
-import { PracticeSession } from "@/features/practice";
-import type { Question, QuestionType } from "@/model/mock-data";
+import type { QuestionType } from "@/model/mock-data";
 import { useAppStore } from "@/model/store";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +36,7 @@ export function ProjectPracticePage() {
   const questions = allQuestions.filter(
     (question) => question.bankId === bankId,
   );
-  const [activeSession, setActiveSession] = useState<PracticeData>();
+  const open = useOpenPractice("practice");
   const [resumable, setResumable] = useState<PracticeData>();
   const [shuffleOptions, setShuffleOptions] = useState(
     () => useAppStore.getState().practice.shuffleOptions,
@@ -70,7 +69,6 @@ export function ProjectPracticePage() {
   const [wrongFirst, setWrongFirst] = useState(
     searchParams.mode === "mistakes",
   );
-  const [sessionQuestions, setSessionQuestions] = useState<Question[]>([]);
   const mode = searchParams.mode;
 
   const start = async () => {
@@ -97,40 +95,13 @@ export function ProjectPracticePage() {
         shuffle,
         shuffleOptions,
       });
-      setActiveSession(session);
-      setSessionQuestions(session.questions);
+      await open(session, searchParams);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
-
-  if (sessionQuestions.length > 0) {
-    let sessionSubtitle = t("banks.practice.sessionSubtitle", {
-      n: sessionQuestions.length,
-    });
-    if (mode === "mistakes")
-      sessionSubtitle = t("banks.practice.mistakesSubtitle");
-    else if (mode === "confusables")
-      sessionSubtitle = t("banks.practice.confusablesSubtitle");
-    return (
-      <PracticeSession
-        questions={sessionQuestions}
-        title={t("banks.practice.sessionTitle", {
-          name: bank?.name ?? t("banks.practice.defaultBankName"),
-        })}
-        subtitle={sessionSubtitle}
-        initialSession={activeSession}
-        onExit={() => {
-          setSessionQuestions([]);
-          setActiveSession(undefined);
-          void refresh();
-          void useAppStore.getState().loadProjects();
-        }}
-      />
-    );
-  }
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -139,10 +110,7 @@ export function ProjectPracticePage() {
         <Button
           className="mb-4"
           variant="outline"
-          onClick={() => {
-            setActiveSession(resumable);
-            setSessionQuestions(resumable.questions);
-          }}
+          onClick={() => open(resumable, searchParams)}
         >
           {t("banks.practice.resume", {
             done: Object.keys(resumable.results).length,

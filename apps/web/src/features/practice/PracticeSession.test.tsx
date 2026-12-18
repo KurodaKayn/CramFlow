@@ -34,9 +34,9 @@ function render(results: PracticeData["results"]) {
   };
   return renderToStaticMarkup(
     <PracticeSession
-      questions={session.questions}
+      onChange={() => {}}
       title="练习"
-      initialSession={session}
+      session={session}
       onExit={() => {}}
     />,
   );

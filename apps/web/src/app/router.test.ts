@@ -40,6 +40,8 @@ it.each(["/today/b1/s1", "/banks/b1/practice/s1", "/banks/b1/confusables/s1"])(
 );
 it.each([
   ["/dashboard?range=30", { range: 30 }],
+  ["/assistant?chat=chat-a", { chat: "chat-a" }],
+  ["/assistant?question=q1", { question: "q1" }],
   ["/banks?layout=grid&q=math", { layout: "grid", q: "math" }],
   ["/banks/b1?at=2027-02-14", { at: "2027-02-14" }],
   [

@@ -51,8 +51,21 @@ export function AssistantChat() {
   const [configs, setConfigs] = useState<Model[]>([]);
   const [modelError, setModelError] = useState("");
 
+  const [questionsReady, setQuestionsReady] = useState(false);
   useEffect(() => {
-    void loadQuestions();
+    let cancelled = false;
+    async function loadContext() {
+      try {
+        await loadQuestions();
+      } catch {
+        /* 离线时继续使用本地题目。 */
+      }
+      if (!cancelled) setQuestionsReady(true);
+    }
+    void loadContext();
+    return () => {
+      cancelled = true;
+    };
   }, [loadQuestions]);
 
   useEffect(() => {
@@ -60,28 +73,51 @@ export function AssistantChat() {
   }, [owner, load]);
 
   const ready = !!owner && loadedOwner === owner;
-  const session = sessions.find((item) => item.id === activeId);
+  const { chat, question: questionParam } = useSearch({
+    from: "/auth/layout/assistant",
+  });
+  const session = sessions.find((item) => item.id === (chat ?? activeId));
 
   useEffect(() => {
-    if (!ready) return;
-    if (!session) ensure();
-  }, [ready, session, ensure]);
-
-  const questionParam = useSearch({ from: "/auth/layout/assistant" }).question;
+    if (!ready || questionParam) return;
+    if (session && chat) {
+      if (chat !== activeId) select(chat);
+      return;
+    }
+    void navigate({
+      to: "/assistant",
+      search: { chat: ensure() },
+      replace: true,
+    });
+  }, [ready, questionParam, session, chat, activeId, select, ensure, navigate]);
   useEffect(() => {
     if (!ready || !questionParam) return;
     const question = questions.find((item) => item.id === questionParam);
     if (!question) {
-      if (questions.length) void navigate({ to: "/assistant", replace: true });
+      if (questionsReady)
+        void navigate({
+          to: "/assistant",
+          search: { chat: ensure() },
+          replace: true,
+        });
       return;
     }
     const existing = useAssistantStore
       .getState()
       .sessions.find((item) => item.questionId === question.id);
-    if (existing) select(existing.id);
-    else create({ questionId: question.id, title: question.stem.slice(0, 36) });
-    void navigate({ to: "/assistant", replace: true });
-  }, [ready, questionParam, questions, select, create, navigate]);
+    const id =
+      existing?.id ??
+      create({ questionId: question.id, title: question.stem.slice(0, 36) });
+    void navigate({ to: "/assistant", search: { chat: id }, replace: true });
+  }, [
+    ready,
+    questionParam,
+    questions,
+    questionsReady,
+    ensure,
+    create,
+    navigate,
+  ]);
 
   useEffect(() => {
     if (!owner) return;

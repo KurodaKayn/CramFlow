@@ -105,7 +105,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const activeId = useAssistantStore((state) => state.activeId);
   const loadSessions = useAssistantStore((state) => state.load);
   const createSession = useAssistantStore((state) => state.create);
-  const selectSession = useAssistantStore((state) => state.select);
   const removeSession = useAssistantStore((state) => state.remove);
   const onAssistant = location.pathname === "/assistant";
 
@@ -115,16 +114,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   function startNewSession() {
     const current = sessions.find((session) => session.id === activeId);
-    if (!current || current.messages.length > 0 || current.questionId) {
-      createSession();
-    }
-    navigate({ to: "/assistant" });
-    onNavigate?.();
+    openSession(
+      !current || current.messages.length > 0 || current.questionId
+        ? createSession()
+        : current.id,
+    );
   }
 
   function openSession(id: string) {
-    selectSession(id);
-    navigate({ to: "/assistant" });
+    void navigate({ to: "/assistant", search: { chat: id } });
     onNavigate?.();
   }
   return (

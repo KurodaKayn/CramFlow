@@ -199,8 +199,13 @@ export const routeTree = root.addChildren([
         getParentRoute: () => layout,
         path: "assistant",
         component: AssistantPage,
-        validateSearch: ({ question }): { question?: string } =>
-          typeof question === "string" ? { question } : {},
+        validateSearch: ({
+          question,
+          chat,
+        }): { question?: string; chat?: string } => ({
+          question: typeof question === "string" ? question : undefined,
+          chat: typeof chat === "string" ? chat : undefined,
+        }),
       }),
       createRoute({
         getParentRoute: () => layout,

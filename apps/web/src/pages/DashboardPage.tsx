@@ -8,7 +8,7 @@ import {
   Target,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import {
   LineChart,
   Line,
@@ -274,7 +274,7 @@ export function DashboardPage() {
             <button
               type="button"
               className="cursor-pointer py-2 hover:underline underline-offset-4"
-              onClick={() => navigate("/banks")}
+              onClick={() => navigate({ to: "/banks" })}
             >
               {t("study.dashboard.allProjects")}
             </button>
@@ -283,12 +283,12 @@ export function DashboardPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate("/plan")}
+              onClick={() => navigate({ to: "/plan" })}
             >
               <CalendarClock />
               {t("study.dashboard.managePlan")}
             </Button>
-            <Button size="sm" onClick={() => navigate("/today")}>
+            <Button size="sm" onClick={() => navigate({ to: "/today" })}>
               <Play />
               {t("study.dashboard.todayPractice")}
             </Button>
@@ -302,7 +302,9 @@ export function DashboardPage() {
                 type="button"
                 className="grid w-full cursor-pointer grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-4 text-left text-sm hover:bg-muted/50 @2xl:grid-cols-[2rem_minmax(0,1fr)_9rem_14rem]"
                 key={b.id}
-                onClick={() => navigate(`/banks/${b.id}`)}
+                onClick={() =>
+                  navigate({ to: "/banks/$bankId", params: { bankId: b.id } })
+                }
               >
                 <BankMark size="sm" icon={b.icon} color={b.color} />
                 <span className="truncate font-medium" title={b.name}>

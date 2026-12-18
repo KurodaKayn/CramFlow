@@ -11,7 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,8 +25,10 @@ import { cn } from "@/lib/utils";
 
 export function ProjectPracticePage() {
   const { t } = useTranslation();
-  const { bankId = "" } = useParams();
-  const [searchParams] = useSearchParams();
+  const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
+  const searchParams = useSearch({
+    from: "/auth/layout/banks/$bankId/practice",
+  });
   const navigate = useNavigate();
   const bank = useAppStore((state) =>
     state.banks.find((item) => item.id === bankId),
@@ -66,10 +68,10 @@ export function ProjectPracticePage() {
     () => useAppStore.getState().practice.shuffleQuestions,
   );
   const [wrongFirst, setWrongFirst] = useState(
-    searchParams.get("mode") === "mistakes",
+    searchParams.mode === "mistakes",
   );
   const [sessionQuestions, setSessionQuestions] = useState<Question[]>([]);
-  const mode = searchParams.get("mode");
+  const mode = searchParams.mode;
 
   const start = async () => {
     if (busy) return;
@@ -307,7 +309,12 @@ export function ProjectPracticePage() {
               <Button
                 variant="outline"
                 className="mt-3"
-                onClick={() => navigate(`/banks/${bankId}/import`)}
+                onClick={() =>
+                  navigate({
+                    to: "/banks/$bankId/import",
+                    params: { bankId: bankId },
+                  })
+                }
               >
                 <Upload />
                 {t("banks.practice.importFirst")}

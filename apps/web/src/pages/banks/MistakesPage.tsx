@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, CheckCircle2, RotateCcw, Settings2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,7 +19,7 @@ import { useAppStore } from "@/model/store";
 
 export function MistakesPage() {
   const { t } = useTranslation();
-  const { bankId = "" } = useParams();
+  const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
   const navigate = useNavigate();
   const allQuestions = useAppStore((state) => state.questions);
   const questions = allQuestions.filter(
@@ -68,7 +68,11 @@ export function MistakesPage() {
             <Button
               size="sm"
               onClick={() =>
-                navigate(`/banks/${bankId}/practice?mode=mistakes`)
+                navigate({
+                  to: "/banks/$bankId/practice",
+                  params: { bankId: bankId },
+                  search: { mode: "mistakes" },
+                })
               }
               disabled={mistakes.length === 0}
             >
@@ -155,7 +159,11 @@ export function MistakesPage() {
                       variant="outline"
                       size="sm"
                       onClick={() =>
-                        navigate(`/banks/${bankId}/practice?mode=mistakes`)
+                        navigate({
+                          to: "/banks/$bankId/practice",
+                          params: { bankId: bankId },
+                          search: { mode: "mistakes" },
+                        })
                       }
                     >
                       {t("banks.mistakes.practice")}

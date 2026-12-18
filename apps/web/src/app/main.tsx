@@ -1,7 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
 import "@/lib/i18n";
 import App from "@/app/App";
 import { queryClient } from "@/lib/query-client";
@@ -12,9 +11,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <App />
       </TooltipProvider>
     </QueryClientProvider>
   </StrictMode>,

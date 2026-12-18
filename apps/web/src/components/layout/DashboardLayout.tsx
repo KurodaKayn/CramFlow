@@ -14,13 +14,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import {
-  Link,
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
   Breadcrumb,
@@ -48,7 +42,11 @@ import { useAppStore, usePlan } from "@/model/store";
 import { useAssistantStore } from "@/model/assistant";
 import { cn } from "@/lib/utils";
 
-const navigation: { label: string; to: string; icon: LucideIcon }[] = [
+const navigation: {
+  label: string;
+  to: "/dashboard" | "/today" | "/banks" | "/plan" | "/assistant";
+  icon: LucideIcon;
+}[] = [
   { label: "nav.dashboard", to: "/dashboard", icon: LayoutDashboard },
   { label: "nav.today", to: "/today", icon: ListTodo },
   { label: "nav.plan", to: "/plan", icon: CalendarRange },
@@ -58,7 +56,7 @@ const navigation: { label: string; to: string; icon: LucideIcon }[] = [
 
 function Brand() {
   return (
-    <NavLink
+    <Link
       to="/dashboard"
       className="flex items-center gap-2.5 px-2 text-foreground"
     >
@@ -91,7 +89,7 @@ function Brand() {
       <span className="font-heading text-[16px] font-semibold tracking-[-0.035em]">
         CramFlow
       </span>
-    </NavLink>
+    </Link>
   );
 }
 
@@ -120,13 +118,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     if (!current || current.messages.length > 0 || current.questionId) {
       createSession();
     }
-    navigate("/assistant");
+    navigate({ to: "/assistant" });
     onNavigate?.();
   }
 
   function openSession(id: string) {
     selectSession(id);
-    navigate("/assistant");
+    navigate({ to: "/assistant" });
     onNavigate?.();
   }
   return (
@@ -140,16 +138,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
         <nav className="space-y-1" aria-label={t("nav.mainNav")}>
           {navigation.map((item) => (
-            <NavLink
+            <Link
               key={item.to}
               to={item.to}
+              activeOptions={{ includeSearch: false }}
               onClick={onNavigate}
-              className={({ isActive }) =>
-                cn(
-                  "group flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
-                  isActive && "bg-sidebar-accent text-foreground",
-                )
-              }
+              className="group flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground"
+              activeProps={{ className: "bg-sidebar-accent text-foreground" }}
             >
               <item.icon className="size-4" />
               <span>{t(item.label)}</span>
@@ -158,7 +153,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   {todayCount}
                 </span>
               )}
-            </NavLink>
+            </Link>
           ))}
         </nav>
         {onAssistant && (
@@ -231,19 +226,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             {t("common.syncPending", { n: pendingSync })}
           </p>
         )}
-        <NavLink
+        <Link
           to="/settings"
           onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              "group flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
-              isActive && "bg-sidebar-accent text-foreground",
-            )
-          }
+          className="group flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground"
+          activeProps={{ className: "bg-sidebar-accent text-foreground" }}
         >
           <Settings className="size-4" />
           <span>{t("nav.settings")}</span>
-        </NavLink>
+        </Link>
       </div>
     </div>
   );
@@ -260,8 +251,8 @@ function CommandPalette({
   const { t } = useTranslation();
   const banks = useAppStore((state) => state.banks);
 
-  const run = (to: string) => {
-    navigate(to);
+  const run = (to: (typeof navigation)[number]["to"]) => {
+    void navigate({ to });
     onOpenChange(false);
   };
 
@@ -289,7 +280,13 @@ function CommandPalette({
             {banks.map((bank) => (
               <CommandItem
                 key={bank.id}
-                onSelect={() => run(`/banks/${bank.id}`)}
+                onSelect={() => {
+                  void navigate({
+                    to: "/banks/$bankId",
+                    params: { bankId: bank.id },
+                  });
+                  onOpenChange(false);
+                }}
               >
                 <LibraryBig />
                 <span>{bank.name}</span>
@@ -331,7 +328,7 @@ export function DashboardLayout() {
   const bankId = location.pathname.match(/^\/banks\/([^/]+)/)?.[1];
   const subPage = location.pathname.match(/^\/banks\/[^/]+\/([^/]+)/)?.[1];
   const currentBank = banks.find((bank) => bank.id === bankId);
-  let breadcrumbs: { label: string; to?: string }[] = [
+  let breadcrumbs: { label: string; to?: "/banks" | "/banks/$bankId" }[] = [
     { label: t(pageTitles[location.pathname] ?? "CramFlow") },
   ];
   if (bankId) {
@@ -339,7 +336,7 @@ export function DashboardLayout() {
     if (subPage) {
       breadcrumbs.push({
         label: currentBank?.name ?? t("nav.banks"),
-        to: `/banks/${bankId}`,
+        to: "/banks/$bankId",
       });
     }
     breadcrumbs.push({
@@ -434,7 +431,13 @@ export function DashboardLayout() {
                   <BreadcrumbItem>
                     {item.to ? (
                       <BreadcrumbLink
-                        render={<Link to={item.to} />}
+                        render={
+                          item.to === "/banks/$bankId" && bankId ? (
+                            <Link to={item.to} params={{ bankId }} />
+                          ) : (
+                            <Link to="/banks" />
+                          )
+                        }
                         className="shrink-0"
                       >
                         {item.label}

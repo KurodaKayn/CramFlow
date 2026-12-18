@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { useParams } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { PracticeSession } from "@/features/practice";
 import { useAppStore } from "@/model/store";
@@ -64,7 +64,7 @@ function Diff({ a, b }: { a: string; b: string }) {
 }
 export function ConfusablesPage() {
   const { t } = useTranslation();
-  const { bankId } = useParams();
+  const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
   const { questions, loadProjects } = useAppStore();
   const groups = useMemo(
     () => pairs(questions.filter((q) => q.bankId === bankId)),

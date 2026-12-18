@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Eye, EyeOff } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "@tanstack/react-router";
 import logoLight from "@/assets/cramflow-logo.svg";
 import logoDark from "@/assets/cramflow-logo-dark.svg";
 import { Button } from "@/components/ui/button";
@@ -55,7 +55,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         password: parsed.data.password,
         name: parsed.data.name,
       });
-      navigate("/dashboard", { replace: true });
+      navigate({ to: "/dashboard", replace: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {

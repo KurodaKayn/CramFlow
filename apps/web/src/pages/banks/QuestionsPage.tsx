@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { labelFrom } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,7 +68,7 @@ function statusColor(status: Question["status"]) {
 
 export function QuestionsPage() {
   const { t } = useTranslation();
-  const { bankId = "" } = useParams();
+  const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
   const navigate = useNavigate();
   const allQuestions = useAppStore((state) => state.questions);
   const questions = allQuestions.filter(
@@ -293,7 +293,12 @@ export function QuestionsPage() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => navigate(`/banks/${bankId}/import`)}
+            onClick={() =>
+              navigate({
+                to: "/banks/$bankId/import",
+                params: { bankId: bankId },
+              })
+            }
           >
             <Upload />
             {t("banks.questions.importAction")}

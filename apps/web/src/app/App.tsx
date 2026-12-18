@@ -1,7 +1,14 @@
 import { useEffect } from "react";
 import { useAuthStore } from "@/model/auth";
 import { useAppStore } from "@/model/store";
-import { Navigate, Route, Routes, Outlet } from "react-router-dom";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Navigate,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { AssistantPage } from "@/pages/AssistantPage";
@@ -61,32 +68,120 @@ export default function App() {
         <LoadingSpinner size="lg" showLabel />
       </div>
     );
-  return (
-    <Routes>
-      <Route element={<GuestOnly />}>
-        <Route path="/login" element={<AuthPage mode="login" />} />
-        <Route path="/register" element={<AuthPage mode="register" />} />
-      </Route>
-      <Route element={<RequireAuth />}>
-        <Route element={<DashboardLayout />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/today" element={<TodayPage />} />
-          <Route path="/plan" element={<PlanPage />} />
-          <Route path="/banks" element={<BanksPage />} />
-          <Route path="/banks/:bankId" element={<BankLayout />}>
-            <Route index element={<BankOverviewPage />} />
-            <Route path="questions" element={<QuestionsPage />} />
-            <Route path="import" element={<ImportPage />} />
-            <Route path="mistakes" element={<MistakesPage />} />
-            <Route path="confusables" element={<ConfusablesPage />} />
-            <Route path="practice" element={<ProjectPracticePage />} />
-          </Route>
-          <Route path="/assistant" element={<AssistantPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Route>
-      </Route>
-    </Routes>
-  );
+  return <RouterProvider router={router} />;
+}
+
+const home = () => <Navigate to="/dashboard" replace />;
+const root = createRootRoute({ notFoundComponent: home });
+const guest = createRoute({
+  getParentRoute: () => root,
+  id: "guest",
+  component: GuestOnly,
+});
+const auth = createRoute({
+  getParentRoute: () => root,
+  id: "auth",
+  component: RequireAuth,
+});
+const layout = createRoute({
+  getParentRoute: () => auth,
+  id: "layout",
+  component: DashboardLayout,
+});
+const bank = createRoute({
+  getParentRoute: () => layout,
+  path: "banks/$bankId",
+  component: BankLayout,
+});
+
+export const routeTree = root.addChildren([
+  guest.addChildren([
+    createRoute({
+      getParentRoute: () => guest,
+      path: "login",
+      component: () => <AuthPage mode="login" />,
+    }),
+    createRoute({
+      getParentRoute: () => guest,
+      path: "register",
+      component: () => <AuthPage mode="register" />,
+    }),
+  ]),
+  auth.addChildren([
+    layout.addChildren([
+      createRoute({ getParentRoute: () => layout, path: "/", component: home }),
+      createRoute({
+        getParentRoute: () => layout,
+        path: "dashboard",
+        component: DashboardPage,
+      }),
+      createRoute({
+        getParentRoute: () => layout,
+        path: "today",
+        component: TodayPage,
+      }),
+      createRoute({
+        getParentRoute: () => layout,
+        path: "plan",
+        component: PlanPage,
+      }),
+      createRoute({
+        getParentRoute: () => layout,
+        path: "banks",
+        component: BanksPage,
+      }),
+      bank.addChildren([
+        createRoute({
+          getParentRoute: () => bank,
+          path: "/",
+          component: BankOverviewPage,
+        }),
+        createRoute({
+          getParentRoute: () => bank,
+          path: "questions",
+          component: QuestionsPage,
+        }),
+        createRoute({
+          getParentRoute: () => bank,
+          path: "import",
+          component: ImportPage,
+        }),
+        createRoute({
+          getParentRoute: () => bank,
+          path: "mistakes",
+          component: MistakesPage,
+        }),
+        createRoute({
+          getParentRoute: () => bank,
+          path: "confusables",
+          component: ConfusablesPage,
+        }),
+        createRoute({
+          getParentRoute: () => bank,
+          path: "practice",
+          component: ProjectPracticePage,
+          validateSearch: ({ mode }): { mode?: "mistakes" | "confusables" } =>
+            mode === "mistakes" || mode === "confusables" ? { mode } : {},
+        }),
+      ]),
+      createRoute({
+        getParentRoute: () => layout,
+        path: "assistant",
+        component: AssistantPage,
+        validateSearch: ({ question }): { question?: string } =>
+          typeof question === "string" ? { question } : {},
+      }),
+      createRoute({
+        getParentRoute: () => layout,
+        path: "settings",
+        component: SettingsPage,
+      }),
+    ]),
+  ]),
+]);
+const router = createRouter({ routeTree, notFoundMode: "root" });
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
 }

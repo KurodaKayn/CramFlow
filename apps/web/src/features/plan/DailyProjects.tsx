@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, CircleCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link } from "@tanstack/react-router";
 import { parseISO } from "date-fns";
 import { BankMark, ProgressBar } from "@/components/shared";
 import { practiceOrder } from "./schedule";

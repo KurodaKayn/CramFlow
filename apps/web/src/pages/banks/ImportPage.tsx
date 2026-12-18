@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
 import { extract } from "@/lib/extract";
 import { translateError } from "@/lib/i18n";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { previewQuestions, type ImportPreview } from "@cramflow/shared";
 import { labelFrom } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ const example = JSON.stringify(
 );
 export function ImportPage() {
   const { t } = useTranslation();
-  const { bankId = "" } = useParams();
+  const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
   const navigate = useNavigate();
   const existing = useAppStore((state) => state.questions);
   const [text, setText] = useState(example);
@@ -166,7 +166,14 @@ export function ImportPage() {
               skipped: result.skipped,
             })}
           </p>
-          <Button onClick={() => navigate(`/banks/${bankId}/questions`)}>
+          <Button
+            onClick={() =>
+              navigate({
+                to: "/banks/$bankId/questions",
+                params: { bankId: bankId },
+              })
+            }
+          >
             {t("banks.import.viewQuestions")}
             <ArrowRight />
           </Button>

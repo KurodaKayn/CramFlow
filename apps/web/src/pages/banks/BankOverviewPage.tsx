@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   Area,
   AreaChart,
@@ -34,7 +34,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 
 export function BankOverviewPage() {
   const { t } = useTranslation();
-  const { bankId } = useParams();
+  const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
   const navigate = useNavigate();
   const bank = useAppStore((state) =>
     state.banks.find((item) => item.id === bankId),
@@ -336,7 +336,10 @@ export function BankOverviewPage() {
           <div className="mt-5 text-xs leading-6 text-muted-foreground">
             {t("banks.overview.forecastNote")}
           </div>
-          <Button className="mt-4 w-full" onClick={() => navigate("/today")}>
+          <Button
+            className="mt-4 w-full"
+            onClick={() => navigate({ to: "/today" })}
+          >
             {t("banks.overview.goToday")}
             <ArrowRight />
           </Button>
@@ -350,7 +353,12 @@ export function BankOverviewPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate(`/banks/${bank.id}/questions`)}
+              onClick={() =>
+                navigate({
+                  to: "/banks/$bankId/questions",
+                  params: { bankId: bank.id },
+                })
+              }
             >
               {t("banks.overview.manageAll")}
             </Button>
@@ -361,7 +369,12 @@ export function BankOverviewPage() {
             <button
               type="button"
               key={question.id}
-              onClick={() => navigate(`/banks/${bank.id}/questions`)}
+              onClick={() =>
+                navigate({
+                  to: "/banks/$bankId/questions",
+                  params: { bankId: bank.id },
+                })
+              }
               className="flex w-full items-center gap-2 py-3 text-left hover:text-primary sm:gap-4"
             >
               <Badge variant="secondary">
@@ -390,7 +403,12 @@ export function BankOverviewPage() {
               {t("banks.overview.emptyQuestions")}
               <Button
                 variant="link"
-                onClick={() => navigate(`/banks/${bank.id}/import`)}
+                onClick={() =>
+                  navigate({
+                    to: "/banks/$bankId/import",
+                    params: { bankId: bank.id },
+                  })
+                }
               >
                 <Upload />
                 {t("banks.overview.importNow")}

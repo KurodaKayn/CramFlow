@@ -12,7 +12,7 @@ import {
   Play,
   Trash2,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -249,7 +249,12 @@ export function BanksPage() {
                     <button
                       type="button"
                       className="block max-w-full truncate after:absolute after:inset-0 after:z-10 focus-visible:underline"
-                      onClick={() => navigate(`/banks/${bank.id}`)}
+                      onClick={() =>
+                        navigate({
+                          to: "/banks/$bankId",
+                          params: { bankId: bank.id },
+                        })
+                      }
                     >
                       {bank.name}
                     </button>
@@ -291,7 +296,12 @@ export function BanksPage() {
                       {t("banks.list.editProject")}
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      onClick={() => navigate(`/banks/${bank.id}/import`)}
+                      onClick={() =>
+                        navigate({
+                          to: "/banks/$bankId/import",
+                          params: { bankId: bank.id },
+                        })
+                      }
                     >
                       <Plus />
                       {t("banks.list.importQuestions")}
@@ -375,7 +385,12 @@ export function BanksPage() {
                         size="icon-sm"
                         aria-label={t("banks.layout.practiceAction")}
                         className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 any-pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100"
-                        onClick={() => navigate(`/banks/${bank.id}/practice`)}
+                        onClick={() =>
+                          navigate({
+                            to: "/banks/$bankId/practice",
+                            params: { bankId: bank.id },
+                          })
+                        }
                       />
                     }
                   >
@@ -388,7 +403,12 @@ export function BanksPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => navigate(`/banks/${bank.id}`)}
+                  onClick={() =>
+                    navigate({
+                      to: "/banks/$bankId",
+                      params: { bankId: bank.id },
+                    })
+                  }
                 >
                   {t("banks.list.enterProject")}
                   <ArrowRight />

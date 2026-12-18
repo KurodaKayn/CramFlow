@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Bot, BookmarkPlus, Save, Send, Trash2, X } from "lucide-react";
 import {
   conversionPrompt,
@@ -47,7 +47,7 @@ export function AssistantChat() {
   const create = useAssistantStore((state) => state.create);
   const ensure = useAssistantStore((state) => state.ensure);
   const select = useAssistantStore((state) => state.select);
-  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const [configs, setConfigs] = useState<Model[]>([]);
   const [modelError, setModelError] = useState("");
 
@@ -67,12 +67,12 @@ export function AssistantChat() {
     if (!session) ensure();
   }, [ready, session, ensure]);
 
-  const questionParam = params.get("question");
+  const questionParam = useSearch({ from: "/auth/layout/assistant" }).question;
   useEffect(() => {
     if (!ready || !questionParam) return;
     const question = questions.find((item) => item.id === questionParam);
     if (!question) {
-      if (questions.length) setParams({}, { replace: true });
+      if (questions.length) void navigate({ to: "/assistant", replace: true });
       return;
     }
     const existing = useAssistantStore
@@ -80,8 +80,8 @@ export function AssistantChat() {
       .sessions.find((item) => item.questionId === question.id);
     if (existing) select(existing.id);
     else create({ questionId: question.id, title: question.stem.slice(0, 36) });
-    setParams({}, { replace: true });
-  }, [ready, questionParam, questions, select, create, setParams]);
+    void navigate({ to: "/assistant", replace: true });
+  }, [ready, questionParam, questions, select, create, navigate]);
 
   useEffect(() => {
     if (!owner) return;

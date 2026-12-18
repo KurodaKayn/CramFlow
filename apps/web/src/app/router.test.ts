@@ -1,6 +1,7 @@
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { expect, it } from "vitest";
 import { routeTree } from "./App";
+import { memorySearch } from "@/features/banks";
 import {
   position,
   practiceSearch,
@@ -55,7 +56,7 @@ it.each([
   ["/assistant?chat=chat-a", { chat: "chat-a" }],
   ["/assistant?question=q1", { question: "q1" }],
   ["/banks?layout=grid&q=math", { layout: "grid", q: "math" }],
-  ["/banks/b1?at=2027-02-14", { at: "2027-02-14" }],
+  ["/banks/b1?at=2099-02-14", { at: "2099-02-14" }],
   [
     "/banks/b1/questions?q=test&type=essay&status=unseen",
     { q: "test", type: "essay", status: "unseen" },
@@ -68,6 +69,11 @@ it.each([
 ])("刷新后恢复有效的视图参数 %s", async (url, expected) => {
   const router = await open(url);
   expect(router.state.matches.at(-1)?.search).toMatchObject(expected);
+});
+
+it("过期和不存在的预测日期回到默认日期", () => {
+  expect(memorySearch({ at: "2000-01-01" }).at).toBeUndefined();
+  expect(memorySearch({ at: "2099-02-30" }).at).toBeUndefined();
 });
 
 it("忽略不支持的临时练习配置", () => {

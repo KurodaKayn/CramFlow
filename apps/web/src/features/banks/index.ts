@@ -37,6 +37,7 @@ export function questionSearch(input: Search): {
 export function memorySearch({ at }: Search): { at?: string } {
   if (
     typeof at === "string" &&
+    at >= new Date().toISOString().slice(0, 10) &&
     /^\d{4}-\d\d-\d\d$/.test(at) &&
     Number.isFinite(Date.parse(at)) &&
     new Date(at).toISOString().startsWith(at)

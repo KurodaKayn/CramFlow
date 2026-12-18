@@ -109,7 +109,7 @@ export function ProjectPracticePage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-4xl" inert={busy} aria-busy={busy}>
       <PageHeader title={t("banks.practice.title")} />
       {resumable && (
         <Button

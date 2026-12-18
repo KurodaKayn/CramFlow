@@ -24,6 +24,18 @@ it("保留题库嵌套路由和错题练习入口", async () => {
   expect(router.buildLocation({ to: "/today" }).href).toBe("/today");
 });
 
+it("临时练习配置变化保持入口路径，切换题库则离开原入口", async () => {
+  const router = await open("/banks/b1/practice?count=10");
+  const target = (bankId: string) =>
+    router.buildLocation({
+      to: "/banks/$bankId/practice",
+      params: { bankId },
+      search: { count: 12 },
+    });
+  expect(target("b1").pathname).toBe(router.state.location.pathname);
+  expect(target("b2").pathname).not.toBe(router.state.location.pathname);
+});
+
 it.each(["/today/b1/s1", "/banks/b1/practice/s1", "/banks/b1/confusables/s1"])(
   "刷新 %s 保留项目、会话和当前题目",
   async (path) => {

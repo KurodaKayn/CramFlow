@@ -71,7 +71,11 @@ export function useOpenPractice(source: Source) {
   const origin = router.state.location;
   const owner = useAppStore((s) => s.owner);
   return (session: PracticeData, search: PracticeSearch = {}) => {
-    if (router.state.location !== origin) return;
+    if (
+      router.state.location.pathname !== origin.pathname ||
+      useAppStore.getState().owner !== owner
+    )
+      return;
     client.setQueryData(sessionKey(owner, session.id), session);
     return router.navigate({
       to: routes[source],

@@ -129,11 +129,7 @@ export const modelRequiredSchema = z.object({
 
 export const modelConfigSchema = z
   .object({
-    provider: z
-      .enum(["openai", "anthropic", "custom"])
-      .transform((provider) =>
-        provider === "anthropic" || provider === "custom" ? provider : "openai",
-      ),
+    provider: z.literal("openai-compatible"),
     model: z.string().trim().min(1, "error.ai_fields_required"),
     key: z.string().trim().min(1, "error.ai_fields_required"),
     baseUrl: z

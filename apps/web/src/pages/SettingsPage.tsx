@@ -50,12 +50,7 @@ interface ModelKey {
   baseUrl: string;
 }
 
-const providerIds = ["openai", "anthropic", "custom"] as const;
-type ProviderId = (typeof providerIds)[number];
-
 function providerLabel(provider: string, t: (key: string) => string) {
-  if (provider === "anthropic") return t("settings.provider.anthropic");
-  if (provider === "custom") return t("settings.provider.custom");
   if (provider === "openai" || provider === "openai-compatible")
     return t("settings.provider.openai");
   return provider;
@@ -118,11 +113,11 @@ export function SettingsPage() {
     void load();
   }, []);
   const [keyForm, setKeyForm] = useState({
-    provider: "openai" as ProviderId,
+    provider: "openai-compatible",
     model: "gpt-4.1-mini",
     key: "",
     storage: "remote" as "local" | "remote",
-    baseUrl: "https://api.openai.com/v1",
+    baseUrl: "",
   });
 
   const saveNotice = () => setNotice(t("settings.saved"));
@@ -142,12 +137,6 @@ export function SettingsPage() {
     { id: "zh" as const, label: t("language.zh") },
     { id: "en" as const, label: t("language.en") },
   ];
-
-  const baseUrlByProvider = new Map<string, string>([
-    ["openai", "https://api.openai.com/v1"],
-    ["anthropic", "https://api.anthropic.com/v1"],
-    ["custom", ""],
-  ]);
 
   return (
     <div className="page-enter mx-auto max-w-[1080px] space-y-8">
@@ -459,41 +448,6 @@ export function SettingsPage() {
           <div className="space-y-4 py-3">
             <div>
               <label className="mb-1.5 block text-xs font-medium">
-                {t("settings.dialog.provider")}
-              </label>
-              <Select
-                itemToStringLabel={labelFrom(
-                  providerIds.map((id) => ({
-                    value: id,
-                    label: providerLabel(id, t),
-                  })),
-                )}
-                value={keyForm.provider}
-                onValueChange={(v) => {
-                  if (!v) return;
-                  setKeyForm({
-                    ...keyForm,
-                    key: "",
-                    model: "",
-                    provider: v as ProviderId,
-                    baseUrl: baseUrlByProvider.get(v) ?? "",
-                  });
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {providerIds.map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {providerLabel(id, t)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium">
                 {t("settings.dialog.model")}
               </label>
               <Input
@@ -548,7 +502,7 @@ export function SettingsPage() {
                 <SelectTrigger className="mt-3 w-full">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="!w-[var(--anchor-width)]">
                   <SelectItem value="local">
                     {t("settings.dialog.storageLocal")}
                   </SelectItem>

@@ -134,16 +134,19 @@ export function planDays(
         });
       }
     }
-    due.sort(
-      (a, b) => Number(b.required) - Number(a.required) || b.gain - a.gain,
-    );
-    // 只用收益估算本次补足目标差距所需的题量，不把预测的作答写入未来。
+    // 先扣除全部必练题的预计收益，再按收益出题，避免低收益必练题挤到队首。
     let deficit = ((targetScore - score) * items.length) / 100;
+    for (const item of due) {
+      if (item.required) deficit -= item.gain;
+    }
+    due.sort((a, b) => b.gain - a.gain);
     const start = queue.length;
     for (const item of due) {
-      if (!item.required && (deficit <= 0 || !item.gain)) continue;
+      if (!item.required) {
+        if (deficit <= 0 || !item.gain) continue;
+        deficit -= item.gain;
+      }
       queue.push({ id: item.id, bankId: id });
-      deficit -= item.gain;
     }
     let phase = "review";
     if (today > finalDate) phase = "makeup";
@@ -155,7 +158,7 @@ export function planDays(
     return [
       {
         id,
-        score: Math.round(score),
+        score: items.some((item) => item.card) ? Math.round(score) : null,
         targetDate: examDate,
         completed,
         remaining: queue.length - start,

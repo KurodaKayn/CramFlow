@@ -66,7 +66,7 @@ export const commonEn: typeof import("./common.zh").commonZh = {
     status: {
       stable: "Stable",
       borderline: "Borderline",
-      high_risk: "High risk",
+      high_risk: "Needs practice",
       unseen: "Unseen",
     },
   },

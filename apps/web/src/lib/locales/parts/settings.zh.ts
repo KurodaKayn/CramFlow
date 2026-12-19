@@ -20,7 +20,7 @@ export const settingsZh = {
       streak: "连续答对 {{n}} 次",
       thresholdNote: "任何一次答错会重新计数",
       shuffleQuestions: "题目乱序",
-      shuffleQuestionsNote: "每次练习随机排列推荐队列",
+      shuffleQuestionsNote: "项目自选练习默认打乱题序，不影响今日练习",
       shuffleOptions: "选项乱序",
       shuffleOptionsNote: "客观题选项随机排列",
       autoNext: "答对后自动下一题",

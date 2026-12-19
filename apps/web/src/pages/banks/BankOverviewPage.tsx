@@ -6,7 +6,7 @@ import {
   Target,
   Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
@@ -55,13 +55,12 @@ export function BankOverviewPage() {
     date: string;
     bankId: string;
     currentRetention: number;
-    examRetention: number;
     studied: number;
     unstudied: number;
     mastered: number;
     highRisk: number;
   } | null>(null);
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(() => dateKey(new Date()));
   const { at = today } = useSearch({ from: "/auth/layout/banks/$bankId/" });
   const setAt = (date: string) =>
     void navigate({
@@ -97,30 +96,19 @@ export function BankOverviewPage() {
       active = false;
     };
   }, [bankId, at]);
-  const examDate = bank?.examDate?.match(/^\d{4}-\d{2}-\d{2}$/)
-    ? bank.examDate
-    : "";
-  const trendData = useMemo(
-    () =>
-      memory
-        ? [
-            {
-              day: at,
-              score: memory.currentRetention,
-              retention: memory.currentRetention,
-            },
-            ...(examDate
-              ? [
-                  {
-                    day: t("banks.overview.examDay"),
-                    score: memory.examRetention,
-                  },
-                ]
-              : []),
-          ]
-        : [],
-    [memory, at, examDate, t],
-  );
+  const examDate = progress?.targetDate ?? "";
+  const forecast = memory?.studied ? memory.currentRetention : null;
+  const selectedForecast = at === examDate ? progress?.score : forecast;
+  const trendData = [];
+  if (selectedForecast != null)
+    trendData.push({ day: at, score: selectedForecast });
+  if (examDate && progress?.score != null && at !== examDate) {
+    trendData.push({ day: examDate, score: progress.score });
+    trendData.sort((a, b) => a.day.localeCompare(b.day));
+  }
+  const examLabel = examDate
+    ? t("banks.overview.noForecast")
+    : t("common.notSet");
   if (!bank) return null;
 
   return (
@@ -133,17 +121,21 @@ export function BankOverviewPage() {
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label={
-            examDate
-              ? t("banks.overview.examPredictedScore")
-              : t("banks.overview.currentPredictedScore")
+          label={t("banks.overview.currentPredictedScore")}
+          value={progress?.score ?? t("banks.overview.noForecast")}
+          suffix={
+            progress?.score == null ? "" : t("banks.overview.pointsSuffix")
           }
-          value={bank.predictedScore}
-          suffix={t("banks.overview.pointsSuffix")}
-          note={t("banks.overview.scoreNote", {
-            target: bank.targetScore,
-            gap: Math.max(0, bank.targetScore - bank.predictedScore).toFixed(1),
-          })}
+          note={
+            progress?.score == null
+              ? t("banks.overview.noForecastNote")
+              : t("banks.overview.scoreNote", {
+                  target: bank.targetScore,
+                  gap: Math.max(0, bank.targetScore - progress.score).toFixed(
+                    1,
+                  ),
+                })
+          }
           icon={Target}
           trend="up"
         />
@@ -179,37 +171,42 @@ export function BankOverviewPage() {
           <SectionTitle
             title={t("banks.overview.retentionTitle")}
             description={t("banks.overview.retentionDescription")}
-            action={<Badge variant="secondary">FSRS</Badge>}
           />
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={trendData}
-                margin={{ top: 10, right: 12, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="day" axisLine={false} tickLine={false} />
-                <YAxis domain={[0, 100]} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--popover)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 12,
-                    fontSize: 12,
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="score"
-                  name={t("banks.overview.projectedScore")}
-                  stroke="var(--primary)"
-                  strokeWidth={2}
-                  fill="none"
-                  dot={{ r: 3, fill: "var(--primary)" }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {trendData.length ? (
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={trendData}
+                  margin={{ top: 10, right: 12, left: -20, bottom: 0 }}
+                >
+                  <CartesianGrid vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="day" axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 100]} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 12,
+                      fontSize: 12,
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="score"
+                    name={t("banks.overview.projectedScore")}
+                    stroke="var(--primary)"
+                    strokeWidth={2}
+                    fill="none"
+                    dot={{ r: 3, fill: "var(--primary)" }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="py-10 text-center text-xs text-muted-foreground">
+              {t("banks.overview.noForecastNote")}
+            </p>
+          )}
         </section>
         <section className="min-w-0 border-t py-5">
           <SectionTitle
@@ -222,7 +219,9 @@ export function BankOverviewPage() {
                 {t("banks.overview.selectedRetention")}
               </div>
               <strong className="mt-1 block text-lg">
-                {memory?.currentRetention ?? "—"}%
+                {selectedForecast != null
+                  ? `${selectedForecast} ${t("banks.overview.pointsSuffix")}`
+                  : "—"}
               </strong>
             </div>
             <div className="tabular-nums">
@@ -230,9 +229,9 @@ export function BankOverviewPage() {
                 {t("banks.overview.examRetention")}
               </div>
               <strong className="mt-1 block text-lg">
-                {examDate
-                  ? `${memory?.examRetention ?? "—"}%`
-                  : t("common.notSet")}
+                {progress?.score != null
+                  ? `${progress.score} ${t("banks.overview.pointsSuffix")}`
+                  : examLabel}
               </strong>
             </div>
           </div>
@@ -292,56 +291,56 @@ export function BankOverviewPage() {
             </div>
           </div>
           <div className="space-y-5">
-            {[
-              {
-                label: t("banks.overview.mastered"),
-                value: memory?.mastered ?? 0,
-                color: "#6e675a",
-              },
-              {
-                label: t("banks.overview.borderline"),
-                value: Math.max(
-                  0,
-                  (memory?.studied ?? 0) -
-                    (memory?.mastered ?? 0) -
-                    (memory?.highRisk ?? 0),
-                ),
-                color: "#d18b38",
-              },
-              {
-                label: t("banks.overview.highRisk"),
-                value: memory?.highRisk ?? 0,
-                color: "#ce7656",
-              },
-              {
-                label: t("banks.overview.unpracticed"),
-                value: memory?.unstudied ?? questions.length,
-                color: "#8b8172",
-              },
-            ].map((item) => (
-              <div key={item.label}>
-                <div className="mb-2 flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2">
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ background: item.color }}
-                    />
-                    {item.label}
-                  </span>
-                  <span className="font-medium">
-                    {t("banks.overview.questionValue", { n: item.value })}
-                  </span>
+            {questions.length > 0 && memory ? (
+              [
+                {
+                  label: t("banks.overview.mastered"),
+                  value: memory.mastered,
+                  color: "#6e675a",
+                },
+                {
+                  label: t("banks.overview.borderline"),
+                  value: Math.max(
+                    0,
+                    memory.studied - memory.mastered - memory.highRisk,
+                  ),
+                  color: "#d18b38",
+                },
+                {
+                  label: t("banks.overview.highRisk"),
+                  value: memory.highRisk,
+                  color: "#ce7656",
+                },
+                {
+                  label: t("banks.overview.unpracticed"),
+                  value: memory.unstudied,
+                  color: "#8b8172",
+                },
+              ].map((item) => (
+                <div key={item.label}>
+                  <div className="mb-2 flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-2">
+                      <span
+                        className="size-2 rounded-full"
+                        style={{ background: item.color }}
+                      />
+                      {item.label}
+                    </span>
+                    <span className="font-medium">
+                      {t("banks.overview.questionValue", { n: item.value })}
+                    </span>
+                  </div>
+                  <ProgressBar
+                    value={(item.value / bank.questionCount) * 100}
+                    color={item.color}
+                  />
                 </div>
-                <ProgressBar
-                  value={
-                    bank.questionCount
-                      ? (item.value / bank.questionCount) * 100
-                      : 0
-                  }
-                  color={item.color}
-                />
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t("banks.overview.noQuestions")}
+              </p>
+            )}
           </div>
           <div className="mt-5 text-xs leading-6 text-muted-foreground">
             {t("banks.overview.forecastNote")}

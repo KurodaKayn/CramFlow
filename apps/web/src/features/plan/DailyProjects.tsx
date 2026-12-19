@@ -165,6 +165,11 @@ export function DailyProjects({
                     {remaining > batchSize &&
                       ` · ${t("study.today.batch", { n: batchSize })}`}
                   </p>
+                  {project.score !== null && (
+                    <p className="mt-1 text-xs tabular-nums">
+                      {t("study.today.forecast", { score: project.score })}
+                    </p>
+                  )}
                 </div>
                 {remaining > 0 ? (
                   <Button

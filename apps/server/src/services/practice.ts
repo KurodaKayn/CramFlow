@@ -171,7 +171,7 @@ export function practiceService(
         if (!question) throw new InputError("error.question_not_found", 404);
         snapshots.push(structuredClone(question));
       }
-      if (config.shuffle) snapshots = shuffled(snapshots);
+      if (config.shuffle && !config.daily) snapshots = shuffled(snapshots);
       if (config.shuffleOptions)
         snapshots = snapshots.map((q) => {
           if (q.type !== "single" && q.type !== "multiple") return q;

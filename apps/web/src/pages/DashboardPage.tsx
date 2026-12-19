@@ -89,8 +89,18 @@ export function DashboardPage() {
   const next = banks
     .filter((b) => b.planId && b.examDate >= day)
     .sort((a, b) => a.examDate.localeCompare(b.examDate))[0];
-  const weighted = banks.reduce(
-    (s, b) => s + b.predictedScore * b.questionCount,
+  const scoredProjects = banks
+    .map((bank) => ({ bank, score: plans.get(bank.id)?.score }))
+    .filter(
+      (item): item is { bank: (typeof banks)[number]; score: number } =>
+        item.score != null && item.bank.questionCount > 0,
+    );
+  const weighted = scoredProjects.reduce(
+    (sum, item) => sum + item.score * item.bank.questionCount,
+    0,
+  );
+  const weightedQuestions = scoredProjects.reduce(
+    (sum, item) => sum + item.bank.questionCount,
     0,
   );
   const exam = next && parseISO(next.examDate);
@@ -128,9 +138,9 @@ export function DashboardPage() {
           icon={Target}
           label={t("study.dashboard.weightedScore")}
           value={
-            totalQuestions
-              ? (weighted / totalQuestions).toFixed(1)
-              : t("common.none")
+            weightedQuestions
+              ? (weighted / weightedQuestions).toFixed(1)
+              : t("study.dashboard.noForecast")
           }
           note={t("study.dashboard.weightedNote")}
         />
@@ -253,26 +263,30 @@ export function DashboardPage() {
         </section>
         <section className="border-t border-border/80 pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
           <h2 className="text-sm font-semibold leading-8">
-            {t("study.dashboard.memoryDistribution", {
-              n: totalQuestions,
-            })}
+            {t("study.dashboard.projectsSummary")}
           </h2>
-          {Object.entries({
-            stable: mastered,
-            borderline: totalQuestions - mastered - risk - fresh,
-            high_risk: risk,
-            unseen: fresh,
-          }).map(([key, n]) => (
-            <div className="mt-6 space-y-2 text-xs" key={key}>
-              <div className="flex justify-between gap-2 text-muted-foreground">
-                {t(`question.status.${key}`)}
-                <span className="font-medium text-foreground tabular-nums">
-                  {n}
-                </span>
+          {totalQuestions ? (
+            Object.entries({
+              stable: mastered,
+              borderline: totalQuestions - mastered - risk - fresh,
+              high_risk: risk,
+              unseen: fresh,
+            }).map(([key, n]) => (
+              <div className="mt-6 space-y-2 text-xs" key={key}>
+                <div className="flex justify-between gap-2 text-muted-foreground">
+                  {t(`question.status.${key}`)}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {n}
+                  </span>
+                </div>
+                <ProgressBar value={(100 * n) / totalQuestions} />
               </div>
-              <ProgressBar value={(100 * n) / (totalQuestions || 1)} />
-            </div>
-          ))}
+            ))
+          ) : (
+            <p className="mt-6 text-xs text-muted-foreground">
+              {t("study.dashboard.noQuestions")}
+            </p>
+          )}
         </section>
       </div>
       <section className="@container border-t border-border/70 pt-6">
@@ -331,10 +345,12 @@ export function DashboardPage() {
                         })}
                       </span>
                       <span className="col-start-2 text-xs tabular-nums @2xl:col-start-auto @2xl:text-right">
-                        {t("study.dashboard.expectedVsTarget", {
-                          predicted: project.score,
-                          target: b.targetScore,
-                        })}
+                        {project.score == null
+                          ? t("study.dashboard.noForecast")
+                          : t("study.dashboard.expectedVsTarget", {
+                              predicted: project.score,
+                              target: b.targetScore,
+                            })}
                       </span>
                     </>
                   )

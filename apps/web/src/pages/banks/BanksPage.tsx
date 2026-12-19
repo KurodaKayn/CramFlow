@@ -57,7 +57,7 @@ import {
 } from "@/config/bank-appearance";
 import { dateKey } from "@/model/planning";
 import type { Bank } from "@/model/mock-data";
-import { useAppStore } from "@/model/store";
+import { useAppStore, usePlan } from "@/model/store";
 import { bankFormSchema } from "@/lib/validation";
 import { cn, labelFrom } from "@/lib/utils";
 import { HexColorInput, HexColorPicker } from "react-colorful";
@@ -66,6 +66,10 @@ export function BanksPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const banks = useAppStore((state) => state.banks);
+  const { data: planDays } = usePlan();
+  const planProjects = new Map(
+    planDays?.[0]?.projects.map((project) => [project.id, project]),
+  );
   const addBank = useAppStore((state) => state.addBank);
   const updateBank = useAppStore((state) => state.updateBank);
   const deleteBank = useAppStore((state) => state.deleteBank);
@@ -271,189 +275,196 @@ export function BanksPage() {
             layout === "grid" && "md:grid-cols-2 2xl:grid-cols-3",
           )}
         >
-          {filtered.map((bank) => (
-            <article
-              key={bank.id}
-              className={cn(
-                "group relative isolate grid min-w-0 grid-cols-1 items-center gap-3 border-t py-4 transition-colors hover:bg-muted/30",
-                layout === "list" &&
-                  "@4xl:grid-cols-[minmax(0,1fr)_15rem_9rem_9rem_10rem] @4xl:gap-5 @4xl:py-3",
-              )}
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <BankMark icon={bank.icon} color={bank.color} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <h2 className="min-w-0 text-sm font-semibold">
-                    <button
-                      type="button"
-                      className="block max-w-full truncate after:absolute after:inset-0 after:z-10 focus-visible:underline"
-                      onClick={() =>
-                        navigate({
-                          to: "/banks/$bankId",
-                          params: { bankId: bank.id },
-                        })
-                      }
-                    >
-                      {bank.name}
-                    </button>
-                  </h2>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
-                    {bank.description}
-                  </p>
-                  <div
-                    className={cn(
-                      "mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground",
-                      layout === "list" && "@4xl:hidden",
-                    )}
-                  >
-                    <CalendarDays className="size-3.5" />
-                    {bank.examDate
-                      ? t("banks.list.examInfo", {
-                          date: bank.examDate,
-                          days: remainingDays(bank.examDate),
-                        })
-                      : t("banks.list.noExamPlan")}
-                  </div>
-                </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="relative z-20"
-                        aria-label={t("banks.list.projectActions")}
-                      />
-                    }
-                  >
-                    <MoreHorizontal />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => openEditor(bank)}>
-                      <Pencil />
-                      {t("banks.list.editProject")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() =>
-                        navigate({
-                          to: "/banks/$bankId/import",
-                          params: { bankId: bank.id },
-                        })
-                      }
-                    >
-                      <Plus />
-                      {t("banks.list.importQuestions")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => setDeleting(bank)}
-                    >
-                      <Trash2 />
-                      {t("banks.list.deleteProject")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-sm font-medium tabular-nums">
-                <div>
-                  <div>{bank.questionCount}</div>
-                  <div className="mt-0.5 text-[10px] text-muted-foreground">
-                    {t("banks.list.totalQuestions")}
-                  </div>
-                </div>
-                <div>
-                  <div>{bank.accuracy}%</div>
-                  <div className="mt-0.5 text-[10px] text-muted-foreground">
-                    {t("banks.list.accuracy")}
-                  </div>
-                </div>
-                <div>
-                  <div>{bank.predictedScore}</div>
-                  <div className="mt-0.5 text-[10px] text-muted-foreground">
-                    {t("banks.list.predictedScore")}
-                  </div>
-                </div>
-              </div>
-              <div>
-                <div className="mb-2 flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">
-                    {t("banks.list.masteryProgress")}
-                  </span>
-                  <span>
-                    {bank.questionCount
-                      ? Math.round((bank.mastered / bank.questionCount) * 100)
-                      : 0}
-                    %
-                  </span>
-                </div>
-                <ProgressBar
-                  value={
-                    bank.questionCount
-                      ? (bank.mastered / bank.questionCount) * 100
-                      : 0
-                  }
-                />
-              </div>
-              <div
+          {filtered.map((bank) => {
+            const forecast = planProjects.get(bank.id)?.score;
+            return (
+              <article
+                key={bank.id}
                 className={cn(
-                  "hidden min-w-0 flex-col",
-                  layout === "list" && "@4xl:flex",
+                  "group relative isolate grid min-w-0 grid-cols-1 items-center gap-3 border-t py-4 transition-colors hover:bg-muted/30",
+                  layout === "list" &&
+                    "@4xl:grid-cols-[minmax(0,1fr)_15rem_9rem_9rem_10rem] @4xl:gap-5 @4xl:py-3",
                 )}
               >
-                <div className="flex items-center gap-1.5 text-xs font-medium tabular-nums">
-                  <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">
-                    {bank.examDate || t("banks.list.noExamPlan")}
-                  </span>
-                </div>
-                {bank.examDate && (
-                  <div className="mt-0.5 pl-5 text-[10px] text-muted-foreground tabular-nums">
-                    {t("banks.list.examDaysLeft", {
-                      days: remainingDays(bank.examDate),
-                    })}
-                  </div>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center justify-end gap-1 [&_button]:relative [&_button]:z-20">
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("banks.layout.practiceAction")}
-                        className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 any-pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100"
+                <div className="flex min-w-0 items-center gap-2">
+                  <BankMark icon={bank.icon} color={bank.color} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="min-w-0 text-sm font-semibold">
+                      <button
+                        type="button"
+                        className="block max-w-full truncate after:absolute after:inset-0 after:z-10 focus-visible:underline"
                         onClick={() =>
                           navigate({
-                            to: "/banks/$bankId/practice",
+                            to: "/banks/$bankId",
                             params: { bankId: bank.id },
                           })
                         }
-                      />
+                      >
+                        {bank.name}
+                      </button>
+                    </h2>
+                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
+                      {bank.description}
+                    </p>
+                    <div
+                      className={cn(
+                        "mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground",
+                        layout === "list" && "@4xl:hidden",
+                      )}
+                    >
+                      <CalendarDays className="size-3.5" />
+                      {bank.examDate
+                        ? t("banks.list.examInfo", {
+                            date: bank.examDate,
+                            days: remainingDays(bank.examDate),
+                          })
+                        : t("banks.list.noExamPlan")}
+                    </div>
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="relative z-20"
+                          aria-label={t("banks.list.projectActions")}
+                        />
+                      }
+                    >
+                      <MoreHorizontal />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => openEditor(bank)}>
+                        <Pencil />
+                        {t("banks.list.editProject")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() =>
+                          navigate({
+                            to: "/banks/$bankId/import",
+                            params: { bankId: bank.id },
+                          })
+                        }
+                      >
+                        <Plus />
+                        {t("banks.list.importQuestions")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setDeleting(bank)}
+                      >
+                        <Trash2 />
+                        {t("banks.list.deleteProject")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-sm font-medium tabular-nums">
+                  <div>
+                    <div>{bank.questionCount}</div>
+                    <div className="mt-0.5 text-[10px] text-muted-foreground">
+                      {t("banks.list.totalQuestions")}
+                    </div>
+                  </div>
+                  <div>
+                    <div>{bank.accuracy}%</div>
+                    <div className="mt-0.5 text-[10px] text-muted-foreground">
+                      {t("banks.list.accuracy")}
+                    </div>
+                  </div>
+                  <div>
+                    <div>
+                      {forecast == null
+                        ? t("banks.overview.noForecast")
+                        : forecast}
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-muted-foreground">
+                      {t("banks.list.predictedScore")}
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-2 flex items-center justify-between text-[11px]">
+                    <span className="text-muted-foreground">
+                      {t("banks.list.masteryProgress")}
+                    </span>
+                    <span>
+                      {bank.questionCount
+                        ? Math.round((bank.mastered / bank.questionCount) * 100)
+                        : 0}
+                      %
+                    </span>
+                  </div>
+                  <ProgressBar
+                    value={
+                      bank.questionCount
+                        ? (bank.mastered / bank.questionCount) * 100
+                        : 0
+                    }
+                  />
+                </div>
+                <div
+                  className={cn(
+                    "hidden min-w-0 flex-col",
+                    layout === "list" && "@4xl:flex",
+                  )}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-medium tabular-nums">
+                    <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate">
+                      {bank.examDate || t("banks.list.noExamPlan")}
+                    </span>
+                  </div>
+                  {bank.examDate && (
+                    <div className="mt-0.5 pl-5 text-[10px] text-muted-foreground tabular-nums">
+                      {t("banks.list.examDaysLeft", {
+                        days: remainingDays(bank.examDate),
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-1 [&_button]:relative [&_button]:z-20">
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("banks.layout.practiceAction")}
+                          className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 any-pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100"
+                          onClick={() =>
+                            navigate({
+                              to: "/banks/$bankId/practice",
+                              params: { bankId: bank.id },
+                            })
+                          }
+                        />
+                      }
+                    >
+                      <Play />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t("banks.layout.practiceAction")}
+                    </TooltipContent>
+                  </Tooltip>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      navigate({
+                        to: "/banks/$bankId",
+                        params: { bankId: bank.id },
+                      })
                     }
                   >
-                    <Play />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t("banks.layout.practiceAction")}
-                  </TooltipContent>
-                </Tooltip>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    navigate({
-                      to: "/banks/$bankId",
-                      params: { bankId: bank.id },
-                    })
-                  }
-                >
-                  {t("banks.list.enterProject")}
-                  <ArrowRight />
-                </Button>
-              </div>
-            </article>
-          ))}
+                    {t("banks.list.enterProject")}
+                    <ArrowRight />
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 

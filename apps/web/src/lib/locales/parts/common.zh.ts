@@ -66,7 +66,7 @@ export const commonZh = {
     status: {
       stable: "稳固",
       borderline: "临界",
-      high_risk: "高危",
+      high_risk: "需巩固",
       unseen: "未练",
     },
   },

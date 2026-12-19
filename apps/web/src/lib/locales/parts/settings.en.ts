@@ -20,7 +20,8 @@ export const settingsEn: typeof import("./settings.zh").settingsZh = {
       streak: "{{n}} correct in a row",
       thresholdNote: "A single wrong answer resets the count",
       shuffleQuestions: "Shuffle questions",
-      shuffleQuestionsNote: "Randomize the recommended queue every session",
+      shuffleQuestionsNote:
+        "Shuffle custom practice by default, without changing today's practice order",
       shuffleOptions: "Shuffle options",
       shuffleOptionsNote: "Randomize options for objective questions",
       autoNext: "Auto-advance after a correct answer",

@@ -93,7 +93,7 @@ export function PlanPage() {
                   key={bank.id}
                   bank={bank}
                   project={projects.get(bank.id)}
-                  today={data[0]?.day}
+                  today={data?.[0]?.day}
                 />
               ))}
             </tbody>

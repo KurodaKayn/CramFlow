@@ -364,11 +364,11 @@ export const initialPlanDays: PlanDay[] = [
       {
         id: "t2",
         bankId: "os",
-        title: "进程与内存高危错题",
+        title: "进程与内存错题",
         count: 12,
         minutes: 15,
         kind: "mistakeReview",
-        reason: "31 道题进入高危遗忘区",
+        reason: "31 道题需要再练",
         done: false,
       },
       {

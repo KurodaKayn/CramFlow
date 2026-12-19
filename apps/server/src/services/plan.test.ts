@@ -88,6 +88,15 @@ test("考前两天全刷，前一天只补错漏，考试日停止", () => {
   assert.equal(plan(29, [], 3).queue.length, 3);
   assert.equal(plan(30, sessions, 3).projects.length, 0);
 });
+test("先保留必练，再按项目内收益排序，分批前不截断", () => {
+  const sessions = [session(1, true, "q500")];
+  const today = plan(11, sessions, 501);
+  assert.equal(today.queue.length, 501);
+  assert.equal(today.queue[0].id, "q500");
+  assert.equal(today.queue[1].id, "q0");
+  assert.equal(plan(1, []).projects[0].score, null);
+  assert.equal(typeof plan(11, sessions, 501).projects[0].score, "number");
+});
 test("按客户端自然日计算，拒绝超范围时差", () => {
   const now = new Date("2026-12-01T16:00:00Z");
   assert.equal(dayKey(now, 480), day(2));

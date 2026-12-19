@@ -12,7 +12,7 @@ export interface PlanItem {
 
 export interface PlanProject {
   id: string;
-  score: number;
+  score: number | null;
   targetDate: string;
   nextDate: string | null;
   finalDate: string;

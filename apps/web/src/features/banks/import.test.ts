@@ -6,18 +6,20 @@ import {
   questionsCsv,
 } from "@cramflow/shared";
 
-it("Anthropic 使用 base64 图片块，拒绝无效编码", async () => {
+it("截图转换使用兼容接口的非流式图片请求，拒绝无效编码", async () => {
   expect(
     screenshotSchema.safeParse({ type: "image/png", data: "!!!!" }).success,
   ).toBe(false);
   const image = { type: "image/png", data: "iVBORw0KGgo=" } as const;
   const request = vi
     .spyOn(globalThis, "fetch")
-    .mockResolvedValue(Response.json({ content: [{ text: "[]" }] }));
+    .mockResolvedValue(
+      Response.json({ choices: [{ message: { content: "[]" } }] }),
+    );
   try {
     await complete(
       {
-        provider: "anthropic",
+        provider: "openai-compatible",
         apiKey: "mock",
         model: "mock",
         baseUrl: "https://mock",
@@ -28,9 +30,10 @@ it("Anthropic 使用 base64 图片块，拒绝无效编码", async () => {
       image,
     );
     const body = JSON.parse(String(request.mock.calls[0][1]?.body));
-    expect(body.messages[0].content[1]).toEqual({
-      type: "image",
-      source: { type: "base64", media_type: image.type, data: image.data },
+    expect(body.stream).not.toBe(true);
+    expect(body.messages[1].content[1]).toEqual({
+      type: "image_url",
+      image_url: { url: `data:${image.type};base64,${image.data}` },
     });
   } finally {
     request.mockRestore();

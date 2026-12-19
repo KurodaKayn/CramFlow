@@ -18,9 +18,13 @@ export function searchQuestions(
   return questions
     .map((q) => {
       const stem = normalize(q.stem);
-      const extras = normalize([...q.tags, ...q.options].join("\n"));
+      const extras = [...q.tags, ...q.options].map(normalize);
       const score = terms.reduce(
-        (n, t) => n + (stem.includes(t) ? 3 : Number(extras.includes(t))),
+        (n, t) =>
+          n +
+          (stem.includes(t)
+            ? 3
+            : Number(extras.some((field) => field.includes(t)))),
         0,
       );
       return { q, score };

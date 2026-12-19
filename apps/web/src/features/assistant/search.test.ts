@@ -18,6 +18,9 @@ it("题干优先，最多五题，不返回私人字段", () => {
   expect(hits[0]).not.toHaveProperty("privateNote");
   expect(searchQuestions([q], ["未知"])).toEqual([]);
 });
+it("标签和选项不能拼成一个命中词", () => {
+  expect(searchQuestions([q], ["网络成功"])).toEqual([]);
+});
 it("SDK 先调用唯一只读工具，再根据结果回答", async () => {
   const load = vi.fn(async () => [q]);
   const bodies: string[] = [];

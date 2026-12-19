@@ -65,9 +65,7 @@ const saveConfigSchema = z
         provider: z
           .unknown()
           .optional()
-          .transform((value) =>
-            value === "anthropic" ? "anthropic" : "openai-compatible",
-          ),
+          .transform(() => "openai-compatible"),
         model: z.preprocess(
           (value) => (typeof value === "string" ? value.trim() : ""),
           z.string().min(1, "error.ai_fields_required"),

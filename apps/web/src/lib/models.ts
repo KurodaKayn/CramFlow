@@ -84,7 +84,7 @@ export async function chat(
 ) {
   const messages = messagesSchema.parse(input);
   return m.storage === "local"
-    ? answerQuestion({ ...m, apiKey: m.key }, messages, load, true)
+    ? answerQuestion({ ...m, apiKey: m.key }, messages, load)
     : api<{ content: string; sources: string[] }>("/ai/chat", "POST", {
         configId: m.id,
         messages,

@@ -44,21 +44,12 @@ export async function answerQuestion(
   config: { provider: string; model: string; baseUrl: string; apiKey: string },
   messages: Messages,
   load: () => Promise<readonly SearchQuestion[]>,
-  browser = false,
 ) {
   const { generateText, tool, stepCountIs } = await import("ai");
   const settings = { baseURL: config.baseUrl, apiKey: config.apiKey };
-  const model =
-    config.provider === "anthropic"
-      ? (await import("@ai-sdk/anthropic")).createAnthropic({
-          ...settings,
-          headers: browser
-            ? { "anthropic-dangerous-direct-browser-access": "true" }
-            : undefined,
-        })(config.model)
-      : (await import("@ai-sdk/openai"))
-          .createOpenAI(settings)
-          .chat(config.model);
+  const model = (await import("@ai-sdk/openai"))
+    .createOpenAI(settings)
+    .chat(config.model);
   let bank: ReturnType<typeof load> | undefined;
   const sources = new Map<string, string>();
   const result = await generateText({

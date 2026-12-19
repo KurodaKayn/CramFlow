@@ -37,67 +37,45 @@ export async function complete(
   browser = false,
   image?: Screenshot,
 ) {
-  const claude = config.provider === "anthropic";
   const input = image
     ? [
         {
           role: "user",
           content: [
             { type: "text", text: messages[0].content },
-            claude
-              ? {
-                  type: "image",
-                  source: {
-                    type: "base64",
-                    media_type: image.type,
-                    data: image.data,
-                  },
-                }
-              : {
-                  type: "image_url",
-                  image_url: { url: `data:${image.type};base64,${image.data}` },
-                },
+            {
+              type: "image_url",
+              image_url: { url: `data:${image.type};base64,${image.data}` },
+            },
           ],
         },
       ]
     : messages;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    Authorization: `Bearer ${config.apiKey}`,
   };
-  if (claude) {
-    headers["x-api-key"] = config.apiKey;
-    headers["anthropic-version"] = "2023-06-01";
-    if (browser) headers["anthropic-dangerous-direct-browser-access"] = "true";
-  } else headers.Authorization = `Bearer ${config.apiKey}`;
-  const response = await fetch(
-    config.baseUrl + (claude ? "/messages" : "/chat/completions"),
-    {
-      method: "POST",
-      headers,
-      redirect: "error",
-      credentials: "omit",
-      signal: AbortSignal.timeout(90000),
-      body: JSON.stringify({
-        model: config.model,
-        temperature: 0.2,
-        ...(claude
-          ? { max_tokens: 8192, system, messages: input }
-          : { messages: [{ role: "system", content: system }, ...input] }),
-      }),
-    },
-  );
+  const response = await fetch(config.baseUrl + "/chat/completions", {
+    method: "POST",
+    headers,
+    redirect: "error",
+    credentials: "omit",
+    signal: AbortSignal.timeout(90000),
+    body: JSON.stringify({
+      model: config.model,
+      temperature: 0.2,
+      messages: [{ role: "system", content: system }, ...input],
+    }),
+  });
   if (!response.ok) throw new Error("ai.request_failed");
   const data = z
     .object({
       choices: z
         .array(z.object({ message: z.object({ content: z.string() }) }))
         .optional(),
-      content: z.array(z.object({ text: z.string().optional() })).optional(),
     })
     .parse(await response.json());
-  const text = claude
-    ? data.content?.map((c: { text?: string }) => c.text).join("")
-    : data.choices?.[0]?.message?.content;
+  const text = data.choices?.[0]?.message?.content;
   if (typeof text !== "string" || !text.trim())
     throw new Error("ai.empty_response");
   return text.trim();

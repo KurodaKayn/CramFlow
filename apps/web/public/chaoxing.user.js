@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         CramFlow · 学习通已完成题目导出
+// @name         CrawFlow学习通题目导出
 // @namespace    CramFlow
 // @version      1.0.0
 // @description  将作业、考试回顾页中的题目本地导出为 CramFlow JSON
@@ -162,6 +162,36 @@
     return question;
   }
 
+  function extractContext() {
+    const safe = (s) =>
+      (s || "")
+        .replace(/[\\/:*?"<>|\s]+/g, "_")
+        .replace(/_+/g, "_")
+        .replace(/^_|_$/g, "")
+        .slice(0, 60);
+    const workName =
+      safe(text(document.querySelector(".mark_title"))) || "作业";
+    let courseName = "";
+    const crumbs = all(document, ".breadcrumb a, .crumb a, .position a");
+    if (crumbs.length >= 2) {
+      courseName = safe(text(crumbs.at(-2)));
+    }
+    if (!courseName) {
+      // URL 参数兜底
+      const search = location.search || "";
+      const pairs = search.slice(1).split("&").filter(Boolean);
+      const find = (key) => {
+        const match = pairs.find((p) => p.startsWith(key + "="));
+        return match ? decodeURIComponent(match.slice(key.length + 1)) : "";
+      };
+      courseName = safe(find("courseName") || find("course"));
+    }
+    if (!courseName) {
+      courseName = safe((document.title || "").split("_")[0]) || "学习通";
+    }
+    return { courseName, workName };
+  }
+
   function download() {
     const items = reviewItems();
     const questions = items.map(parse).filter(Boolean);
@@ -184,11 +214,12 @@
         `跳过 ${skipped} 道题：缺少有效答案、包含图片或格式不支持。`,
       );
     if ((pending || skipped) && !confirm(summary.join("\n\n"))) return;
+    const { courseName, workName } = extractContext();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
       new Blob([json], { type: "application/json" }),
     );
-    link.download = "学习通-CramFlow.json";
+    link.download = `${courseName} ${workName}.json`;
     document.body.append(link);
     link.click();
     link.remove();

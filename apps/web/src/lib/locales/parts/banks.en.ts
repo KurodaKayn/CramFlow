@@ -60,6 +60,13 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
         "You can practice right after creating it; exam date and target score live in the study plan.",
       saveChanges: "Save changes",
       create: "Create project",
+      importDialogTitle: "Choose target project",
+      importDialogDescription:
+        "Pick an existing project to import questions into.",
+      importTargetLabel: "Target project",
+      importConfirm: "Go to import",
+      importNoProjectHint:
+        "No projects yet. Create one first, then import questions.",
       deleteTitle: "Delete “{{name}}”?",
       deleteDescription:
         "The project and all its questions will be permanently deleted. This cannot be undone.",

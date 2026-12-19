@@ -62,6 +62,11 @@ export function QuestionsPage() {
   const questions = allQuestions.filter(
     (question) => question.bankId === bankId,
   );
+  const bankName =
+    useAppStore(
+      (state) =>
+        state.banks.find((bank) => bank.id === bankId)?.name ?? "cramflow",
+    ) ?? "cramflow";
   const addQuestion = useAppStore((state) => state.addQuestion);
   const updateQuestion = useAppStore((state) => state.updateQuestion);
   const deleteQuestion = useAppStore((state) => state.deleteQuestion);
@@ -188,7 +193,8 @@ export function QuestionsPage() {
     );
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `cramflow-${bankId}.json`;
+    const safeName = bankName.replace(/[\\/:*?"<>|]/g, "_");
+    anchor.download = `${safeName}.json`;
     anchor.click();
     URL.revokeObjectURL(url);
     setNotice(t("banks.questions.exported", { n: data.length }));

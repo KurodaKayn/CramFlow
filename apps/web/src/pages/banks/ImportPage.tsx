@@ -41,7 +41,7 @@ export function ImportPage() {
   const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
   const navigate = useNavigate();
   const existing = useAppStore((state) => state.questions);
-  const [text, setText] = useState(example);
+  const [text, setText] = useState("");
   const [format, setFormat] = useState<"json" | "csv">("json");
   const [rows, setRows] = useState<ImportPreview[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -290,6 +290,7 @@ export function ImportPage() {
               previewVersion.current++;
               setText(e.target.value);
             }}
+            placeholder={example}
             className="min-h-80 bg-background p-4 font-mono text-xs leading-6"
           />
           <div className="flex justify-end">

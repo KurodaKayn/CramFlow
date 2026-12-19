@@ -135,6 +135,9 @@
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
   }
+  textarea {
+    resize: none;
+  }
   .lucide {
     stroke-width: 1.55;
   }

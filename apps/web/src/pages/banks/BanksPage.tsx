@@ -11,6 +11,7 @@ import {
   Search,
   Play,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -30,6 +31,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Popover,
   PopoverContent,
@@ -51,7 +59,7 @@ import { dateKey } from "@/model/planning";
 import type { Bank } from "@/model/mock-data";
 import { useAppStore } from "@/model/store";
 import { bankFormSchema } from "@/lib/validation";
-import { cn } from "@/lib/utils";
+import { cn, labelFrom } from "@/lib/utils";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 
 export function BanksPage() {
@@ -73,6 +81,8 @@ export function BanksPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Bank | null>(null);
   const [deleting, setDeleting] = useState<Bank | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [targetBankId, setTargetBankId] = useState("");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     name: "",
@@ -165,6 +175,17 @@ export function BanksPage() {
     }
   };
 
+  const confirmImport = () => {
+    if (targetBankId) {
+      void navigate({
+        to: "/banks/$bankId/import",
+        params: { bankId: targetBankId },
+      });
+      setImportOpen(false);
+      setTargetBankId("");
+    }
+  };
+
   return (
     <div className="page-enter">
       <PageHeader title={t("banks.list.title")} />
@@ -213,6 +234,16 @@ export function BanksPage() {
               <List />
             </Button>
           </div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setTargetBankId(banks[0]?.id ?? "");
+              setImportOpen(true);
+            }}
+          >
+            <Upload />
+            {t("banks.list.importQuestions")}
+          </Button>
           <Button onClick={() => openEditor()}>
             <Plus />
             {t("banks.list.newProject")}
@@ -561,6 +592,80 @@ export function BanksPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("banks.list.importDialogTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("banks.list.importDialogDescription")}
+            </DialogDescription>
+          </DialogHeader>
+          {banks.length > 0 ? (
+            <div className="space-y-4 py-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium">
+                  {t("banks.list.importTargetLabel")}
+                </label>
+                <Select
+                  itemToStringLabel={labelFrom(
+                    banks.map((bank) => ({
+                      value: bank.id,
+                      label: bank.name,
+                    })),
+                  )}
+                  value={targetBankId}
+                  onValueChange={(v) => v && setTargetBankId(v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {banks.map((bank) => (
+                      <SelectItem key={bank.id} value={bank.id}>
+                        {bank.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          ) : (
+            <div className="py-4 text-sm text-muted-foreground">
+              {t("banks.list.importNoProjectHint")}
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setImportOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            {banks.length > 0 ? (
+              <Button
+                type="button"
+                disabled={!targetBankId}
+                onClick={confirmImport}
+              >
+                <ArrowRight />
+                {t("banks.list.importConfirm")}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => {
+                  setImportOpen(false);
+                  openEditor();
+                }}
+              >
+                <Plus />
+                {t("banks.list.newProject")}
+              </Button>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog

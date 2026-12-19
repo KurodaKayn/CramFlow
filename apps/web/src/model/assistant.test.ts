@@ -16,7 +16,10 @@ test("session lifecycle persists messages and active session per owner", () => {
 
   useAssistantStore.getState().update(second, {
     title: "Hi",
-    messages: [{ role: "user", content: "hello" }],
+    messages: [
+      { role: "user", content: "hello" },
+      { role: "assistant", content: "[1]", sources: ["题干"] },
+    ],
   });
   useAssistantStore.getState().select(first);
   expect(useAssistantStore.getState().activeId).toBe(first);
@@ -30,6 +33,9 @@ test("session lifecycle persists messages and active session per owner", () => {
   useAssistantStore.setState({ owner: "", sessions: [], activeId: null });
   useAssistantStore.getState().load("user-1");
   expect(useAssistantStore.getState().sessions).toHaveLength(1);
+  expect(useAssistantStore.getState().sessions[0].messages[1].sources).toEqual([
+    "题干",
+  ]);
   expect(useAssistantStore.getState().activeId).toBe(second);
   expect(useAssistantStore.getState().sessions[0]?.messages[0]?.content).toBe(
     "hello",

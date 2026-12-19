@@ -6,7 +6,7 @@ export type AssistantSession = {
   title: string;
   questionId?: string;
   modelId?: string;
-  messages: Messages;
+  messages: (Messages[number] & { sources?: string[] })[];
   createdAt: number;
   updatedAt: number;
 };
@@ -15,7 +15,7 @@ type SessionPatch = {
   title?: string;
   questionId?: string | undefined;
   modelId?: string;
-  messages?: Messages;
+  messages?: AssistantSession["messages"];
 };
 
 type AssistantState = {

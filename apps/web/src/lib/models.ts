@@ -4,6 +4,8 @@ import {
   screenshotPrompt,
   type Screenshot,
   messagesSchema,
+  answerQuestion,
+  type SearchQuestion,
   type Messages,
   questionSchema,
 } from "@cramflow/shared";
@@ -75,16 +77,18 @@ export function removeModel(owner: string, item: Model) {
     ? del(`model:${owner}:${item.id}`)
     : api<void>(`/ai/configs/${item.id}`, "DELETE", {});
 }
-export async function chat(m: Model, input: Messages) {
+export async function chat(
+  m: Model,
+  input: Messages,
+  load: () => Promise<SearchQuestion[]>,
+) {
   const messages = messagesSchema.parse(input);
   return m.storage === "local"
-    ? complete({ ...m, apiKey: m.key }, messages, undefined, true)
-    : (
-        await api<{ content: string }>("/ai/chat", "POST", {
-          configId: m.id,
-          messages,
-        })
-      ).content;
+    ? answerQuestion({ ...m, apiKey: m.key }, messages, load, true)
+    : api<{ content: string; sources: string[] }>("/ai/chat", "POST", {
+        configId: m.id,
+        messages,
+      });
 }
 export async function convert(m: Model, text: string, image?: Screenshot) {
   if (m.storage === "remote")

@@ -113,7 +113,9 @@ export function createApi(
   api.post("/ai/chat", async (c) => {
     const input = await c.req.json();
     return c.json(
-      await ai.chat(c.get("user").id, input?.configId, input?.messages),
+      await ai.chat(c.get("user").id, input?.configId, input?.messages, {
+        load: () => questions.list(c.get("user").id),
+      }),
     );
   });
   api.post("/ai/convert", async (c) => {

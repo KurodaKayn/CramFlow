@@ -9,6 +9,8 @@ import {
   questionSchema,
   complete,
   conversionPrompt,
+  answerQuestion,
+  type SearchQuestion,
   screenshotSchema,
   screenshotPrompt,
   type Screenshot,
@@ -124,21 +126,29 @@ export function aiService(repo: WorkspaceRepository) {
       userId: string,
       configId: string,
       input: unknown,
-      system?: string,
-      image?: Screenshot,
+      context:
+        | { load: () => Promise<SearchQuestion[]> }
+        | { image?: Screenshot },
     ) {
       const parsed = chatInputSchema.safeParse({ configId, messages: input });
       if (!parsed.success) throw new InputError("error.ai_messages_invalid");
       const config = await repo.modelConfig(userId, parsed.data.configId);
       if (!config) throw new InputError("error.ai_config_not_found", 404);
       try {
+        const model = { ...config, apiKey: decrypt(config.apiKey) };
+        if ("load" in context)
+          return await answerQuestion(
+            model,
+            parsed.data.messages,
+            context.load,
+          );
         return {
           content: await complete(
-            { ...config, apiKey: decrypt(config.apiKey) },
+            model,
             parsed.data.messages,
-            system,
+            conversionPrompt,
             false,
-            image,
+            context.image,
           ),
         };
       } catch {
@@ -158,8 +168,7 @@ export function aiService(repo: WorkspaceRepository) {
         userId,
         configId,
         [{ role: "user", content: parsedImage.data ? screenshotPrompt : text }],
-        conversionPrompt,
-        parsedImage.data,
+        { image: parsedImage.data },
       );
       let parsed: unknown;
       try {

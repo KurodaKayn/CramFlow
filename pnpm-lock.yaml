@@ -391,6 +391,15 @@ importers:
 
   packages/shared:
     dependencies:
+      '@ai-sdk/anthropic':
+        specifier: ^3.0.148
+        version: 3.0.148(zod@4.6.7)
+      '@ai-sdk/openai':
+        specifier: ^3.0.148
+        version: 3.0.148(zod@4.6.7)
+      ai:
+        specifier: ^6.0.345
+        version: 6.0.345(zod@4.6.7)
       nanoid:
         specifier: ^5.1.16
         version: 5.1.16

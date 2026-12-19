@@ -1,16 +1,17 @@
-import type { RowDataPacket } from "mysql2";
+import { and, asc, eq, gt } from "drizzle-orm";
 import {
   acquireConnection,
   retryDatabaseRead,
   timeAuth,
   type Database,
 } from "../../libs/database";
-import type { PoolConnection } from "mysql2/promise";
+import { connectionDatabase, database } from "./client";
+import { modelConfigs, preferences, projects, sessions, users } from "./schema";
 
 async function authSql<T>(
   db: Database,
   stage: string,
-  run: (conn: PoolConnection) => Promise<T>,
+  run: (conn: import("mysql2/promise").PoolConnection) => Promise<T>,
 ) {
   const conn = await timeAuth(`${stage}.acquire`, () => acquireConnection(db));
   try {
@@ -48,111 +49,118 @@ export async function migrate(db: Database) {
 }
 
 export function workspaceRepository(db: Database) {
+  const query = database(db);
   return {
     async preferences(userId: string) {
-      const [rows] = await retryDatabaseRead(() =>
-        db.execute<RowDataPacket[]>(
-          "SELECT wrong_threshold FROM preferences WHERE user_id = ?",
-          [userId],
-        ),
+      const rows = await retryDatabaseRead(() =>
+        query.select().from(preferences).where(eq(preferences.userId, userId)),
       );
-      return { wrongThreshold: Number(rows[0]?.wrong_threshold ?? 2) };
+      return { wrongThreshold: rows[0]?.wrongThreshold ?? 2 };
     },
     async setPreferences(userId: string, threshold: number) {
-      await db.execute(
-        "INSERT INTO preferences (user_id, wrong_threshold) VALUES (?, ?) ON DUPLICATE KEY UPDATE wrong_threshold = ?",
-        [userId, threshold, threshold],
-      );
+      await query
+        .insert(preferences)
+        .values({ userId, wrongThreshold: threshold })
+        .onDuplicateKeyUpdate({ set: { wrongThreshold: threshold } });
       return { wrongThreshold: threshold };
     },
     async userByEmail(email: string) {
-      const [rows] = await authSql(db, "userByEmail", (conn) =>
-        conn.execute<RowDataPacket[]>("SELECT * FROM users WHERE email = ?", [
-          email,
-        ]),
-      );
-      return rows[0] as
-        | { id: string; email: string; name: string; password_hash: string }
-        | undefined;
+      return authSql(db, "userByEmail", async (conn) => {
+        const [row] = await connectionDatabase(conn)
+          .select({
+            id: users.id,
+            email: users.email,
+            name: users.name,
+            password_hash: users.passwordHash,
+          })
+          .from(users)
+          .where(eq(users.email, email))
+          .limit(1);
+        return row;
+      });
     },
     async createUser(id: string, email: string, name: string, hash: string) {
-      await db.execute(
-        "INSERT INTO users (id, email, name, password_hash) VALUES (?, ?, ?, ?)",
-        [id, email, name, hash],
-      );
+      await query.insert(users).values({ id, email, name, passwordHash: hash });
     },
     async createSession(hash: string, userId: string, expires: Date) {
       await authSql(db, "createSession", (conn) =>
-        conn.execute(
-          "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-          [hash, userId, expires],
-        ),
+        connectionDatabase(conn).insert(sessions).values({
+          tokenHash: hash,
+          userId,
+          expiresAt: expires,
+        }),
       );
     },
     async session(hash: string) {
-      const [rows] = await retryDatabaseRead(() =>
-        db.execute<RowDataPacket[]>(
-          `SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP()`,
-          [hash],
-        ),
+      const rows = await retryDatabaseRead(() =>
+        query
+          .select({ id: users.id, email: users.email, name: users.name })
+          .from(sessions)
+          .innerJoin(users, eq(users.id, sessions.userId))
+          .where(
+            and(
+              eq(sessions.tokenHash, hash),
+              gt(sessions.expiresAt, new Date()),
+            ),
+          )
+          .limit(1),
       );
-      return rows[0] as { id: string; email: string; name: string } | undefined;
+      return rows[0];
     },
     async deleteSession(hash: string) {
-      await db.execute("DELETE FROM sessions WHERE token_hash = ?", [hash]);
+      await query.delete(sessions).where(eq(sessions.tokenHash, hash));
     },
     async projects(userId: string) {
-      const [rows] = await retryDatabaseRead(() =>
-        db.execute<RowDataPacket[]>(
-          "SELECT data FROM projects WHERE user_id = ? ORDER BY created_at, id",
-          [userId],
-        ),
+      const rows = await retryDatabaseRead(() =>
+        query
+          .select({ data: projects.data })
+          .from(projects)
+          .where(eq(projects.userId, userId))
+          .orderBy(asc(projects.createdAt), asc(projects.id)),
       );
       return rows.map((row) =>
         typeof row.data === "string" ? JSON.parse(row.data) : row.data,
       );
     },
     async project(userId: string, id: string) {
-      const [rows] = await retryDatabaseRead(() =>
-        db.execute<RowDataPacket[]>(
-          "SELECT data FROM projects WHERE id = ? AND user_id = ?",
-          [id, userId],
-        ),
+      const rows = await retryDatabaseRead(() =>
+        query
+          .select({ data: projects.data })
+          .from(projects)
+          .where(and(eq(projects.id, id), eq(projects.userId, userId)))
+          .limit(1),
       );
       const data = rows[0]?.data;
       return typeof data === "string" ? JSON.parse(data) : data;
     },
     async createProject(userId: string, data: { id: string }) {
-      await db.execute(
-        "INSERT INTO projects (id, user_id, data) VALUES (?, ?, ?)",
-        [data.id, userId, JSON.stringify(data)],
-      );
+      await query.insert(projects).values({ id: data.id, userId, data });
     },
     async updateProject(userId: string, id: string, data: unknown) {
-      await db.execute(
-        "UPDATE projects SET data = ? WHERE id = ? AND user_id = ?",
-        [JSON.stringify(data), id, userId],
-      );
+      await query
+        .update(projects)
+        .set({ data: data as { id: string; [key: string]: unknown } })
+        .where(and(eq(projects.id, id), eq(projects.userId, userId)));
     },
     async deleteProject(userId: string, id: string) {
-      await db.execute("DELETE FROM projects WHERE id = ? AND user_id = ?", [
-        id,
-        userId,
-      ]);
+      await query
+        .delete(projects)
+        .where(and(eq(projects.id, id), eq(projects.userId, userId)));
     },
     async modelConfigs(userId: string) {
-      const [rows] = await retryDatabaseRead(() =>
-        db.execute<RowDataPacket[]>(
-          "SELECT id, provider, model, base_url FROM model_configs WHERE user_id = ? ORDER BY created_at, id",
-          [userId],
-        ),
+      const rows = await retryDatabaseRead(() =>
+        query
+          .select({
+            id: modelConfigs.id,
+            provider: modelConfigs.provider,
+            model: modelConfigs.model,
+            baseUrl: modelConfigs.baseUrl,
+          })
+          .from(modelConfigs)
+          .where(eq(modelConfigs.userId, userId))
+          .orderBy(asc(modelConfigs.createdAt), asc(modelConfigs.id)),
       );
-      return rows.map((row) => ({
-        id: String(row.id),
-        provider: String(row.provider),
-        model: String(row.model),
-        baseUrl: String(row.base_url),
-      }));
+      return rows;
     },
     async saveModelConfig(
       userId: string,
@@ -164,44 +172,44 @@ export function workspaceRepository(db: Database) {
         apiKey: string;
       },
     ) {
-      await db.execute(
-        "INSERT INTO model_configs (id, user_id, provider, model, base_url, api_key) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE provider = ?, model = ?, base_url = ?, api_key = ?",
-        [
-          config.id,
+      await query
+        .insert(modelConfigs)
+        .values({
+          id: config.id,
           userId,
-          config.provider,
-          config.model,
-          config.baseUrl,
-          config.apiKey,
-          config.provider,
-          config.model,
-          config.baseUrl,
-          config.apiKey,
-        ],
-      );
+          provider: config.provider,
+          model: config.model,
+          baseUrl: config.baseUrl,
+          apiKey: config.apiKey,
+        })
+        .onDuplicateKeyUpdate({
+          set: {
+            provider: config.provider,
+            model: config.model,
+            baseUrl: config.baseUrl,
+            apiKey: config.apiKey,
+          },
+        });
     },
     async deleteModelConfig(userId: string, id: string) {
-      await db.execute(
-        "DELETE FROM model_configs WHERE id = ? AND user_id = ?",
-        [id, userId],
-      );
+      await query
+        .delete(modelConfigs)
+        .where(and(eq(modelConfigs.id, id), eq(modelConfigs.userId, userId)));
     },
     async modelConfig(userId: string, id: string) {
-      const [rows] = await retryDatabaseRead(() =>
-        db.execute<RowDataPacket[]>(
-          "SELECT provider, model, base_url, api_key FROM model_configs WHERE id = ? AND user_id = ?",
-          [id, userId],
-        ),
+      const rows = await retryDatabaseRead(() =>
+        query
+          .select({
+            provider: modelConfigs.provider,
+            model: modelConfigs.model,
+            baseUrl: modelConfigs.baseUrl,
+            apiKey: modelConfigs.apiKey,
+          })
+          .from(modelConfigs)
+          .where(and(eq(modelConfigs.id, id), eq(modelConfigs.userId, userId)))
+          .limit(1),
       );
-      const row = rows[0];
-      return row
-        ? {
-            provider: String(row.provider),
-            model: String(row.model),
-            baseUrl: String(row.base_url),
-            apiKey: String(row.api_key),
-          }
-        : undefined;
+      return rows[0];
     },
   };
 }

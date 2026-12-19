@@ -33,9 +33,7 @@ test("login timings release both connections and omit inputs", async (t) => {
   const db = {
     getConnection: async () => ({
       release,
-      execute: async () => [
-        [{ ...input, password_hash, id: "1", name: "Test" }],
-      ],
+      query: async () => [[["1", input.email, "Test", password_hash]], []],
     }),
   } as unknown as ReturnType<typeof createDatabase>;
   const env = process.env.NODE_ENV;
@@ -125,7 +123,10 @@ test("pool bounds connection setup and enables idle cleanup", async () => {
     assert.equal(config.maxIdle, 4);
     assert.equal(config.connectionLimit, 10);
     assert.equal(config.idleTimeout, 600_000);
-    assert.equal(Reflect.get(config, "connectionConfig").connectTimeout, 5_000);
+    assert.equal(
+      Reflect.get(config, "connectionConfig").connectTimeout,
+      15_000,
+    );
   } finally {
     await db.end();
   }

@@ -1,5 +1,12 @@
 import mysql from "mysql2/promise";
 
+export function databaseErrorCode(error: unknown): string | undefined {
+  const current = error as { code?: string; cause?: unknown } | undefined;
+  return (
+    current?.code ?? (current?.cause as { code?: string } | undefined)?.code
+  );
+}
+
 const retryableErrors = new Set([
   "PROTOCOL_CONNECTION_LOST",
   "ECONNRESET",
@@ -12,10 +19,7 @@ export async function retryDatabaseRead<T>(run: () => Promise<T>): Promise<T> {
     try {
       return await run();
     } catch (error) {
-      if (
-        attempt > 0 ||
-        !retryableErrors.has((error as { code?: string })?.code ?? "")
-      )
+      if (attempt > 0 || !retryableErrors.has(databaseErrorCode(error) ?? ""))
         throw error;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }

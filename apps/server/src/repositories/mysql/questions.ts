@@ -1,5 +1,12 @@
-import type { RowDataPacket } from "mysql2";
-import { retryDatabaseRead, type Database } from "../../libs/database";
+import { and, asc, eq } from "drizzle-orm";
+import {
+  databaseErrorCode,
+  retryDatabaseRead,
+  type Database,
+} from "../../libs/database";
+import { database } from "./client";
+import { questions } from "./schema";
+import type { Snapshot } from "../../types/practice";
 
 export async function migrateQuestions(db: Database) {
   await db.execute(`CREATE TABLE IF NOT EXISTS questions (
@@ -8,27 +15,32 @@ export async function migrateQuestions(db: Database) {
     UNIQUE KEY exact_question (bank_id, fingerprint), INDEX (user_id)
   )`);
 }
-const decode = (row: RowDataPacket) =>
-  typeof row.data === "string" ? JSON.parse(row.data) : row.data;
+
 export function questionRepository(db: Database) {
+  const query = database(db);
   return {
     async list(userId: string) {
-      const [rows] = await retryDatabaseRead(() =>
-        db.execute<RowDataPacket[]>(
-          "SELECT data FROM questions WHERE user_id = ? ORDER BY id",
-          [userId],
-        ),
+      const rows = await retryDatabaseRead(() =>
+        query
+          .select({ data: questions.data })
+          .from(questions)
+          .where(eq(questions.userId, userId))
+          .orderBy(asc(questions.id)),
       );
-      return rows.map(decode);
+      return rows.map((row) =>
+        typeof row.data === "string" ? JSON.parse(row.data) : row.data,
+      );
     },
     async get(userId: string, id: string) {
-      const [rows] = await retryDatabaseRead(() =>
-        db.execute<RowDataPacket[]>(
-          "SELECT data FROM questions WHERE user_id = ? AND id = ?",
-          [userId, id],
-        ),
+      const rows = await retryDatabaseRead(() =>
+        query
+          .select({ data: questions.data })
+          .from(questions)
+          .where(and(eq(questions.userId, userId), eq(questions.id, id)))
+          .limit(1),
       );
-      return rows[0] ? decode(rows[0]) : undefined;
+      const data = rows[0]?.data;
+      return typeof data === "string" ? JSON.parse(data) : data;
     },
     async insert(
       userId: string,
@@ -38,13 +50,16 @@ export function questionRepository(db: Database) {
       data: unknown,
     ) {
       try {
-        await db.execute(
-          "INSERT INTO questions (id, user_id, bank_id, fingerprint, data) VALUES (?, ?, ?, ?, ?)",
-          [id, userId, bankId, fingerprint, JSON.stringify(data)],
-        );
+        await query.insert(questions).values({
+          id,
+          userId,
+          bankId,
+          fingerprint,
+          data: data as Snapshot,
+        });
         return true;
       } catch (error) {
-        if ((error as { code?: string }).code === "ER_DUP_ENTRY") return false;
+        if (databaseErrorCode(error) === "ER_DUP_ENTRY") return false;
         throw error;
       }
     },
@@ -54,22 +69,20 @@ export function questionRepository(db: Database) {
       fingerprint: string,
       data: unknown,
     ) {
-      await db.execute(
-        "UPDATE questions SET fingerprint = ?, data = ? WHERE id = ? AND user_id = ?",
-        [fingerprint, JSON.stringify(data), id, userId],
-      );
+      await query
+        .update(questions)
+        .set({ fingerprint, data: data as Snapshot })
+        .where(and(eq(questions.id, id), eq(questions.userId, userId)));
     },
     async remove(userId: string, id: string) {
-      await db.execute("DELETE FROM questions WHERE id = ? AND user_id = ?", [
-        id,
-        userId,
-      ]);
+      await query
+        .delete(questions)
+        .where(and(eq(questions.id, id), eq(questions.userId, userId)));
     },
     async removeBank(userId: string, bankId: string) {
-      await db.execute(
-        "DELETE FROM questions WHERE bank_id = ? AND user_id = ?",
-        [bankId, userId],
-      );
+      await query
+        .delete(questions)
+        .where(and(eq(questions.bankId, bankId), eq(questions.userId, userId)));
     },
   };
 }

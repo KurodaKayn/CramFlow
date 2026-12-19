@@ -119,7 +119,12 @@ export function createApi(
   api.post("/ai/convert", async (c) => {
     const input = await c.req.json();
     return c.json(
-      await ai.convert(c.get("user").id, input?.configId, input?.text),
+      await ai.convert(
+        c.get("user").id,
+        input?.configId,
+        input?.text,
+        input?.image,
+      ),
     );
   });
   api.patch("/preferences", async (c) => {

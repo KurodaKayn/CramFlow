@@ -188,7 +188,11 @@ export const banksZh = {
       aiConvert: "AI 转换并预览",
       formatAria: "导入格式",
       extracting: "提取中…",
-      fileHint: "JSON、CSV 或截图识别",
+      fileHint: "JSON、CSV 或截图（PNG、JPEG、WebP）",
+      imageNotice:
+        "点击「AI 转换并预览」会将截图发送给所选模型。请选择支持图片的模型，入库前请核对答案。",
+      imageAlt: "待识别截图",
+      removeImage: "移除截图",
       noText: "没有可提取的文字，请使用截图识别",
       fieldsHint:
         "字段：type、stem、options、answer、explanation、tags、difficulty。CSV 中数组字段使用 JSON 数组或竖线 | 分隔；判断题答案为 T 或 F，选择题答案为 A、B 等字母，填空答案按空排列，简答为一个完整参考答案。",

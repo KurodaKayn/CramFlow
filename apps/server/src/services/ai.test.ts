@@ -57,6 +57,24 @@ test("AI 配置不回显密钥并将模型 JSON 解析为题目", async () => {
   try {
     const result = await service.convert("user-1", "config-1", "请生成一道题");
     assert.equal(result.questions[0].stem, "1+1=2？");
+    const respond = globalThis.fetch;
+    const image = { type: "image/png", data: "iVBORw0KGgo=" };
+    let payload;
+    globalThis.fetch = async (url, init) => {
+      payload = JSON.parse(String(init?.body)).messages[1].content[1];
+      return respond(url, init);
+    };
+    await service.convert("user-1", "config-1", "", image);
+    assert.deepEqual(payload, {
+      type: "image_url",
+      image_url: { url: `data:image/png;base64,${image.data}` },
+    });
+    await assert.rejects(
+      service.convert("user-1", "config-1", "", {
+        ...image,
+        type: "image/svg+xml",
+      }),
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

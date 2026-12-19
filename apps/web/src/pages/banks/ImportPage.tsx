@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
-import { extract } from "@/lib/extract";
+import { screenshotSchema, type Screenshot } from "@cramflow/shared";
 import { translateError } from "@/lib/i18n";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -68,8 +68,9 @@ export function ImportPage() {
     };
     void load();
   }, []);
+  const [image, setImage] = useState<Screenshot>();
   const convertWithAi = async () => {
-    if (!aiConfigId || !text.trim() || aiBusy) return;
+    if (!aiConfigId || (!image && !text.trim()) || aiBusy) return;
     setAiBusy(true);
     const requestVersion = ++previewVersion.current;
     setError("");
@@ -77,6 +78,7 @@ export function ImportPage() {
       const converted = await convert(
         configs.find((c) => c.id === aiConfigId)!,
         text,
+        image,
       );
       const convertedText = JSON.stringify(converted.questions, null, 2);
       const preview = previewQuestions(
@@ -85,6 +87,7 @@ export function ImportPage() {
         existing.filter((q) => q.bankId === bankId),
       );
       if (requestVersion !== previewVersion.current) return;
+      setImage(undefined);
       setText(convertedText);
       setFormat("json");
       setRows(preview);
@@ -226,6 +229,7 @@ export function ImportPage() {
                 { value: "json", label: "JSON" },
                 { value: "csv", label: "CSV" },
               ])}
+              disabled={!!image || aiBusy}
               value={format}
               onValueChange={(v) => {
                 previewVersion.current++;
@@ -249,20 +253,45 @@ export function ImportPage() {
                 type="file"
                 className="sr-only"
                 disabled={extracting || aiBusy}
-                accept=".json,.csv,image/*"
+                accept=".json,.csv,image/png,image/jpeg,image/webp"
                 onChange={async (e) => {
                   previewVersion.current++;
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  e.target.value = "";
+                  setImage(undefined);
+                  setRows([]);
                   if (file.size > 5_000_000) {
                     setError(t("import.too_large"));
                     return;
                   }
                   try {
                     setExtracting(true);
-                    e.target.value = "";
                     const version = previewVersion.current;
-                    const extracted = await extract(file);
+                    if (file.type.startsWith("image/")) {
+                      const data = await new Promise<string>(
+                        (resolve, reject) => {
+                          const reader = new FileReader();
+                          reader.onload = () =>
+                            resolve(String(reader.result).split(",")[1]);
+                          reader.onerror = () => reject(reader.error);
+                          reader.readAsDataURL(file);
+                        },
+                      );
+                      if (version !== previewVersion.current) return;
+                      const parsed = screenshotSchema.safeParse({
+                        type: file.type,
+                        data,
+                      });
+                      if (!parsed.success)
+                        throw new Error(t("banks.import.fileHint"));
+                      setImage(parsed.data);
+                      setError("");
+                      return;
+                    }
+                    if (!/\.(json|csv)$/i.test(file.name))
+                      throw new Error(t("banks.import.fileHint"));
+                    const extracted = await file.text();
                     if (version !== previewVersion.current) return;
                     if (!extracted.trim())
                       throw new Error(t("banks.import.noText"));
@@ -281,22 +310,45 @@ export function ImportPage() {
           <p className="text-xs leading-6 text-muted-foreground">
             {t("banks.import.fieldsHint")}
           </p>
-          <Textarea
-            aria-label={t("banks.import.contentAria")}
-            value={text}
-            onChange={(e) => {
-              previewVersion.current++;
-              setText(e.target.value);
-            }}
-            placeholder={example}
-            className="min-h-80 bg-background p-4 font-mono text-xs leading-6"
-          />
-          <div className="flex justify-end">
-            <Button onClick={parse}>
-              {t("banks.import.validate")}
-              <ArrowRight />
-            </Button>
-          </div>
+          {image ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                {t("banks.import.imageNotice")}
+                <Button
+                  variant="outline"
+                  disabled={aiBusy}
+                  onClick={() => setImage(undefined)}
+                >
+                  {t("banks.import.removeImage")}
+                </Button>
+              </div>
+              <img
+                className="max-h-80 max-w-full object-contain"
+                alt={t("banks.import.imageAlt")}
+                src={`data:${image.type};base64,${image.data}`}
+              />
+            </div>
+          ) : (
+            <>
+              <Textarea
+                aria-label={t("banks.import.contentAria")}
+                value={text}
+                onChange={(e) => {
+                  previewVersion.current++;
+                  setRows([]);
+                  setText(e.target.value);
+                }}
+                placeholder={example}
+                className="min-h-80 bg-background p-4 font-mono text-xs leading-6"
+              />
+              <div className="flex justify-end">
+                <Button onClick={parse}>
+                  {t("banks.import.validate")}
+                  <ArrowRight />
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       )}
       {!result && rows.length > 0 && (

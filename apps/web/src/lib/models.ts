@@ -1,6 +1,8 @@
 import {
   complete,
   conversionPrompt,
+  screenshotPrompt,
+  type Screenshot,
   messagesSchema,
   type Messages,
   questionSchema,
@@ -84,17 +86,21 @@ export async function chat(m: Model, input: Messages) {
         })
       ).content;
 }
-export async function convert(m: Model, text: string) {
+export async function convert(m: Model, text: string, image?: Screenshot) {
   if (m.storage === "remote")
     return api<{ questions: unknown[] }>("/ai/convert", "POST", {
       configId: m.id,
-      text,
+      text: image ? undefined : text,
+      image,
     });
   const response = await complete(
     { ...m, apiKey: m.key },
-    messagesSchema.parse([{ role: "user", content: text }]),
+    messagesSchema.parse([
+      { role: "user", content: image ? screenshotPrompt : text },
+    ]),
     conversionPrompt,
     true,
+    image,
   );
   return {
     questions: questionSchema

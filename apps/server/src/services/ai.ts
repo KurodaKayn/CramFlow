@@ -9,6 +9,9 @@ import {
   questionSchema,
   complete,
   conversionPrompt,
+  screenshotSchema,
+  screenshotPrompt,
+  type Screenshot,
   messagesSchema,
 } from "@cramflow/shared";
 import { z } from "zod";
@@ -122,6 +125,7 @@ export function aiService(repo: WorkspaceRepository) {
       configId: string,
       input: unknown,
       system?: string,
+      image?: Screenshot,
     ) {
       const parsed = chatInputSchema.safeParse({ configId, messages: input });
       if (!parsed.success) throw new InputError("error.ai_messages_invalid");
@@ -133,18 +137,29 @@ export function aiService(repo: WorkspaceRepository) {
             { ...config, apiKey: decrypt(config.apiKey) },
             parsed.data.messages,
             system,
+            false,
+            image,
           ),
         };
       } catch {
         throw new InputError("error.ai_call_failed", 502);
       }
     },
-    async convert(userId: string, configId: string, text: string) {
+    async convert(
+      userId: string,
+      configId: string,
+      text: string,
+      image?: unknown,
+    ) {
+      const parsedImage = screenshotSchema.optional().safeParse(image);
+      if (!parsedImage.success)
+        throw new InputError("error.ai_messages_invalid");
       const { content } = await this.chat(
         userId,
         configId,
-        [{ role: "user", content: text }],
+        [{ role: "user", content: parsedImage.data ? screenshotPrompt : text }],
         conversionPrompt,
+        parsedImage.data,
       );
       let parsed: unknown;
       try {

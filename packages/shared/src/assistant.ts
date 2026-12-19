@@ -60,7 +60,7 @@ export async function answerQuestion(
           .createOpenAI(settings)
           .chat(config.model);
   let bank: ReturnType<typeof load> | undefined;
-  const sources = new Set<string>();
+  const sources = new Map<string, string>();
   const result = await generateText({
     model,
     messages,
@@ -80,13 +80,14 @@ export async function answerQuestion(
         execute: async ({ keywords }) => {
           bank ??= load();
           return searchQuestions(await bank, keywords).map((q) => {
-            sources.add(q.stem);
-            return { ...q, number: [...sources].indexOf(q.stem) + 1 };
+            const key = JSON.stringify(q);
+            sources.set(key, q.stem);
+            return { ...q, number: [...sources.keys()].indexOf(key) + 1 };
           });
         },
       }),
     },
   });
   if (!result.text.trim()) throw new Error("error.ai_call_failed");
-  return { content: result.text, sources: [...sources] };
+  return { content: result.text, sources: [...sources.values()] };
 }

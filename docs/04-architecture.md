@@ -7,7 +7,7 @@
    - 后端作为独立 HTTP API 服务，负责题库与作答记录持久化、FSRS 调度状态同步以及 AI 流式代理转发。
 2. **比赛 Web 优先，保留向 Tauri 迁移的路径**：
    - 比赛阶段以独立 Web 前端配合独立后端服务部署，评审无需安装即可直接访问。
-   - 前端所有数据读写与 AI 调用统一通过 Service / Adapter 抽象层发出，不把 `fetch` 或 `invoke` 散落在 UI 组件里，后续接入 Tauri 桌面端（Rust / SQLite）时只需替换适配器实现。
+   - 应用 API 和工作区缓存通过适配器访问。Tauri 可复用界面与查询逻辑；要脱离云端运行，还需实现本地服务与 SQLite 仓储。
 
 ---
 
@@ -15,7 +15,7 @@
 
 ### 2.1 前端（`apps/web`）
 - **构建与框架**：Vite + React 19 + TypeScript（支持纯静态构建，可直接用于 Web 部署或作为 Tauri 的 `frontendDist`）
-- **UI 与样式**：Tailwind CSS + **Base UI (`@base-ui/react`) + shadcn/ui**
+- **UI 与样式**：Tailwind CSS + Base UI + shadcn/ui；i18next 和 react-i18next 提供中英文界面，控件和视觉约定见 [03 §3](./03-product-capabilities.md#3-界面约定)。
 - **状态管理**：Zustand（UI、练习会话与临时编辑状态）+ TanStack Query（远程同步、请求去重与后台重验）
 - **数据可视化**：Recharts（趋势与遗忘衰减曲线、分布图）+ 定制 SVG（考场预期得分仪表盘）
 - **本地存储**：`IndexedDB`（`Dexie` 封装，作为本地主数据源与待同步队列）+ `localStorage`（主题、字号、动效等轻量偏好）
@@ -23,11 +23,11 @@
 ### 2.2 后端（`apps/server`）
 - **运行时与语言**：**Node.js 20 + TypeScript**（匹配 TRAE「一键部署」单端口单进程契约，生产环境同时托管前端 `dist/` 与 `/api/*`）
 - **Web 框架**：**Hono**（配合 `@hono/node-server` 运行与托管静态资源，原生支持 SSE 流式响应）
-- **数据库中间件与驱动**：**Drizzle ORM + `mysql2`**（通过 `Repository` 接口封装在数据源层内部，当前对接 TiDB Cloud MySQL，后续切 PostgreSQL / SQLite 时仅替换 Schema 与驱动实现）
-- **AI 与 OCR 能力**：后端集成 **Vercel AI SDK**（`ai` + `@ai-sdk/openai` / `@ai-sdk/openai-compatible` / `@ai-sdk/anthropic`），统一支持 **OpenAI** 与 **Anthropic** 规范的主流模型，提供流式题目转换、解析、变式题生成、多轮 AI 问答与自定义 Prompt 预设，以及基于 VLM 的截图 OCR 识图接口（后续可按需扩展独立 OCR API）
+- **数据库中间件与驱动**：**Drizzle ORM + `mysql2`**（通过 `Repository` 接口封装在数据源层内部，当前对接 TiDB Cloud MySQL，改用 SQLite 时需替换仓储实现、迁移脚本与事务策略）
+- **AI**：通过 OpenAI 兼容接口调用模型。对话使用 Vercel AI SDK 流式生成，支持只读题库检索。文本转换与截图识别返回完整 JSON。
 
 ### 2.3 共享包（`packages/shared`）
-- 纯 TypeScript 包，由 pnpm workspace 与 `apps/*` 一起管理，前后端共同依赖：数据契约 Schema、判题、`FSRS` 调度与预测、文本相似度、结构化文件解析（JSON / CSV）。边界与依赖规则见第 6 节。
+- 纯 TypeScript 包，由 pnpm workspace 与 `apps/*` 一起管理，前后端共同依赖：数据契约 Schema、`FSRS` 调度与目标日期预测、文本相似度、结构化文件解析（JSON / CSV）。边界与依赖规则见第 6 节。
 
 ---
 
@@ -37,31 +37,19 @@
 
 ### 3.1 抽象契约（RuntimeAdapter）
 
-前端所有数据读写与 AI 调用统一通过 `RuntimeAdapter` 接口发出，UI 组件不直接 `fetch` 或 `invoke`：
+`RuntimeAdapter` 在一个装配点组合三项能力：`request` 处理 JSON，`stream` 返回增量字节流，`local` 读写工作区快照与待同步队列。Web 使用 `WebHttpAdapter` 对接同源 `/api`，使用 Dexie 实现 `LocalStoreAdapter`。HTTP 错误保留状态码供同步队列区分拒绝和暂时失败。浏览器直连模型、设备密钥和轻量偏好不走应用 API。
 
-![RuntimeAdapter + 本地优先缓存层架构](./assets/runtime-adapter.svg)
+| 迁移 App 可保留 | 当前 Web 方案的取舍 |
+| --- | --- |
+| 组件、i18n、Zustand、Query 的缓存键与失效规则 | 路径和方法仍按 HTTP 定义；Tauri IPC 需要映射命令、错误与流事件 |
+| 快照、队列合并、按用户隔离、并发写保护 | IndexedDB 适合浏览器；切 SQLite 要重写本地读写及迁移，纯本地模式可省去云同步 |
+| 题目校验、记忆计算、选题规则及测试用例 | 选题与判题目前在服务端；离线 App 需移植或共享这些逻辑。云端连接池仅服务远程数据库 |
 
-五层自顶向下：
-
-| 层 | 组件 | 职责 |
-| --- | --- | --- |
-| 界面层 | UI Components / Pages | 渲染与交互 |
-| 内存态 | Zustand | 刷题会话、选中选项、弹窗/筛选等瞬时状态 |
-| 远程同步 | TanStack Query | 请求去重、后台重验、按 Key 精细失效 |
-| 本地持久化 | Dexie (IndexedDB) | 本地主库 + mutation_queue |
-| 抽象边界 | RuntimeAdapter → 三种适配器 | 统一契约，实现可替换 |
-
-三种适配器：
-
-- **WebHttpAdapter**：当前比赛交付形态，对接独立后端 HTTP API + MySQL。
-- **LocalStoreAdapter**：Dexie IndexedDB + localStorage，承载本地题库、mutation_queue、Key 配置。
-- **TauriIpcAdapter**（预留）：后续桌面端迁移形态，`invoke()` + 本地 SQLite。
-
-迁移 Tauri 时只需新增适配器实现，上层页面和组件零改动。
+`TauriIpcAdapter` 尚未实现。保留云端的 App 可先沿用现有服务，不必为了换界面同步更换数据库。
 
 ### 3.2 本地优先缓存（Dexie + TanStack Query）
 
-不引入 Redis。前端以 Dexie 作为本地主数据源，TanStack Query 负责远程同步，Zustand 负责内存态。读写链路如下：
+Dexie 保存最近一次工作区快照和待同步改动，Zustand 管理内存状态，TanStack Query 管理计划和练习等请求。云端仍是已提交作答的权威来源。
 
 ![本地优先读写链路](./assets/local-first-flow.svg)
 
@@ -69,19 +57,25 @@
 
 1. 启动时先读 Dexie 快照写入 Zustand，页面立即渲染。
 2. 首屏只加载 projects、今日计划、最近 activity 和 preferences；questions 按页面按需加载（今日练习、题目管理、AI 助手），Dashboard 不全量拉取。
-3. TanStack Query 在后台静默拉取服务端最新数据（stale-while-revalidate），写回 Dexie 并更新 Zustand。刷新按实体合并：有未同步改动的 bank/question 保留本地值，其余实体直接采用服务端结果；activity 不入队列，始终跟随服务端。
+3. 工作区通过 `/api/workspace` 后台重验，按需另取题目，写回 Dexie 并更新 Zustand。刷新按实体合并：有未同步改动的 bank/question 保留本地值，其余实体直接采用服务端结果；activity 不入队列，始终跟随服务端。
 4. 写入快照前在同一事务里比对队列签名，取数期间若又产生了编辑，整轮刷新作废，交给下一轮，避免旧数据覆盖刚做的修改。
 
-**计划计算归属**：`POST /plan` 接收 `{ days, minutes, moves, offset }`，服务端用全量题目与作答记录按 FSRS 收益和目标分权重排出每日队列，并支持多日模拟；日界线按客户端时区偏移（`offset` 分钟）切分，未传时退回 UTC，避免东八区凌晨把“今天”算成前一天。前端 `usePlan` 只带本地偏好（每日时长、手动排期）缓存结果，题目内容与计划解耦。
+**缓存策略**：TanStack Query 按用户隔离查询。计划和活动的新鲜期为 1 分钟，项目 5 分钟、题目 10 分钟、偏好 30 分钟。新鲜期不是轮询周期。计划在跨日和窗口重新聚焦时重取，提交练习或调整目标后主动失效。练习会话挂载期间不因过期自动重取，离开后立即回收。首屏 `/api/workspace` 聚合项目、活动与偏好，减少网络往返；它与独立 Query 的新鲜期不是同一套读取路径。
 
-**写链路（先本地提交，后台异步同步）**：
+**计划计算**：`POST /api/plan` 仅传客户端时差 `offset`（分钟，默认 UTC），返回当天项目和题目 ID。服务端按项目和本轮 `planId` 回放作答历史，用 `ts-fsrs` 重建每题 `Card`，以 `FSRS` 计算考试日不再复习时的保留率与预估分：全库等权平均保留率乘 100，未练题贡献为零；全无记录返回 `null`。
 
-1. 用户操作（答题、修改题目、调整计划）→ 立即更新 Zustand + Dexie → 追加 mutation_queue → 界面完成反馈。
-2. 增删改后只局部更新对应实体，并按 Query Key 失效（`["questions", owner]`、`["plan", ...]`），不再全量 reload。
+1. 首轮覆盖全库。首次答对隔 10 天，持续答对可等到考前；答错次日必练，改对后按 2、4、8 天安排。考前两天全刷，前一天补漏和错题。
+2. 先保留必练题，再按目标分缺口选取已到期的高收益题。ΔR 是假设现在答对一次与不再练习两种情况下考试日保留率的差值。没有历史的题不猜收益，排序值为零。
+3. 在每个项目内将所有入选题按 ΔR 降序重排，再分批练习（每批最多 500 题）。模拟结果不写入作答记录。用户看到项目、进度与预估分，不展示算法指标。
+
+**写链路（按操作区分确认方式）**：
+
+1. 部分项目、题目和偏好编辑先更新 Zustand 与 Dexie，再加入待同步队列。计划目标单独走乐观更新、串行提交与失败回滚。答题与批量导入等待服务端确认。
+2. 计划变动后主动失效对应查询。批量导入完成后刷新工作区与题目，避免旧快照漏掉新题。
 3. 同步 worker 异步消费 mutation_queue：成功则删除队列项；暂时性失败保持顺序等待重试；4xx 拒绝跳过该条但保留在队列；重试耗尽的条目同样保留，侧栏显示待同步条数。
 4. 同一实体的连续修改在队列内合并（多次 update 合并为一次补丁，update 后紧跟 delete 则只保留 delete）；发送期间又有新编辑时，仅在队列行未变化时才删除，避免丢掉新 payload。
 
-**必须等服务端确认的操作**不走乐观提交：登录注册、权限校验、AI 流式请求、OCR 识图、唯一性校验。这些直接等待服务端返回。
+**AI 不进写入队列**：对话边生成边展示，转换与截图识别等完整结果返回后再校验、预览。
 
 ---
 
@@ -92,12 +86,12 @@
 | 实体 | 职责 | 关键字段说明 |
 | --- | --- | --- |
 | `User` | 账号 | `id`、`username`、`passwordHash`、`createdAt`（简单账密注册，无需邮箱） |
-| `ApiKeyConfig` | 模型 Key 配置 | `id`、`name`、`provider`（`openai` / `openai-compatible` / `anthropic`）、`baseUrl`、`model`、`apiKey`、`storageScope`（`remote` / `local`）；`remote` 由服务端加密落库，`local` 只存浏览器 `IndexedDB` |
+| `ApiKeyConfig` | 模型 Key 配置 | `id`、`name`、`provider`（`openai-compatible`）、`baseUrl`、`model`、`apiKey`、`storageScope`（`remote` / `local`）；`remote` 由服务端加密落库，`local` 只存浏览器 `IndexedDB` |
 | `QuestionBank` | 题库（对应一个独立复习项目） | `id`、`userId`、`name`、`description`、`studyPlan`（可选）、`createdAt`、`updatedAt` |
 | `Question` | 题目 | `id`、`bankId`、`type`（单选/多选/判断/简答/填空）、`content`、`options`（JSON 数组）、`answer`、`explanation`、`tags` |
 | `QuestionRecord` | 作答记录 | `id`、`bankId`、`questionId`、`userAnswer`、`isCorrect`、`rating`（`FSRS` 评分 1–4）、`responseMs`、`answeredAt` |
-| `MemoryState` | `FSRS` 记忆状态 | `bankId`、`questionId`、`due`、`stability`、`difficulty`、`state`、`reps`、`lapses`、`lastReviewedAt` 等，与 `ts-fsrs` 的 `Card` 字段一一对应，整体存取 |
-| `StudyPlan` | 项目复习规划 | `bankId`、`targetAt`（目标日期时间戳）、`targetScore`、可选 `dailyMinutes` |
+| `MemoryState`（`FSRS` 记忆状态） | 计算中间值 | 从练习结果按时间重建 `ts-fsrs` 的 `Card`（稳定性 $S$、难度 $D$、提取概率 $R$），不单独落库 |
+| 项目复习规划 | 显式加入、修改和退出 | `planId` 标识本轮计划，`examDate` 与 `targetScore` 指定考试日期和目标分 |
 | `ConfusableGroup` | 近似易混题组（前端运行时计算，不落库） | `bankId`、`questionIds`、`similarity`；差异高亮在打开对照视图时现算 |
 | `AiChatSession` | AI 多轮对话与预设 | `id`、`userId`、`bankId`、`questionId`（可选）、`promptPreset`、`messages`、`updatedAt` |
 | `UserPreferences` | 本地偏好设置 | 主题、字号缩放、字体族、减少动效、错题移出连对阈值、当前选用的 Key ID |
@@ -109,12 +103,12 @@
 | 模块 | 接口示例 | 说明 |
 | --- | --- | --- |
 | 账号与 Key | `POST /api/auth/register`, `POST /api/auth/login`, `GET/POST /api/keys` | 简单账密注册登录；管理存放在远端的 API Key |
-| 题库与项目规划 | `GET /api/banks`, `POST /api/banks`, `DELETE /api/banks/:id` | 多项目（题库）隔离 CRUD、复习规划与错题连对阈值设置 |
-| 题目与导入导出 | `POST /api/banks/:id/questions/import`, `GET /api/banks/:id/export`, `POST /api/ocr` | 接收前端解析好的题目草稿，服务端再校验、查重后批量入库；JSON / CSV 导出；VLM OCR |
-| 练习与提交 | `GET /api/banks/:id/study-queue?targetAt=...`, `POST /api/practice/submit` | 按目标日期和 `FSRS` 优先级获取待刷队列；支持提前交卷与更新 `MemoryState` |
-| 复习计划 | `POST /api/plan` | 服务端用全量题目与作答历史推演每日队列（多日模拟、手动排期、每日时长）；前端首屏无需加载题目 |
-| 预测与统计 | `GET /api/banks/:id/forecast?targetAt=...`, `GET /api/banks/:id/stats` | 返回预期得分、正确率趋势、题型分布与活动时间线（预测与前端时间滑块共用 `packages/shared` 同一套函数） |
-| AI 服务 | `POST /api/ai/convert`, `POST /api/ai/explain`, `POST /api/ai/chat` (SSE) | 使用远端 Key（按 ID 读取）或本地 Key（随单次请求在请求头传入），支持流式转换、解析与多轮辅导对话 |
+| 题库与项目规划 | `GET /api/workspace`, `GET/POST /api/projects`, `PATCH/DELETE /api/projects/:id` | 聚合首屏、项目管理和计划调整 |
+| 题目与导入导出 | `POST /api/projects/:id/questions`, `GET /api/questions` | 服务端校验后批量入库；JSON / CSV 导出在浏览器内完成 |
+| 练习与提交 | `POST /api/practice`, `POST /api/practice/:id/answer`, `POST /api/practice/:id/next` | 按选题顺序建立会话、提交作答、推进进度 |
+| 复习计划 | `POST /api/plan` | 返回今日队列和各项目估分，不模拟多日作答 |
+| 预测与统计 | `GET /api/projects/:id/memory?at=...` | 按题库历史估算所选日期的分数，区别于本轮计划 |
+| AI 服务 | `POST /api/ai/convert`, `POST /api/ai/chat` | 远程模型由服务端读取配置，转换返回 JSON，对话通过 SSE 增量返回文本与引用。本地模型由浏览器直连 |
 | 健康检查 | `GET /api/health` | 用于部署探活与状态监控 |
 
 ---
@@ -162,10 +156,10 @@ PORT=3000 NODE_ENV=production node apps/server/dist/serve.js
 | 模块 | 所在位置 | 职责与边界 | 使用场景 |
 | --- | --- | --- | --- |
 | **导入流水线** | `shared`（解析、规范化）、`web`（预览编辑）、`server`（AI 转换、OCR、入库） | 每种来源只写一个 Parser，输出统一的 `QuestionDraft[]`，之后统一经过：规范化（填空占位符识别、中英文字段名映射）→ Zod 校验 → 预览与行内编辑 → 提交后服务端再校验、精确/近似查重、批量入库。结构化文件解析（仅 JSON、CSV）在前端执行，文本与截图由所选模型转换为 JSON，本地配置由浏览器直连模型，远程配置经服务端转发。 | 手动录题、文件导入（含油猴脚本导出的 JSON）、AI 转换、OCR |
-| **题目渲染与判题** | `web`（渲染组件）、`shared`（判题） | `MarkdownMathRenderer` 统一渲染题干、解析与 AI 对话；五类题型判分、题目/选项乱序及乱序后的答案下标映射为 `shared` 纯函数。 | 练习、错题重刷、每日队列、易混对照、题库预览、变式题试做 |
-| **`FSRS` 调度与目标日期预测** | `shared` | 封装 `ts-fsrs`，补上它没有的部分：作答结果到评分的映射（客观题答错 → Again、答对 → Good；简答题由用户自评四档；作答时长修正作为可调参数）、目标时刻保留率 $R(t_{\text{target}})$、预期得分、按 $\Delta R$ 排序的优先队列与多项目每日分配。前端用于时间滑块即时重算，服务端在提交作答时用同一函数更新 `MemoryState`。 | 总览看板、得分预测、时间滑块、每日待刷队列 |
+| **题目渲染与判题** | `web`（渲染）、`server`（判题） | 服务端按题型判题，简答由用户自评。普通练习可乱序，今日练习保留计划题序。 | 项目练习、错题重练、今日练习 |
+| **`FSRS` 调度与目标日期预测** | `shared` + `server` | 共享层封装 `ts-fsrs`，计算目标时刻保留率 $R(t_{\text{target}})$、预期得分与 $\Delta R$；服务端负责评分、选题、项目内排序和估分。日期滑块请求服务端重算，前端不展示算法指标。 | 总览、项目估分、今日练习 |
 | **文本相似度内核** | `shared`（算法）、`web`（易混聚类）、`server`（近似查重） | 字符 n-gram + Jaccard 相似度。相似度超过阈值且答案相同视为近似重复，答案不同视为易混题。易混分组由前端在 Web Worker 中按题库现算，不落库。 | 导入查重、易混题聚类 |
-| **AI 网关与 Key 解析** | `server` | 远端 Key 按 ID 读库并解密；本地 Key 随单次请求通过请求头传入，只在内存中使用，不落库、不写日志。统一经 Vercel AI SDK 分发到三种协议，集中处理 SSE 流式输出、结构化输出校验、超时与错误映射。用户自定义 `baseUrl` 需做 SSRF 校验：生产环境仅允许 `https`，拒绝解析到内网、回环与链路本地地址。 | AI 转换、解析、变式题、语义查重、多轮辅导、OCR |
+| **AI 对话** | `shared` + `web` + `server` | 共享生成与只读检索逻辑。浏览器直接消费本地模型文本流，远程配置由服务端按 ID 读取并解密，转发增量事件。 | 多轮答疑、题目引用 |
 | **账号与项目隔离守卫** | `server` | JWT 中间件解析 `userId`；Repository 方法签名强制要求传入 `userId`；带 `bankId` 的路由统一经过归属校验中间件，不在各路由里各自校验。 | 所有数据读写接口 |
 | **命令注册表** | `web` | 一份声明式命令列表（ID、标题、快捷键、作用域、处理函数），同时生成 `Ctrl/Cmd + K` 面板条目、快捷键绑定与按键提示文案；输入框聚焦时的快捷键屏蔽交给 `react-hotkeys-hook`。 | 刷题快捷键、全局命令面板、弹窗快捷键 |
 

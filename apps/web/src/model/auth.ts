@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api } from "@/lib/api";
-import { localDb } from "@/lib/local-db";
+import { runtime } from "@/lib/runtime";
 import { queryClient } from "@/lib/query-client";
 import { useAppStore } from "@/model/store";
 
@@ -34,7 +34,7 @@ export const useAuthStore = create<{
     const owner = useAppStore.getState().owner;
     await api("/auth/logout", "POST", {});
     // 共享设备上不能把上一账号的题目、活动与待同步队列留在本地
-    if (owner) await localDb.clear(owner);
+    if (owner) await runtime.local.clear(owner);
     useAppStore.setState({
       owner: "",
       banks: [],

@@ -1,6 +1,5 @@
-import type { localStore, PendingMutation } from "@/lib/local-db";
-
-type LocalStore = ReturnType<typeof localStore>;
+import type { PendingMutation } from "@/lib/local-db";
+import type { LocalStoreAdapter as LocalStore } from "@/lib/runtime";
 
 export type SendMutation = (mutation: PendingMutation) => Promise<void>;
 

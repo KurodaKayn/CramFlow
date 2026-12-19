@@ -3,7 +3,8 @@ import { create } from "zustand";
 import type { Bank, Question } from "@/model/mock-data";
 import { api } from "@/lib/api";
 import { applyLanguage, currentLanguage, type Language } from "@/lib/i18n";
-import { localDb, queueSignature, type PendingMutation } from "@/lib/local-db";
+import { queueSignature, type PendingMutation } from "@/lib/local-db";
+import { runtime } from "@/lib/runtime";
 import { planQuery } from "@/lib/queries";
 import { queryClient } from "@/lib/query-client";
 import { syncQueue } from "@/lib/sync";
@@ -129,13 +130,13 @@ async function refreshFromServer(
       ? await api<Question[]>("/questions")
       : undefined;
     // 活动记录从不入队，无论队列状态如何都应该更新
-    await localDb.replaceActivity(owner, activity);
+    await runtime.local.replaceActivity(owner, activity);
     if (epoch !== mutationEpoch) {
       // 取数期间用户又改了数据，这一轮的服务端结果可能已经过期
       useAppStore.setState({ activity });
       return;
     }
-    const pending = await localDb.pendingMutations(owner);
+    const pending = await runtime.local.pendingMutations(owner);
     const bankOps = new Map<string, EntityOp>();
     const questionOps = new Map<string, EntityOp>();
     let thresholdPending = false;
@@ -157,7 +158,7 @@ async function refreshFromServer(
         ? local.wrongThreshold
         : preferences.wrongThreshold,
     };
-    const written = await localDb.writeIfQueueUnchanged(
+    const written = await runtime.local.writeIfQueueUnchanged(
       owner,
       merged,
       queueSignature(pending),
@@ -179,7 +180,9 @@ async function flushPending(owner: string) {
     // 服务端已接受改动，重新拉一次派生统计（题量、掌握度、预计分等）
     void refreshFromServer(owner, false);
   }
-  useAppStore.setState({ pendingSync: await localDb.pendingCount(owner) });
+  useAppStore.setState({
+    pendingSync: await runtime.local.pendingCount(owner),
+  });
 }
 
 async function queueChange(
@@ -199,7 +202,9 @@ async function queueChange(
     createdAt: Date.now(),
     retryCount: 0,
   });
-  useAppStore.setState({ pendingSync: await localDb.pendingCount(owner) });
+  useAppStore.setState({
+    pendingSync: await runtime.local.pendingCount(owner),
+  });
   void flushPending(owner);
 }
 
@@ -219,7 +224,7 @@ export const useAppStore = create<AppState>((set) => ({
   pendingSync: 0,
   activity: [],
   loadProjects: async (owner = useAppStore.getState().owner) => {
-    const snapshot = await localDb.read(owner);
+    const snapshot = await runtime.local.read(owner);
     localStorage.removeItem(`moves:${owner}`);
     localStorage.removeItem(`minutes:${owner}`);
     set({ ...localPreferences(owner), owner });
@@ -242,14 +247,14 @@ export const useAppStore = create<AppState>((set) => ({
   loadQuestions: async () => {
     const owner = requireOwner(useAppStore.getState().owner);
     const server = await api<Question[]>("/questions");
-    const pending = await localDb.pendingMutations(owner);
+    const pending = await runtime.local.pendingMutations(owner);
     const ops = new Map<string, EntityOp>(
       pending
         .filter((mutation) => mutation.entity === "question")
         .map((mutation) => [mutation.entityId, mutation.op]),
     );
     const merged = mergeEntities(server, useAppStore.getState().questions, ops);
-    await localDb.replaceQuestions(owner, merged);
+    await runtime.local.replaceQuestions(owner, merged);
     useAppStore.setState({ questions: merged });
   },
   // 练习结算后需要等服务端把新的作答写进 activity，再做页面级刷新
@@ -265,7 +270,7 @@ export const useAppStore = create<AppState>((set) => ({
     const bank = await api<Bank>("/projects", "POST", input);
     const owner = requireOwner(useAppStore.getState().owner);
     set((state) => ({ banks: [...state.banks, bank] }));
-    await localDb.putBank(owner, bank);
+    await runtime.local.putBank(owner, bank);
   },
   updateBank: async (id, patch) => {
     const state = useAppStore.getState();
@@ -296,7 +301,7 @@ export const useAppStore = create<AppState>((set) => ({
         ),
       });
       mutationEpoch++;
-      void localDb.putBank(owner, {
+      void runtime.local.putBank(owner, {
         ...old,
         ...goal,
         planId:
@@ -337,7 +342,7 @@ export const useAppStore = create<AppState>((set) => ({
             set({
               banks: latestState.banks.map((b) => (b.id === id ? old : b)),
             });
-            await localDb.putBank(owner, old);
+            await runtime.local.putBank(owner, old);
           }
           throw error;
         }
@@ -352,7 +357,7 @@ export const useAppStore = create<AppState>((set) => ({
           targetScore: saved.targetScore,
         };
         set({ banks: latest.banks.map((b) => (b.id === id ? next : b)) });
-        await localDb.putBank(owner, next);
+        await runtime.local.putBank(owner, next);
       };
       request = Promise.resolve().then(write);
       planWrites.set(key, request);
@@ -375,7 +380,7 @@ export const useAppStore = create<AppState>((set) => ({
     }
     const next = { ...old, ...patch };
     set({ banks: state.banks.map((bank) => (bank.id === id ? next : bank)) });
-    await localDb.putBank(owner, next);
+    await runtime.local.putBank(owner, next);
     await queueChange(owner, "bank", id, "update", next);
   },
   deleteBank: async (id) => {
@@ -385,7 +390,7 @@ export const useAppStore = create<AppState>((set) => ({
       banks: state.banks.filter((bank) => bank.id !== id),
       questions: state.questions.filter((q) => q.bankId !== id),
     });
-    await localDb.removeBank(owner, id);
+    await runtime.local.removeBank(owner, id);
     await queueChange(owner, "bank", id, "delete", {});
   },
   addQuestion: async (question) => {
@@ -408,14 +413,14 @@ export const useAppStore = create<AppState>((set) => ({
     set({
       questions: state.questions.map((q) => (q.id === id ? next : q)),
     });
-    await localDb.putQuestion(owner, next);
+    await runtime.local.putQuestion(owner, next);
     await queueChange(owner, "question", id, "update", next);
   },
   deleteQuestion: async (id) => {
     const state = useAppStore.getState();
     const owner = requireOwner(state.owner);
     set({ questions: state.questions.filter((q) => q.id !== id) });
-    await localDb.removeQuestion(owner, id);
+    await runtime.local.removeQuestion(owner, id);
     await queueChange(owner, "question", id, "delete", {});
   },
   importQuestions: async (questions) => {
@@ -459,7 +464,7 @@ export const useAppStore = create<AppState>((set) => ({
     const state = useAppStore.getState();
     const owner = requireOwner(state.owner);
     set({ wrongThreshold });
-    await localDb.setWrongThreshold(owner, wrongThreshold);
+    await runtime.local.setWrongThreshold(owner, wrongThreshold);
     await queueChange(owner, "preference", "wrongThreshold", "update", {
       wrongThreshold,
     });

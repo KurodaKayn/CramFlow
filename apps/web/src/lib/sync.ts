@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
-import { localDb, type PendingMutation } from "@/lib/local-db";
+import type { PendingMutation } from "@/lib/local-db";
+import { runtime } from "@/lib/runtime";
 import { createMutationQueue } from "@/lib/mutation-queue";
 
 export async function sendMutation(mutation: PendingMutation): Promise<void> {
@@ -33,4 +34,4 @@ export async function sendMutation(mutation: PendingMutation): Promise<void> {
   if (op === "update") await api("/preferences", "PATCH", payload);
 }
 
-export const syncQueue = createMutationQueue(localDb, sendMutation);
+export const syncQueue = createMutationQueue(runtime.local, sendMutation);

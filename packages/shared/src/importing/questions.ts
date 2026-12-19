@@ -18,6 +18,26 @@ function localisedErrorMessage(issues: { path: unknown[]; message: string }[]) {
   return issues.map((i) => `${i.path.join(".")} ${i.message}`);
 }
 
+export function questionsCsv(items: QuestionInput[]) {
+  return (
+    "\uFEFF" +
+    Papa.unparse(
+      items.map(
+        ({ type, stem, options, answer, explanation, tags, difficulty }) => ({
+          type,
+          stem,
+          options: JSON.stringify(options),
+          answer: JSON.stringify(answer),
+          explanation,
+          tags: JSON.stringify(tags),
+          difficulty,
+        }),
+      ),
+      { escapeFormulae: true },
+    )
+  );
+}
+
 export function previewQuestions(
   text: string,
   format: "json" | "csv",

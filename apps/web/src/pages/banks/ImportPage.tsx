@@ -249,7 +249,7 @@ export function ImportPage() {
                 type="file"
                 className="sr-only"
                 disabled={extracting || aiBusy}
-                accept=".json,.csv,.pdf,.docx,.xlsx,image/*"
+                accept=".json,.csv,image/*"
                 onChange={async (e) => {
                   previewVersion.current++;
                   const file = e.target.files?.[0];
@@ -267,9 +267,7 @@ export function ImportPage() {
                     if (!extracted.trim())
                       throw new Error(t("banks.import.noText"));
                     setText(extracted);
-                    setFormat(
-                      /\.(csv|xlsx)$/i.test(file.name) ? "csv" : "json",
-                    );
+                    setFormat(/\.csv$/i.test(file.name) ? "csv" : "json");
                     setError("");
                   } catch (e) {
                     setError(translateError((e as Error).message));

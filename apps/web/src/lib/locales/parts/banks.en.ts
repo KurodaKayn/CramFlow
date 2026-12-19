@@ -197,7 +197,7 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       aiConvert: "Convert with AI and preview",
       formatAria: "Import format",
       extracting: "Extracting…",
-      fileHint: "JSON, CSV, PDF, DOCX, first sheet of XLSX, or a screenshot",
+      fileHint: "JSON, CSV or screenshot recognition",
       noText: "No text could be extracted — try a screenshot instead",
       fieldsHint:
         "Fields: type, stem, options, answer, explanation, tags, difficulty. In CSV use a JSON array or a pipe | to separate array fields; true/false answers are T or F, choice answers are letters such as A or B, blanks are ordered per blank, and essays take one complete reference answer.",

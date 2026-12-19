@@ -27,7 +27,7 @@
 - **AI 与 OCR 能力**：后端集成 **Vercel AI SDK**（`ai` + `@ai-sdk/openai` / `@ai-sdk/openai-compatible` / `@ai-sdk/anthropic`），统一支持 **OpenAI** 与 **Anthropic** 规范的主流模型，提供流式题目转换、解析、变式题生成、多轮 AI 问答与自定义 Prompt 预设，以及基于 VLM 的截图 OCR 识图接口（后续可按需扩展独立 OCR API）
 
 ### 2.3 共享包（`packages/shared`）
-- 纯 TypeScript 包，由 pnpm workspace 与 `apps/*` 一起管理，前后端共同依赖：数据契约 Schema、判题、`FSRS` 调度与预测、文本相似度、结构化文件解析（JSON / TOML / CSV）。边界与依赖规则见第 6 节。
+- 纯 TypeScript 包，由 pnpm workspace 与 `apps/*` 一起管理，前后端共同依赖：数据契约 Schema、判题、`FSRS` 调度与预测、文本相似度、结构化文件解析（JSON / CSV）。边界与依赖规则见第 6 节。
 
 ---
 
@@ -149,7 +149,7 @@ PORT=3000 NODE_ENV=production node apps/server/dist/serve.js
 
 | 包 | 职责 | 允许依赖 |
 | --- | --- | --- |
-| `packages/shared` | 无副作用的领域逻辑与数据契约，前后端运行同一份代码 | 仅纯 TS 库（`zod`、`ts-fsrs`、`smol-toml`、`papaparse`、`nanoid`） |
+| `packages/shared` | 无副作用的领域逻辑与数据契约，前后端运行同一份代码 | 仅纯 TS 库（`zod`、`ts-fsrs`、`papaparse`、`nanoid`） |
 | `apps/web` | 界面、交互、本地缓存，以及需要即时反馈的本地计算 | `packages/shared` + 前端库 |
 | `apps/server` | 鉴权、持久化、AI 转发与一切需要读库或持有密钥的操作 | `packages/shared` + 后端库 |
 
@@ -161,7 +161,7 @@ PORT=3000 NODE_ENV=production node apps/server/dist/serve.js
 
 | 模块 | 所在位置 | 职责与边界 | 使用场景 |
 | --- | --- | --- | --- |
-| **导入流水线** | `shared`（解析、规范化）、`web`（预览编辑）、`server`（AI 转换、OCR、入库） | 每种来源只写一个 Parser，输出统一的 `QuestionDraft[]`，之后统一经过：规范化（填空占位符识别、中英文字段名映射）→ Zod 校验 → 预览与行内编辑 → 提交后服务端再校验、精确/近似查重、批量入库。结构化文件解析（JSON、TOML、CSV）在前端执行，非规范粘贴文本的 AI 转换与截图 OCR 在服务端执行。 | 手动录题、文件导入（含油猴脚本导出的 JSON）、AI 转换、OCR |
+| **导入流水线** | `shared`（解析、规范化）、`web`（预览编辑）、`server`（AI 转换、OCR、入库） | 每种来源只写一个 Parser，输出统一的 `QuestionDraft[]`，之后统一经过：规范化（填空占位符识别、中英文字段名映射）→ Zod 校验 → 预览与行内编辑 → 提交后服务端再校验、精确/近似查重、批量入库。结构化文件解析（仅 JSON、CSV）在前端执行，非规范粘贴文本的 AI 转换与截图 OCR 在服务端执行。 | 手动录题、文件导入（含油猴脚本导出的 JSON）、AI 转换、OCR |
 | **题目渲染与判题** | `web`（渲染组件）、`shared`（判题） | `MarkdownMathRenderer` 统一渲染题干、解析与 AI 对话；五类题型判分、题目/选项乱序及乱序后的答案下标映射为 `shared` 纯函数。 | 练习、错题重刷、每日队列、易混对照、题库预览、变式题试做 |
 | **`FSRS` 调度与目标日期预测** | `shared` | 封装 `ts-fsrs`，补上它没有的部分：作答结果到评分的映射（客观题答错 → Again、答对 → Good；简答题由用户自评四档；作答时长修正作为可调参数）、目标时刻保留率 $R(t_{\text{target}})$、预期得分、按 $\Delta R$ 排序的优先队列与多项目每日分配。前端用于时间滑块即时重算，服务端在提交作答时用同一函数更新 `MemoryState`。 | 总览看板、得分预测、时间滑块、每日待刷队列 |
 | **文本相似度内核** | `shared`（算法）、`web`（易混聚类）、`server`（近似查重） | 字符 n-gram + Jaccard 相似度。相似度超过阈值且答案相同视为近似重复，答案不同视为易混题。易混分组由前端在 Web Worker 中按题库现算，不落库。 | 导入查重、易混题聚类 |
@@ -177,7 +177,7 @@ PORT=3000 NODE_ENV=production node apps/server/dist/serve.js
 | --- | --- | --- | --- |
 | `FSRS` 算法 | `ts-fsrs` | `shared` | 记忆状态更新与保留率计算 |
 | 数据契约校验 | `zod`（服务端经 `@hono/zod-validator` 接入路由） | `shared` | API 入参、导入草稿与 AI 结构化输出共用同一套 Schema |
-| TOML / CSV | `smol-toml`、`papaparse` | `shared` | 解析与序列化；CSV 导出需手动在开头加 `\uFEFF`（UTF-8 BOM），`papaparse` 不会自动添加 |
+| JSON / CSV | `papaparse` | `shared` | 解析与序列化；CSV 导出需手动在开头加 `\uFEFF`（UTF-8 BOM），`papaparse` 不会自动添加 |
 | 主键生成 | `nanoid` | `shared` | 应用层生成跨数据库通用的 ID，导入草稿在前端即可分配 |
 | 差异高亮 | `diff`（jsdiff） | `web` | 易混题对照时高亮差异片段。中文先用 `Intl.Segmenter` 分词再调用 `diffArrays`，或直接 `diffChars`；默认的 `diffWords` 会把整句中文当成一个词 |
 | Markdown 与公式 | `react-markdown` + `remark-gfm` + `remark-math` + `rehype-katex` + `katex` | `web` | 渲染表格、代码块与 LaTeX 公式 |

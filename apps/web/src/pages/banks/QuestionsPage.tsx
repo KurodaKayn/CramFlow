@@ -33,7 +33,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared";
-import { questionSchema } from "@cramflow/shared";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { questionSchema, questionsCsv } from "@cramflow/shared";
 import { questionFormSchema, zodErrorKey } from "@/lib/validation";
 import type { Question, QuestionType } from "@/model/mock-data";
 import { useAppStore } from "@/model/store";
@@ -184,17 +190,21 @@ export function QuestionsPage() {
     }
   };
 
-  const exportQuestions = () => {
+  const exportQuestions = (format: "json" | "csv") => {
     const data = selected.size
       ? questions.filter((question) => selected.has(question.id))
       : questions;
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+      format === "csv"
+        ? new Blob([questionsCsv(data)], { type: "text/csv;charset=utf-8" })
+        : new Blob([JSON.stringify(data, null, 2)], {
+            type: "application/json",
+          }),
     );
     const anchor = document.createElement("a");
     anchor.href = url;
     const safeName = bankName.replace(/[\\/:*?"<>|]/g, "_");
-    anchor.download = `${safeName}.json`;
+    anchor.download = `${safeName}.${format}`;
     anchor.click();
     URL.revokeObjectURL(url);
     setNotice(t("banks.questions.exported", { n: data.length }));
@@ -288,12 +298,24 @@ export function QuestionsPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={exportQuestions}>
-            <Download />
-            {selected.size
-              ? t("banks.questions.exportWithCount", { n: selected.size })
-              : t("banks.questions.export")}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="outline" disabled={!questions.length} />}
+            >
+              <Download />
+              {selected.size
+                ? t("banks.questions.exportWithCount", { n: selected.size })
+                : t("banks.questions.export")}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onClick={() => exportQuestions("json")}>
+                JSON
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportQuestions("csv")}>
+                CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             variant="outline"
             onClick={() =>
@@ -317,10 +339,6 @@ export function QuestionsPage() {
           <span>
             {t("banks.questions.selectedCount", { n: selected.size })}
           </span>
-          <Button variant="ghost" size="sm" onClick={exportQuestions}>
-            <Download />
-            {t("banks.questions.export")}
-          </Button>
           <Button
             variant="ghost"
             size="sm"

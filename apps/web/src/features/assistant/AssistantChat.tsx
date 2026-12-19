@@ -140,10 +140,14 @@ function Thread({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
+  const [streaming, setStreaming] = useState("");
   const { messages } = session;
+  const visible: AssistantSession["messages"] = streaming
+    ? [...messages, { role: "assistant", content: streaming }]
+    : messages;
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [messages, busy]);
+  }, [messages, busy, streaming]);
   async function send() {
     const input = text.trim();
     if (!input || !model || busy) return;
@@ -163,17 +167,23 @@ function Thread({
     setBusy(true);
     setNotice("");
     setText("");
+    setStreaming("");
     try {
       update(session.id, {
         messages: history,
         title: session.title || input.slice(0, 36),
       });
-      const result = await chat(model, request, async () => {
-        await useAppStore.getState().loadQuestions();
-        const current = useAppStore.getState();
-        if (current.owner !== owner) throw new Error();
-        return current.questions;
-      });
+      const result = await chat(
+        model,
+        request,
+        async () => {
+          await useAppStore.getState().loadQuestions();
+          const current = useAppStore.getState();
+          if (current.owner !== owner) throw new Error();
+          return current.questions;
+        },
+        (delta) => setStreaming((current) => current + delta),
+      );
       const current = useAssistantStore.getState();
       if (
         current.owner === owner &&
@@ -192,6 +202,7 @@ function Thread({
       setNotice(t("assistant.failure"));
       setText(input);
     } finally {
+      setStreaming("");
       setBusy(false);
     }
   }
@@ -207,7 +218,7 @@ function Thread({
         role="log"
         className="nice-scrollbar flex-1 space-y-7 overflow-y-auto py-6 pr-2"
       >
-        {!messages.length && (
+        {!visible.length && (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <Bot className="size-7 text-muted-foreground" />
             <p className="text-lg font-medium">{t("assistant.empty")}</p>
@@ -216,7 +227,7 @@ function Thread({
             </p>
           </div>
         )}
-        {messages.map((m, i) =>
+        {visible.map((m, i) =>
           m.role === "user" ? (
             <p
               key={i}
@@ -251,7 +262,7 @@ function Thread({
             </article>
           ),
         )}
-        {busy && (
+        {busy && !streaming && (
           <p className="text-muted-foreground">{t("assistant.sending")}</p>
         )}
       </div>

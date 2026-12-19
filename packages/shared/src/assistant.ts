@@ -45,14 +45,14 @@ export async function answerQuestion(
   messages: Messages,
   load: () => Promise<readonly SearchQuestion[]>,
 ) {
-  const { generateText, tool, stepCountIs } = await import("ai");
+  const { streamText, tool, stepCountIs } = await import("ai");
   const settings = { baseURL: config.baseUrl, apiKey: config.apiKey };
   const model = (await import("@ai-sdk/openai"))
     .createOpenAI(settings)
     .chat(config.model);
   let bank: ReturnType<typeof load> | undefined;
   const sources = new Map<string, string>();
-  const result = await generateText({
+  const result = streamText({
     model,
     messages,
     maxRetries: 0,
@@ -79,6 +79,11 @@ export async function answerQuestion(
       }),
     },
   });
-  if (!result.text.trim()) throw new Error("error.ai_call_failed");
-  return { content: result.text, sources: [...sources.values()] };
+  return {
+    stream: result.textStream,
+    sources: async () => {
+      await result.text;
+      return [...sources.values()];
+    },
+  };
 }

@@ -13,7 +13,6 @@ import {
   type SearchQuestion,
   screenshotSchema,
   screenshotPrompt,
-  type Screenshot,
   messagesSchema,
 } from "@cramflow/shared";
 import { z } from "zod";
@@ -98,7 +97,53 @@ const chatInputSchema = z.object({
   messages: messagesSchema,
 });
 
+function streamResponse(
+  stream: AsyncIterable<string>,
+  sources: () => Promise<string[]>,
+) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: unknown) =>
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify(event)}\n\n`),
+        );
+      try {
+        for await (const delta of stream) send({ delta });
+        send({ sources: await sources() });
+        send({ done: true });
+      } catch {
+        send({ error: "error.ai_call_failed" });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+  return new Response(body, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+
 export function aiService(repo: WorkspaceRepository) {
+  async function prepare(userId: string, configId: string, input: unknown) {
+    const parsed = chatInputSchema.safeParse({ configId, messages: input });
+    if (!parsed.success) throw new InputError("error.ai_messages_invalid");
+    const config = await repo.modelConfig(userId, parsed.data.configId);
+    if (!config) throw new InputError("error.ai_config_not_found", 404);
+    try {
+      return {
+        model: { ...config, apiKey: decrypt(config.apiKey) },
+        messages: parsed.data.messages,
+      };
+    } catch {
+      throw new InputError("error.ai_call_failed", 502);
+    }
+  }
+
   return {
     async configs(userId: string) {
       return repo.modelConfigs(userId);
@@ -124,31 +169,12 @@ export function aiService(repo: WorkspaceRepository) {
       userId: string,
       configId: string,
       input: unknown,
-      context:
-        | { load: () => Promise<SearchQuestion[]> }
-        | { image?: Screenshot },
-    ) {
-      const parsed = chatInputSchema.safeParse({ configId, messages: input });
-      if (!parsed.success) throw new InputError("error.ai_messages_invalid");
-      const config = await repo.modelConfig(userId, parsed.data.configId);
-      if (!config) throw new InputError("error.ai_config_not_found", 404);
+      context: { load: () => Promise<SearchQuestion[]> },
+    ): Promise<Response> {
+      const { model, messages } = await prepare(userId, configId, input);
       try {
-        const model = { ...config, apiKey: decrypt(config.apiKey) };
-        if ("load" in context)
-          return await answerQuestion(
-            model,
-            parsed.data.messages,
-            context.load,
-          );
-        return {
-          content: await complete(
-            model,
-            parsed.data.messages,
-            conversionPrompt,
-            false,
-            context.image,
-          ),
-        };
+        const result = await answerQuestion(model, messages, context.load);
+        return streamResponse(result.stream, result.sources);
       } catch {
         throw new InputError("error.ai_call_failed", 502);
       }
@@ -162,26 +188,35 @@ export function aiService(repo: WorkspaceRepository) {
       const parsedImage = screenshotSchema.optional().safeParse(image);
       if (!parsedImage.success)
         throw new InputError("error.ai_messages_invalid");
-      const { content } = await this.chat(
-        userId,
-        configId,
-        [{ role: "user", content: parsedImage.data ? screenshotPrompt : text }],
-        { image: parsedImage.data },
-      );
-      let parsed: unknown;
+      const { model, messages } = await prepare(userId, configId, [
+        { role: "user", content: parsedImage.data ? screenshotPrompt : text },
+      ]);
       try {
-        parsed = JSON.parse(content.replace(/^```json\s*|\s*```$/g, ""));
-      } catch {
-        throw new InputError("error.ai_not_json");
+        const content = await complete(
+          model,
+          messages,
+          conversionPrompt,
+          false,
+          parsedImage.data,
+        );
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(content.replace(/^```json\s*|\s*```$/g, ""));
+        } catch {
+          throw new InputError("error.ai_not_json");
+        }
+        const list = z.array(z.unknown()).min(1).max(500).safeParse(parsed);
+        if (!list.success) throw new InputError("error.ai_invalid_count");
+        const questions = list.data.map((item) => {
+          const result = questionSchema.safeParse(item);
+          if (!result.success) throw new InputError("error.ai_invalid_format");
+          return result.data;
+        });
+        return { questions };
+      } catch (error) {
+        if (error instanceof InputError) throw error;
+        throw new InputError("error.ai_call_failed", 502);
       }
-      const list = z.array(z.unknown()).min(1).max(500).safeParse(parsed);
-      if (!list.success) throw new InputError("error.ai_invalid_count");
-      const questions = list.data.map((item) => {
-        const result = questionSchema.safeParse(item);
-        if (!result.success) throw new InputError("error.ai_invalid_format");
-        return result.data;
-      });
-      return { questions };
     },
   };
 }

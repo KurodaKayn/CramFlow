@@ -29,33 +29,33 @@ it("SDK 先调用唯一只读工具，再根据结果回答", async () => {
     .mockImplementation(async (_, init) => {
       bodies.push(String(init?.body));
       const first = bodies.length === 1;
-      return Response.json({
-        id: "mock",
-        object: "chat.completion",
-        created: 1,
-        model: "mock",
-        choices: [
-          {
-            index: 0,
-            finish_reason: first ? "tool_calls" : "stop",
-            message: {
-              role: "assistant",
-              content: first ? null : "答案 [1]",
-              tool_calls: first
-                ? [
-                    {
-                      id: "call_1",
-                      type: "function",
-                      function: {
-                        name: "search_questions",
-                        arguments: JSON.stringify({ keywords: ["网络"] }),
-                      },
-                    },
-                  ]
-                : undefined,
-            },
-          },
-        ],
+      const chunk = (delta: unknown, finish_reason: string | null = null) =>
+        `data: ${JSON.stringify({
+          id: "mock",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "mock",
+          choices: [{ index: 0, delta, finish_reason }],
+        })}\n\n`;
+      const body = first
+        ? chunk({
+            tool_calls: [
+              {
+                index: 0,
+                id: "call_1",
+                type: "function",
+                function: {
+                  name: "search_questions",
+                  arguments: JSON.stringify({ keywords: ["网络"] }),
+                },
+              },
+            ],
+          }) + chunk({}, "tool_calls")
+        : chunk({ content: "答案" }) +
+          chunk({ content: " [1]" }) +
+          chunk({}, "stop");
+      return new Response(body + "data: [DONE]\n\n", {
+        headers: { "Content-Type": "text/event-stream" },
       });
     });
   try {
@@ -69,10 +69,10 @@ it("SDK 先调用唯一只读工具，再根据结果回答", async () => {
       [{ role: "user", content: "查找网络" }],
       load,
     );
-    expect(response).toEqual({
-      content: "答案 [1]",
-      sources: [q.stem, q.stem],
-    });
+    let content = "";
+    for await (const delta of response.stream) content += delta;
+    expect(content).toBe("答案 [1]");
+    expect(await response.sources()).toEqual([q.stem, q.stem]);
     expect(load).toHaveBeenCalledTimes(1);
     expect(JSON.parse(bodies[0]).tools).toHaveLength(1);
     expect(bodies[0]).not.toContain(q.stem);

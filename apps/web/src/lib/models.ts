@@ -10,7 +10,7 @@ import {
   questionSchema,
 } from "@cramflow/shared";
 import { get, set, del, keys } from "idb-keyval";
-import { api } from "./api";
+import { api, apiStream } from "@/lib/api";
 import { modelConfigSchema } from "./validation";
 export type Model = {
   id: string;
@@ -81,14 +81,69 @@ export async function chat(
   m: Model,
   input: Messages,
   load: () => Promise<SearchQuestion[]>,
+  onDelta: (delta: string) => void,
 ) {
   const messages = messagesSchema.parse(input);
-  return m.storage === "local"
-    ? answerQuestion({ ...m, apiKey: m.key }, messages, load)
-    : api<{ content: string; sources: string[] }>("/ai/chat", "POST", {
-        configId: m.id,
-        messages,
-      });
+  if (m.storage === "local") {
+    const result = await answerQuestion(
+      { ...m, apiKey: m.key },
+      messages,
+      load,
+    );
+    let content = "";
+    for await (const delta of result.stream) {
+      content += delta;
+      onDelta(delta);
+    }
+    if (!content.trim()) throw new Error("error.ai_call_failed");
+    return { content, sources: await result.sources() };
+  }
+  const stream = await apiStream("/ai/chat", {
+    configId: m.id,
+    messages,
+  });
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  let content = "";
+  let sources: string[] = [];
+  let receivedDone = false;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      pending += decoder.decode(value, { stream: !done });
+      const events = pending.split("\n\n");
+      pending = events.pop() ?? "";
+      for (const event of events) {
+        const data = event
+          .split("\n")
+          .find((line) => line.startsWith("data: "))
+          ?.slice(6);
+        if (!data) continue;
+        const message = JSON.parse(data) as {
+          delta?: string;
+          sources?: string[];
+          error?: string;
+          done?: boolean;
+        };
+        if (message.error) throw new Error(message.error);
+        if (message.delta) {
+          content += message.delta;
+          onDelta(message.delta);
+        }
+        if (message.sources) sources = message.sources;
+        if (message.done === true) {
+          receivedDone = true;
+          break;
+        }
+      }
+      if (done || receivedDone) break;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!receivedDone || !content.trim()) throw new Error("error.ai_call_failed");
+  return { content, sources };
 }
 export async function convert(m: Model, text: string, image?: Screenshot) {
   if (m.storage === "remote")

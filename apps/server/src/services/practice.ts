@@ -2,6 +2,7 @@ import { randomUUID, randomInt } from "node:crypto";
 import { z } from "zod";
 import {
   memoryCard,
+  remapOptionPlaceholders,
   retention,
   type MemoryReview,
   type QuestionInput,
@@ -182,6 +183,7 @@ export function practiceService(
             answer: q.answer.map((a) =>
               String.fromCharCode(65 + order.indexOf(a.charCodeAt(0) - 65)),
             ),
+            explanation: remapOptionPlaceholders(q.explanation, order),
           };
         });
       const session: Practice = {

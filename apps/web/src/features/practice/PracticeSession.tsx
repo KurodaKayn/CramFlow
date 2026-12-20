@@ -18,6 +18,7 @@ import {
 import type { Question } from "@/model/mock-data";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { resolveOptionPlaceholders } from "@cramflow/shared";
 
 export type PracticeData = {
   id: string;
@@ -342,7 +343,8 @@ export function PracticeSession({
               </div>
             ))}
             <Markdown>
-              {question.explanation || t("practice.noExplanation")}
+              {resolveOptionPlaceholders(question.explanation) ||
+                t("practice.noExplanation")}
             </Markdown>
             <a
               className="text-xs underline"

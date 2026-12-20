@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { useAppStore } from "@/model/store";
 import type { Question } from "@/model/mock-data";
 import { diffChars } from "diff";
-import { confusablePairs } from "@cramflow/shared";
+import { confusablePairs, resolveOptionPlaceholders } from "@cramflow/shared";
 
 function Diff({ a, b }: { a: string; b: string }) {
   const changes = diffChars(b, a, { maxEditLength: 500 }) ?? [
@@ -98,7 +98,7 @@ export function ConfusablesPage() {
                       t("banks.confusables.answerSeparator"),
                     )}
                   />{" "}
-                  · {q.explanation}
+                  · {resolveOptionPlaceholders(q.explanation)}
                 </p>
               ))}
             </details>

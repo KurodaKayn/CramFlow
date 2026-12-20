@@ -2,7 +2,10 @@ import { expect, it, vi } from "vitest";
 import {
   complete,
   conversionJsonSchema,
+  conversionPrompt,
   convertQuestions,
+  remapOptionPlaceholders,
+  resolveOptionPlaceholders,
   screenshotSchema,
   previewQuestions,
   questionsCsv,
@@ -62,6 +65,19 @@ it("清理题号和选项字母前缀，不误删正常内容", () => {
     "D型血",
   ]);
   expect(stripOptionLabels(["B树", "B+树"])).toEqual(["B树", "B+树"]);
+});
+
+it("解析使用选项占位符并在乱序时重映射", () => {
+  expect(conversionPrompt).toContain("{{A}}");
+  const order = [0, 2, 1, 3];
+  expect(resolveOptionPlaceholders("因此选 {{B}}。")).toBe("因此选 B。");
+  expect(remapOptionPlaceholders("因此选 {{B}}。", order)).toBe(
+    "因此选 {{C}}。",
+  );
+  expect(
+    resolveOptionPlaceholders(remapOptionPlaceholders("因此选 {{B}}。", order)),
+  ).toBe("因此选 C。");
+  expect(remapOptionPlaceholders("设 A 为根结点", order)).toBe("设 A 为根结点");
 });
 
 it("AI 转换优先使用严格 JSON Schema，并在不支持时降级", async () => {

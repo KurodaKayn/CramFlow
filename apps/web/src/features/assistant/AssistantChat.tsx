@@ -22,6 +22,7 @@ import { labelFrom } from "@/lib/utils";
 import { useAppStore } from "@/model/store";
 import { useAssistantStore, type AssistantSession } from "@/model/assistant";
 import type { Question } from "@/model/mock-data";
+import { resolveOptionPlaceholders } from "@cramflow/shared";
 
 export function AssistantChat() {
   const owner = useAppStore((s) => s.owner);
@@ -157,7 +158,7 @@ function Thread({
           stem: question.stem,
           options: question.options,
           answer: question.answer,
-          explanation: question.explanation,
+          explanation: resolveOptionPlaceholders(question.explanation),
         })
       : "";
     const request = history

@@ -29,7 +29,7 @@ export const conversionPrompt = [
   '- "stem": the question text only. Remove leading question numbers or labels such as "17.", "42.", "第1题", or "(1)".',
   '- "options": string array of option contents in order for choice questions. Each option must contain ONLY the option content, never the option letter or prefix such as "A.", "A、", "A)", "(A)", "A：", or "A ", because the app adds letter labels automatically. Example: "A. 3个  B. 4个  C. 7个  D. 8个" becomes ["3个", "4个", "7个", "8个"].',
   '- "answer": string array. For choice questions use uppercase option letters matching the options order (e.g. ["C"]); for truefalse use ["T"] or ["F"]; for blank/essay use the reference answer text.',
-  '- "explanation": string explanation, or "" if none.',
+  '- "explanation": string explanation, or "" if none. Whenever the explanation refers to an option, use a placeholder like {{A}}, {{B}}, or {{C}} matching the option order; never write a bare option letter such as "选 B". Example: "因此选 {{C}}。"',
   '- "tags": string array of short topic tags, or [].',
   '- "difficulty": one of "easy", "medium", "hard".',
   "Preserve the original language, formulas, and question order.",

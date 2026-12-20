@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   previewQuestions,
+  resolveOptionPlaceholders,
   screenshotSchema,
   type ImportPreview,
   type QuestionImportIssue,
@@ -427,7 +428,8 @@ export function ImportPage() {
                       <br />
                       {t("banks.import.explanationLabel", {
                         explanation:
-                          row.question.explanation || t("common.none"),
+                          resolveOptionPlaceholders(row.question.explanation) ||
+                          t("common.none"),
                       })}
                     </p>
                   )}

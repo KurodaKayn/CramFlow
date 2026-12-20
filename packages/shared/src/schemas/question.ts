@@ -120,6 +120,30 @@ export const questionSchema = z
 
 export type QuestionInput = z.infer<typeof questionSchema>;
 
+export function resolveOptionPlaceholders(text: string) {
+  return text.replace(/\{\{\s*([A-Za-z])\s*\}\}/g, (_match, letter: string) =>
+    letter.toUpperCase(),
+  );
+}
+
+/**
+ * Remap `{{A}}`-style option placeholders after options are shuffled.
+ * `order` maps each new option position to its original index.
+ */
+export function remapOptionPlaceholders(text: string, order: number[]) {
+  const mapping = new Map<string, string>();
+  order.forEach((originalIndex, newIndex) => {
+    mapping.set(
+      String.fromCharCode(65 + originalIndex),
+      String.fromCharCode(65 + newIndex),
+    );
+  });
+  return text.replace(/\{\{\s*([A-Za-z])\s*\}\}/g, (_match, letter: string) => {
+    const original = letter.toUpperCase();
+    return `{{${mapping.get(original) ?? original}}}`;
+  });
+}
+
 export function questionIdentity(q: QuestionInput) {
   return JSON.stringify([
     q.type,

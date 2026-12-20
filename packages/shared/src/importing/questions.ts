@@ -12,7 +12,9 @@ export interface ImportPreview {
   duplicate: boolean;
 }
 
-function localisedErrorMessage(issues: { path: unknown[]; message: string }[]) {
+export function localisedErrorMessage(
+  issues: { path: unknown[]; message: string }[],
+) {
   // We always return the English-friendly message for API consistency;
   // UI layer can re-i18n using the i18n key in params when available.
   return issues.map((i) => `${i.path.join(".")} ${i.message}`);

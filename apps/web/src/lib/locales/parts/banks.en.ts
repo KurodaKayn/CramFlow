@@ -212,6 +212,9 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       validate: "Validate and preview",
       previewSummary:
         "{{total}} rows, {{selected}} selected. Fix invalid rows and validate again.",
+      partialErrors:
+        "{{n}} AI-converted question(s) failed validation; valid questions were kept:",
+      partialErrorRow: "AI row {{row}}: {{errors}}",
       rowLabel: "Row {{row}} · {{type}}",
       rowLabelDuplicate: "Row {{row}} · {{type}} · Exact duplicate, skipped",
       rowLabelInvalid: "Row {{row}} · Validation failed",

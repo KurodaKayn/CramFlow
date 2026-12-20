@@ -1,9 +1,13 @@
 import { expect, it, vi } from "vitest";
 import {
   complete,
+  conversionJsonSchema,
+  convertQuestions,
   screenshotSchema,
   previewQuestions,
   questionsCsv,
+  stripOptionLabels,
+  stripQuestionNumber,
 } from "@cramflow/shared";
 
 it("截图转换使用兼容接口的非流式图片请求，拒绝无效编码", async () => {
@@ -37,6 +41,168 @@ it("截图转换使用兼容接口的非流式图片请求，拒绝无效编码"
     });
   } finally {
     request.mockRestore();
+  }
+});
+
+it("清理题号和选项字母前缀，不误删正常内容", () => {
+  expect(stripQuestionNumber("17.  三层二叉树最多有几个结点?")).toBe(
+    "三层二叉树最多有几个结点?",
+  );
+  expect(stripQuestionNumber("3.14 是圆周率")).toBe("3.14 是圆周率");
+  expect(stripOptionLabels(["A. 3个", "B. 4个", "C. 7个", "D. 8个"])).toEqual([
+    "3个",
+    "4个",
+    "7个",
+    "8个",
+  ]);
+  expect(stripOptionLabels(["A型血", "B型血", "C型血", "D型血"])).toEqual([
+    "A型血",
+    "B型血",
+    "C型血",
+    "D型血",
+  ]);
+  expect(stripOptionLabels(["B树", "B+树"])).toEqual(["B树", "B+树"]);
+});
+
+it("AI 转换优先使用严格 JSON Schema，并在不支持时降级", async () => {
+  const config = {
+    provider: "openai-compatible",
+    apiKey: "mock",
+    model: "mock",
+    baseUrl: "https://mock",
+  };
+  const content = JSON.stringify({
+    questions: [
+      {
+        type: "single",
+        stem: "17.  三层二叉树最多有几个结点?",
+        options: ["A. 3个", "B. 4个", "C. 7个", "D. 8个"],
+        answer: ["C"],
+        explanation: "7个",
+        tags: ["二叉树"],
+        difficulty: "easy",
+      },
+    ],
+  });
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(() =>
+      Promise.resolve(Response.json({ choices: [{ message: { content } }] })),
+    );
+  try {
+    const result = await convertQuestions(config, "题目");
+    expect(result.questions[0]?.stem).toBe("三层二叉树最多有几个结点?");
+    expect(result.questions[0]?.options).toEqual(["3个", "4个", "7个", "8个"]);
+    const body = JSON.parse(String(request.mock.calls[0][1]?.body));
+    expect(body.response_format).toEqual({
+      type: "json_schema",
+      json_schema: {
+        name: "question_import",
+        strict: true,
+        schema: conversionJsonSchema,
+      },
+    });
+
+    request.mockResolvedValueOnce(
+      Response.json(
+        { error: { message: "response_format is not supported" } },
+        { status: 400 },
+      ),
+    );
+    await convertQuestions(config, "题目");
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(
+      JSON.parse(String(request.mock.calls[2][1]?.body)).response_format,
+    ).toEqual({ type: "json_object" });
+  } finally {
+    request.mockRestore();
+  }
+});
+
+it("校验失败时自动纠错一次，仍失败则保留合法题目", async () => {
+  const config = {
+    provider: "openai-compatible",
+    apiKey: "mock",
+    model: "mock",
+    baseUrl: "https://mock",
+  };
+  const broken = {
+    questions: [
+      {
+        type: "single",
+        stem: "合法题目",
+        options: ["a", "b"],
+        answer: ["A"],
+        explanation: "",
+        tags: [],
+        difficulty: "easy",
+      },
+      {
+        type: "single",
+        stem: "答案数量错误",
+        options: ["a", "b"],
+        answer: ["A", "B"],
+        explanation: "",
+        tags: [],
+        difficulty: "easy",
+      },
+    ],
+  };
+  const repaired = {
+    questions: [
+      {
+        type: "single",
+        stem: "答案数量错误",
+        options: ["a", "b"],
+        answer: ["B"],
+        explanation: "",
+        tags: [],
+        difficulty: "easy",
+      },
+    ],
+  };
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json({
+        choices: [{ message: { content: JSON.stringify(broken) } }],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        choices: [{ message: { content: JSON.stringify(repaired) } }],
+      }),
+    );
+  try {
+    const result = await convertQuestions(config, "题目");
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(result.errors).toEqual([]);
+    expect(result.questions.map((question) => question.stem)).toEqual([
+      "合法题目",
+      "答案数量错误",
+    ]);
+    expect(result.questions[1]?.answer).toEqual(["B"]);
+  } finally {
+    request.mockRestore();
+  }
+
+  const stillBroken = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+    Promise.resolve(
+      Response.json({
+        choices: [{ message: { content: JSON.stringify(broken) } }],
+      }),
+    ),
+  );
+  try {
+    const result = await convertQuestions(config, "题目");
+    expect(stillBroken).toHaveBeenCalledTimes(2);
+    expect(result.questions.map((question) => question.stem)).toEqual([
+      "合法题目",
+    ]);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]?.row).toBe(2);
+  } finally {
+    stillBroken.mockRestore();
   }
 });
 

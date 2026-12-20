@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
-import { screenshotSchema, type Screenshot } from "@cramflow/shared";
 import { translateError } from "@/lib/i18n";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { previewQuestions, type ImportPreview } from "@cramflow/shared";
+import {
+  previewQuestions,
+  screenshotSchema,
+  type ImportPreview,
+  type QuestionImportIssue,
+  type Screenshot,
+} from "@cramflow/shared";
 import { labelFrom } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -46,6 +51,7 @@ export function ImportPage() {
   const [rows, setRows] = useState<ImportPreview[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
+  const [convertIssues, setConvertIssues] = useState<QuestionImportIssue[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{
     imported: number;
@@ -74,6 +80,7 @@ export function ImportPage() {
     setAiBusy(true);
     const requestVersion = ++previewVersion.current;
     setError("");
+    setConvertIssues([]);
     try {
       const converted = await convert(
         configs.find((c) => c.id === aiConfigId)!,
@@ -91,6 +98,7 @@ export function ImportPage() {
       setText(convertedText);
       setFormat("json");
       setRows(preview);
+      setConvertIssues(converted.errors ?? []);
       setSelected(
         new Set(
           preview.filter((r) => r.question && !r.duplicate).map((r) => r.row),
@@ -111,6 +119,7 @@ export function ImportPage() {
         existing.filter((q) => q.bankId === bankId),
       );
       setRows(preview);
+      setConvertIssues([]);
       setSelected(
         new Set(
           preview.filter((r) => r.question && !r.duplicate).map((r) => r.row),
@@ -359,6 +368,27 @@ export function ImportPage() {
               selected: selected.size,
             })}
           </p>
+          {convertIssues.length > 0 && (
+            <div role="status" className="space-y-1 text-xs">
+              <p className="text-destructive">
+                {t("banks.import.partialErrors", {
+                  n: convertIssues.length,
+                })}
+              </p>
+              <ul className="space-y-1 text-muted-foreground">
+                {convertIssues.map((issue) => (
+                  <li key={issue.row}>
+                    {t("banks.import.partialErrorRow", {
+                      row: issue.row,
+                      errors: issue.errors.join(
+                        t("banks.import.answerSeparator"),
+                      ),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="divide-y border-y">
             {rows.map((row) => (
               <label key={row.row} className="flex gap-3 py-4">

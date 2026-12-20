@@ -6,14 +6,12 @@ import {
   randomUUID,
 } from "node:crypto";
 import {
-  questionSchema,
-  complete,
-  conversionPrompt,
   answerQuestion,
   type SearchQuestion,
   screenshotSchema,
   screenshotPrompt,
   messagesSchema,
+  convertQuestions,
 } from "@cramflow/shared";
 import { z } from "zod";
 import type { WorkspaceRepository } from "../repositories/interfaces";
@@ -188,33 +186,19 @@ export function aiService(repo: WorkspaceRepository) {
       const parsedImage = screenshotSchema.optional().safeParse(image);
       if (!parsedImage.success)
         throw new InputError("error.ai_messages_invalid");
-      const { model, messages } = await prepare(userId, configId, [
+      const { model } = await prepare(userId, configId, [
         { role: "user", content: parsedImage.data ? screenshotPrompt : text },
       ]);
       try {
-        const content = await complete(
-          model,
-          messages,
-          conversionPrompt,
-          false,
-          parsedImage.data,
-        );
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(content.replace(/^```json\s*|\s*```$/g, ""));
-        } catch {
-          throw new InputError("error.ai_not_json");
-        }
-        const list = z.array(z.unknown()).min(1).max(500).safeParse(parsed);
-        if (!list.success) throw new InputError("error.ai_invalid_count");
-        const questions = list.data.map((item) => {
-          const result = questionSchema.safeParse(item);
-          if (!result.success) throw new InputError("error.ai_invalid_format");
-          return result.data;
-        });
-        return { questions };
+        return await convertQuestions(model, text, parsedImage.data);
       } catch (error) {
         if (error instanceof InputError) throw error;
+        if (error instanceof Error && error.message.startsWith("error.ai_")) {
+          throw new InputError(
+            error.message,
+            error.message === "error.ai_call_failed" ? 502 : 400,
+          );
+        }
         throw new InputError("error.ai_call_failed", 502);
       }
     },

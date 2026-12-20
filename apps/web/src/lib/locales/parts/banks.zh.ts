@@ -203,6 +203,8 @@ export const banksZh = {
       validate: "校验并预览",
       previewSummary:
         "共 {{total}} 道，已选择 {{selected}} 道。无效项需返回修正后重新校验。",
+      partialErrors: "AI 转换有 {{n}} 道题未通过校验，已保留其余合法题目：",
+      partialErrorRow: "AI 输出第 {{row}} 题：{{errors}}",
       rowLabel: "第 {{row}} 题 · {{type}}",
       rowLabelDuplicate: "第 {{row}} 题 · {{type}} · 完全重复，已跳过",
       rowLabelInvalid: "第 {{row}} 题 · 校验失败",

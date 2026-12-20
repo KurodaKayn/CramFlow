@@ -1,13 +1,11 @@
 import {
-  complete,
-  conversionPrompt,
-  screenshotPrompt,
+  convertQuestions,
+  type QuestionImportResult,
   type Screenshot,
   messagesSchema,
   answerQuestion,
   type SearchQuestion,
   type Messages,
-  questionSchema,
 } from "@cramflow/shared";
 import { get, set, del, keys } from "idb-keyval";
 import { api, apiStream } from "@/lib/api";
@@ -145,27 +143,17 @@ export async function chat(
   if (!receivedDone || !content.trim()) throw new Error("error.ai_call_failed");
   return { content, sources };
 }
-export async function convert(m: Model, text: string, image?: Screenshot) {
+export async function convert(
+  m: Model,
+  text: string,
+  image?: Screenshot,
+): Promise<QuestionImportResult> {
   if (m.storage === "remote")
-    return api<{ questions: unknown[] }>("/ai/convert", "POST", {
+    return api<QuestionImportResult>("/ai/convert", "POST", {
       configId: m.id,
       text: image ? undefined : text,
       image,
     });
-  const response = await complete(
-    { ...m, apiKey: m.key },
-    messagesSchema.parse([
-      { role: "user", content: image ? screenshotPrompt : text },
-    ]),
-    conversionPrompt,
-    true,
-    image,
-  );
-  return {
-    questions: questionSchema
-      .array()
-      .min(1)
-      .max(500)
-      .parse(JSON.parse(response.replace(/^```json\s*|\s*```$/g, ""))),
-  };
+  if (!image && !text.trim()) throw new Error("error.ai_messages_invalid");
+  return convertQuestions({ ...m, apiKey: m.key }, text, image);
 }

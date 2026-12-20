@@ -21,7 +21,7 @@ function render(results: PracticeData["results"]) {
         type: "single",
         stem: "题干",
         options: ["甲", "乙"],
-        answer: ["乙"],
+        answer: ["B"],
         explanation: "解析内容",
         tags: [],
         mastery: 0,
@@ -47,7 +47,7 @@ test("提交前隐藏解析，提交后保留错选和正确答案标记", () =>
   expect(before).not.toContain("解析内容");
   expect(before.match(/aria-pressed="false"/g)).toHaveLength(2);
   const after = render({
-    q: { answer: ["甲"], correct: false, blanks: [], rating: 1 },
+    q: { answer: ["A"], correct: false, blanks: [], rating: 1 },
   });
   expect(after).toContain('aria-pressed="true"');
   expect(after).toContain('aria-label="practice.needsWork"');

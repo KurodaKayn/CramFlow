@@ -184,7 +184,9 @@ export function PracticeSession({
   const optionLabels = isTF
     ? [t("question.tf.true"), t("question.tf.false")]
     : question.options;
-  const optionValues = isTF ? ["T", "F"] : question.options;
+  const optionValues = isTF
+    ? ["T", "F"]
+    : question.options.map((_, index) => String.fromCharCode(65 + index));
   const selected = result?.answer ?? answer;
   const isBlank = question.type === "blank";
   const typeKey = `question.type.${question.type}`;

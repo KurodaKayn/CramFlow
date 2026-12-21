@@ -18,9 +18,11 @@ import {
 } from "./repositories/mysql/questions";
 
 const db = createDatabase();
-await migrate(db);
-await migrateQuestions(db);
-await migratePractice(db);
+if (process.env.NODE_ENV !== "production") {
+  await migrate(db);
+  await migrateQuestions(db);
+  await migratePractice(db);
+}
 const app = new Hono();
 app.route(
   "/api",

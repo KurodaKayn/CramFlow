@@ -257,10 +257,10 @@ export const useAppStore = create<AppState>((set) => ({
     await runtime.local.replaceQuestions(owner, merged);
     useAppStore.setState({ questions: merged });
   },
-  // 练习结算后需要等服务端把新的作答写进 activity，再做页面级刷新
+  // 练习结算后需要等服务端把新的作答写进 activity 和题目错题状态，再做页面级刷新
   refresh: async () => {
     const owner = requireOwner(useAppStore.getState().owner);
-    await refreshFromServer(owner, true);
+    await refreshFromServer(owner, true, { questions: true });
   },
   language: currentLanguage(),
   fontScale: 100,

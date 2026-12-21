@@ -316,6 +316,44 @@ test("startup does not fetch every question", async () => {
   expect(useAppStore.getState().questions).toHaveLength(1);
 });
 
+test("refresh reloads questions so mistake state updates after practice", async () => {
+  await localDb.write("user-a", {
+    banks: [bank],
+    questions: [question],
+    activity: [],
+    wrongThreshold: 2,
+  });
+  mockedApi.mockRejectedValue(new Error("offline"));
+  await useAppStore.getState().loadProjects("user-a");
+
+  const updated = { ...question, inMistakes: true, wrongCount: 1 };
+  const paths: string[] = [];
+  mockedApi.mockImplementation(async (path: string) => {
+    paths.push(path);
+    if (path === "/questions") return [updated];
+    return {
+      banks: [bank],
+      activity: [
+        {
+          id: "q-1",
+          at: "2026-12-21T00:00:00.000Z",
+          rating: 1,
+          correct: false,
+        },
+      ],
+      preferences: { wrongThreshold: 2 },
+    };
+  });
+
+  await useAppStore.getState().refresh();
+
+  expect(paths).toContain("/questions");
+  expect(useAppStore.getState().questions[0]).toMatchObject({
+    inMistakes: true,
+    wrongCount: 1,
+  });
+});
+
 test("loadQuestions merges pending edits and caches the result", async () => {
   await localDb.write("user-a", {
     banks: [bank],

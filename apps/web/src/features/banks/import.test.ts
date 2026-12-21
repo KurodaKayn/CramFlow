@@ -67,6 +67,28 @@ it("清理题号和选项字母前缀，不误删正常内容", () => {
   expect(stripOptionLabels(["B树", "B+树"])).toEqual(["B树", "B+树"]);
 });
 
+it("导入校验错误返回可本地化的 i18n key", () => {
+  const preview = previewQuestions(
+    JSON.stringify([
+      { type: "single", stem: "", options: ["甲", "乙"], answer: ["A"] },
+    ]),
+    "json",
+  );
+  expect(preview[0]?.errors).toContain("validation.stem_required");
+  const custom = previewQuestions(
+    JSON.stringify([
+      {
+        type: "single",
+        stem: "题干",
+        options: ["甲", "乙"],
+        answer: ["A", "B"],
+      },
+    ]),
+    "json",
+  );
+  expect(custom[0]?.errors).toEqual(["validation.single.one_answer"]);
+});
+
 it("解析使用选项占位符并在乱序时重映射", () => {
   expect(conversionPrompt).toContain("{{A}}");
   const order = [0, 2, 1, 3];

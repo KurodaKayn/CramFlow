@@ -165,6 +165,12 @@ export const commonZh = {
     "truefalse.options": "判断题选项需为 T/F",
     no_options: "填空与简答题不设置选项",
     "essay.one_answer": "简答题使用一个完整参考答案",
+    type_invalid: "题型无效",
+    difficulty_invalid: "难度无效",
+    options_invalid: "选项内容不能为空，且不能超过 26 个",
+    explanation_invalid: "解析不能超过 50000 字",
+    tags_invalid: "标签不能为空，且每个不超过 100 字",
+    invalid: "题目格式无效",
   },
   import: {
     too_large: "导入文件不能超过 5 MB",

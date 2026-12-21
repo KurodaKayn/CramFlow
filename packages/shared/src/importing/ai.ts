@@ -6,7 +6,7 @@ import {
   type Screenshot,
 } from "../ai";
 import { questionSchema, type QuestionInput } from "../schemas/question";
-import { localisedErrorMessage } from "./questions";
+import { localisedErrorKeys, localisedErrorMessage } from "./questions";
 
 export interface QuestionImportIssue {
   row: number;
@@ -96,7 +96,9 @@ function extractRecords(parsed: unknown) {
   return list;
 }
 
-type Slot = { question: QuestionInput } | { raw: unknown; errors: string[] };
+type Slot =
+  | { question: QuestionInput }
+  | { raw: unknown; errors: string[]; messages: string[] };
 
 function validateRecord(raw: unknown): Slot {
   const sanitized = sanitizeRecord(raw);
@@ -104,7 +106,8 @@ function validateRecord(raw: unknown): Slot {
   if (!result.success)
     return {
       raw: sanitized,
-      errors: localisedErrorMessage(result.error.issues),
+      errors: localisedErrorKeys(result.error.issues),
+      messages: localisedErrorMessage(result.error.issues),
     };
   return { question: result.data };
 }
@@ -148,7 +151,7 @@ export async function convertQuestions(
       return {
         row: index + 1,
         question: "raw" in slot ? slot.raw : undefined,
-        errors: "errors" in slot ? slot.errors : [],
+        errors: "messages" in slot ? slot.messages : [],
       };
     });
     try {

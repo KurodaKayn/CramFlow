@@ -165,6 +165,12 @@ export const commonEn: typeof import("./common.zh").commonZh = {
     "truefalse.options": "True/false options must be T and F",
     no_options: "Blank and essay questions take no options",
     "essay.one_answer": "Essay questions take a single reference answer",
+    type_invalid: "Invalid question type",
+    difficulty_invalid: "Invalid difficulty",
+    options_invalid: "Options must be non-empty and at most 26",
+    explanation_invalid: "Explanation is too long",
+    tags_invalid: "Tags must be non-empty and at most 100 chars each",
+    invalid: "Invalid question format",
   },
   import: {
     too_large: "Import file must not exceed 5 MB",

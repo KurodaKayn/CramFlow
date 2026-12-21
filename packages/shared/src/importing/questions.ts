@@ -12,11 +12,33 @@ export interface ImportPreview {
   duplicate: boolean;
 }
 
-export function localisedErrorMessage(
-  issues: { path: unknown[]; message: string }[],
-) {
-  // We always return the English-friendly message for API consistency;
-  // UI layer can re-i18n using the i18n key in params when available.
+type QuestionIssue = {
+  path: unknown[];
+  message: string;
+  params?: unknown;
+};
+
+export function questionIssueKey(issue: QuestionIssue) {
+  const params = issue.params as { i18n?: string } | undefined;
+  if (params?.i18n) return params.i18n;
+  const field = typeof issue.path[0] === "string" ? issue.path[0] : "";
+  if (field === "stem") return "validation.stem_required";
+  if (field === "answer") return "validation.answer_required";
+  if (field === "type") return "validation.type_invalid";
+  if (field === "difficulty") return "validation.difficulty_invalid";
+  if (field === "options") return "validation.options_invalid";
+  if (field === "explanation") return "validation.explanation_invalid";
+  if (field === "tags") return "validation.tags_invalid";
+  return "validation.invalid";
+}
+
+/** i18n keys for UI display. */
+export function localisedErrorKeys(issues: QuestionIssue[]) {
+  return issues.map(questionIssueKey);
+}
+
+/** Human-readable messages for AI repair prompts. */
+export function localisedErrorMessage(issues: QuestionIssue[]) {
   return issues.map((i) => `${i.path.join(".")} ${i.message}`);
 }
 
@@ -86,7 +108,7 @@ export function previewQuestions(
     if (!result.success) {
       return {
         row: index + 1,
-        errors: localisedErrorMessage(result.error.issues),
+        errors: localisedErrorKeys(result.error.issues),
         duplicate: false,
       };
     }

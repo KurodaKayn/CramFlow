@@ -381,9 +381,9 @@ export function ImportPage() {
                   <li key={issue.row}>
                     {t("banks.import.partialErrorRow", {
                       row: issue.row,
-                      errors: issue.errors.join(
-                        t("banks.import.answerSeparator"),
-                      ),
+                      errors: issue.errors
+                        .map(translateError)
+                        .join(t("banks.import.answerSeparator")),
                     })}
                   </li>
                 ))}
@@ -435,7 +435,7 @@ export function ImportPage() {
                   )}
                   {row.errors.map((message, i) => (
                     <p key={i} className="mt-1 text-xs text-destructive">
-                      {message}
+                      {translateError(message)}
                     </p>
                   ))}
                 </div>

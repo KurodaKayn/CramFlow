@@ -3,6 +3,7 @@ import type { Practice, Snapshot } from "../../types/practice";
 export interface PracticeRepository {
   list(userId: string): Promise<Practice[]>;
   create(userId: string, session: Practice): Promise<void>;
+  removeBank(userId: string, bankId: string): Promise<void>;
   change(
     userId: string,
     id: string,

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   acquireConnection,
   retryDatabaseRead,
@@ -37,6 +37,16 @@ export function practiceRepository(db: Database) {
         userId,
         data: session,
       });
+    },
+    async removeBank(userId: string, bankId: string) {
+      await query
+        .delete(practiceSessions)
+        .where(
+          and(
+            eq(practiceSessions.userId, userId),
+            sql`JSON_UNQUOTE(JSON_EXTRACT(${practiceSessions.data}, '$.bankId')) = ${bankId}`,
+          ),
+        );
     },
     async change(
       userId: string,

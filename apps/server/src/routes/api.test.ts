@@ -648,6 +648,12 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
       await (await call("/questions", "GET", undefined, cookieA)).json(),
       [],
     );
+    assert.deepEqual(
+      await practiceRepository(db).list(
+        (await repo.userByEmail(emails[0]))!.id,
+      ),
+      [],
+    );
     assert.equal((await call("/auth/logout", "POST", {}, cookieA)).status, 200);
     assert.equal(
       (await call("/auth/me", "GET", undefined, cookieA)).status,

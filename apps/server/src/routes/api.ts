@@ -231,6 +231,7 @@ export function createApi(
     if (!(await repo.project(userId, c.req.param("id"))))
       throw new InputError("error.project_not_found", 404);
     await questions.removeBank(userId, c.req.param("id"));
+    await practice.removeBank(userId, c.req.param("id"));
     await repo.deleteProject(userId, c.req.param("id"));
     return c.json({ ok: true });
   });

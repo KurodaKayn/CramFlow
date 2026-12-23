@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   Download,
   Pencil,
@@ -65,8 +65,9 @@ export function QuestionsPage() {
   const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
   const navigate = useNavigate();
   const allQuestions = useAppStore((state) => state.questions);
-  const questions = allQuestions.filter(
-    (question) => question.bankId === bankId,
+  const questions = useMemo(
+    () => allQuestions.filter((question) => question.bankId === bankId),
+    [allQuestions, bankId],
   );
   const bankName =
     useAppStore(
@@ -91,16 +92,20 @@ export function QuestionsPage() {
   const [editing, setEditing] = useState<Question | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [notice, setNotice] = useState("");
-  const filtered = questions.filter((question) => {
-    const matchesQuery =
-      question.stem.includes(query) ||
-      question.tags.some((tag) => tag.includes(query));
-    return (
-      matchesQuery &&
-      (type === "all" || question.type === type) &&
-      (status === "all" || question.status === status)
-    );
-  });
+  const filtered = useMemo(
+    () =>
+      questions.filter((question) => {
+        const matchesQuery =
+          question.stem.includes(query) ||
+          question.tags.some((tag) => tag.includes(query));
+        return (
+          matchesQuery &&
+          (type === "all" || question.type === type) &&
+          (status === "all" || question.status === status)
+        );
+      }),
+    [questions, query, type, status],
+  );
 
   const answerPlaceholder = (questionType: QuestionType) => {
     if (questionType === "multiple")

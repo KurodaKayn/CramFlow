@@ -69,8 +69,9 @@ export function DashboardPage() {
   const { data: planDays, isPending } = usePlan();
   const today = planDays?.[0];
   const [fallbackDay] = useState(() => dateKey(new Date()));
-  const plans = new Map(
-    today?.projects.map((project) => [project.id, project]),
+  const plans = useMemo(
+    () => new Map(today?.projects.map((project) => [project.id, project])),
+    [today?.projects],
   );
   const day = today?.day ?? fallbackDay;
   const { range = 7 } = useSearch({ from: "/auth/layout/dashboard" });
@@ -86,23 +87,24 @@ export function DashboardPage() {
     { value: 30, label: t("study.dashboard.last30Days") },
   ];
   const start = new Date(`${day}T12:00:00`);
-  const next = banks
-    .filter((b) => b.planId && b.examDate >= day)
-    .sort((a, b) => a.examDate.localeCompare(b.examDate))[0];
-  const scoredProjects = banks
-    .map((bank) => ({ bank, score: plans.get(bank.id)?.score }))
-    .filter(
-      (item): item is { bank: (typeof banks)[number]; score: number } =>
-        item.score != null && item.bank.questionCount > 0,
-    );
-  const weighted = scoredProjects.reduce(
-    (sum, item) => sum + item.score * item.bank.questionCount,
-    0,
+  const next = useMemo(
+    () =>
+      banks
+        .filter((b) => b.planId && b.examDate >= day)
+        .sort((a, b) => a.examDate.localeCompare(b.examDate))[0],
+    [banks, day],
   );
-  const weightedQuestions = scoredProjects.reduce(
-    (sum, item) => sum + item.bank.questionCount,
-    0,
-  );
+  const { weighted, weightedQuestions } = useMemo(() => {
+    let weighted = 0;
+    let weightedQuestions = 0;
+    for (const bank of banks) {
+      const score = plans.get(bank.id)?.score;
+      if (score == null || bank.questionCount <= 0) continue;
+      weighted += score * bank.questionCount;
+      weightedQuestions += bank.questionCount;
+    }
+    return { weighted, weightedQuestions };
+  }, [banks, plans]);
   const exam = next && parseISO(next.examDate);
   const { daily, studied } = useMemo(() => {
     const daily = new Map<string, { answered: number; correct: number }>();

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "@tanstack/react-router";
@@ -10,7 +10,7 @@ import type { Question } from "@/model/mock-data";
 import { diffChars } from "diff";
 import { confusablePairs, resolveOptionPlaceholders } from "@cramflow/shared";
 
-function Diff({ a, b }: { a: string; b: string }) {
+const Diff = memo(function Diff({ a, b }: { a: string; b: string }) {
   const changes = diffChars(b, a, { maxEditLength: 500 }) ?? [
     { value: a, added: true, removed: false },
   ];
@@ -32,7 +32,7 @@ function Diff({ a, b }: { a: string; b: string }) {
         )}
     </>
   );
-}
+});
 export function ConfusablesPage() {
   const { t } = useTranslation();
   const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });

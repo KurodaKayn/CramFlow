@@ -200,7 +200,20 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       aiConvert: "Convert with AI and preview",
       formatAria: "Import format",
       extracting: "Extracting…",
-      fileHint: "JSON, CSV or screenshot (PNG, JPEG, WebP)",
+      staticTab: "Static import",
+      aiTab: "Dynamic AI import",
+      staticHint: "Validate JSON or CSV against the template without using AI.",
+      uploadStatic: "Choose JSON / CSV",
+      template: "Download {{format}} template",
+      script: "Download Chaoxing export script",
+      fileHint: "Static import accepts JSON and CSV files only.",
+      uploadAi: "Upload screenshot",
+      aiHint:
+        "Paste questions in any format or upload a screenshot. Conversion sends the content to the selected model.",
+      aiPlaceholder:
+        "Paste questions, options, answers and explanations here in any format.",
+      aiFileHint: "Choose a PNG, JPEG or WebP screenshot.",
+      editSource: "Back to source",
       imageNotice:
         "AI conversion sends this screenshot to the selected model. Choose a vision model and check the answers before importing.",
       imageAlt: "Screenshot preview",

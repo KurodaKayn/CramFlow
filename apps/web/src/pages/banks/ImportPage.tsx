@@ -1,54 +1,28 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
-import { translateError } from "@/lib/i18n";
+import { useState } from "react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
-  previewQuestions,
   resolveOptionPlaceholders,
-  screenshotSchema,
   type ImportPreview,
   type QuestionImportIssue,
-  type Screenshot,
 } from "@cramflow/shared";
-import { labelFrom } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { PageHeader } from "@/components/shared";
-import { models, convert, type Model } from "@/lib/models";
+import { ImportSources } from "@/features/banks";
+import { translateError } from "@/lib/i18n";
 import { useAppStore } from "@/model/store";
 import { api } from "@/lib/api";
 
-const example = JSON.stringify(
-  [
-    {
-      type: "single",
-      stem: "What is the default port for HTTP?",
-      options: ["80", "443", "22"],
-      answer: ["A"],
-      explanation: "HTTP listens on port 80 by default; HTTPS uses 443.",
-      tags: ["Network"],
-      difficulty: "easy",
-    },
-  ],
-  null,
-  2,
-);
 export function ImportPage() {
-  const { t } = useTranslation();
   const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
+  return <BankImport key={bankId} bankId={bankId} />;
+}
+
+function BankImport({ bankId }: { bankId: string }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const existing = useAppStore((state) => state.questions);
-  const [text, setText] = useState("");
-  const [format, setFormat] = useState<"json" | "csv">("json");
   const [rows, setRows] = useState<ImportPreview[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
@@ -58,81 +32,19 @@ export function ImportPage() {
     imported: number;
     skipped: number;
   } | null>(null);
-  const [configs, setConfigs] = useState<Model[]>([]);
-  const [extracting, setExtracting] = useState(false);
-  const [aiConfigId, setAiConfigId] = useState("");
-  const [aiBusy, setAiBusy] = useState(false);
-  const previewVersion = useRef(0);
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const configs = await models(useAppStore.getState().owner);
-        setConfigs(configs);
-        setAiConfigId(configs[0]?.id ?? "");
-      } catch (error) {
-        setError(translateError((error as Error).message));
-      }
-    };
-    void load();
-  }, []);
-  const [image, setImage] = useState<Screenshot>();
-  const convertWithAi = async () => {
-    if (!aiConfigId || (!image && !text.trim()) || aiBusy) return;
-    setAiBusy(true);
-    const requestVersion = ++previewVersion.current;
-    setError("");
-    setConvertIssues([]);
-    try {
-      const converted = await convert(
-        configs.find((c) => c.id === aiConfigId)!,
-        text,
-        image,
-      );
-      const convertedText = JSON.stringify(converted.questions, null, 2);
-      const preview = previewQuestions(
-        convertedText,
-        "json",
-        existing.filter((q) => q.bankId === bankId),
-      );
-      if (requestVersion !== previewVersion.current) return;
-      setImage(undefined);
-      setText(convertedText);
-      setFormat("json");
-      setRows(preview);
-      setConvertIssues(converted.errors ?? []);
-      setSelected(
-        new Set(
-          preview.filter((r) => r.question && !r.duplicate).map((r) => r.row),
-        ),
-      );
-    } catch (error) {
-      setError(translateError((error as Error).message));
-    } finally {
-      setAiBusy(false);
-    }
-  };
-  const parse = () => {
-    previewVersion.current++;
-    try {
-      const preview = previewQuestions(
-        text,
-        format,
-        existing.filter((q) => q.bankId === bankId),
-      );
-      setRows(preview);
-      setConvertIssues([]);
-      setSelected(
-        new Set(
-          preview.filter((r) => r.question && !r.duplicate).map((r) => r.row),
-        ),
-      );
-      setError("");
-      setResult(null);
-    } catch (error) {
-      setError(translateError((error as Error).message));
-      setRows([]);
-    }
-  };
+
+  function showPreview(
+    preview: ImportPreview[],
+    issues: QuestionImportIssue[] = [],
+  ) {
+    setRows(preview);
+    setConvertIssues(issues);
+    setSelected(
+      new Set(
+        preview.filter((r) => r.question && !r.duplicate).map((r) => r.row),
+      ),
+    );
+  }
   const confirm = async () => {
     if (busy || !selected.size) return;
     setBusy(true);
@@ -171,7 +83,7 @@ export function ImportPage() {
         </p>
       )}
       {result && (
-        <div className="space-y-5 border-t py-8">
+        <div className="flex flex-col items-start gap-5 border-t py-8">
           <h2 className="text-lg font-medium">{t("banks.import.done")}</h2>
           <p className="text-sm">
             {t("banks.import.resultSummary", {
@@ -181,188 +93,24 @@ export function ImportPage() {
           </p>
           <Button
             onClick={() =>
-              navigate({
-                to: "/banks/$bankId/questions",
-                params: { bankId: bankId },
-              })
+              navigate({ to: "/banks/$bankId/questions", params: { bankId } })
             }
           >
             {t("banks.import.viewQuestions")}
-            <ArrowRight />
+            <ArrowRight data-icon="inline-end" />
           </Button>
           <Button variant="outline" onClick={() => setResult(null)}>
             {t("banks.import.continue")}
           </Button>
         </div>
       )}
-      {!result && !rows.length && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-3 flex-wrap">
-            <Select
-              itemToStringLabel={labelFrom(
-                configs.map((c) => ({
-                  value: c.id,
-                  label: `${c.model} · ${c.storage} · ${c.id.slice(0, 6)}`,
-                })),
-              )}
-              value={aiConfigId}
-              onValueChange={(v) => v && setAiConfigId(v)}
-              disabled={aiBusy || !configs.length}
-            >
-              <SelectTrigger
-                aria-label={t("banks.import.modelAria")}
-                className="max-w-full text-xs"
-              >
-                <SelectValue
-                  placeholder={
-                    !configs.length ? t("banks.import.noModels") : undefined
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {configs.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.model} · {c.storage} · {c.id.slice(0, 6)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              variant="outline"
-              disabled={!aiConfigId || aiBusy || extracting}
-              onClick={() => void convertWithAi()}
-            >
-              {aiBusy ? t("banks.import.aiBusy") : t("banks.import.aiConvert")}
-            </Button>
-            <Select
-              itemToStringLabel={labelFrom([
-                { value: "json", label: "JSON" },
-                { value: "csv", label: "CSV" },
-              ])}
-              disabled={!!image || aiBusy}
-              value={format}
-              onValueChange={(v) => {
-                previewVersion.current++;
-                setFormat(v as "json" | "csv");
-              }}
-            >
-              <SelectTrigger aria-label={t("banks.import.formatAria")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="json">JSON</SelectItem>
-                <SelectItem value="csv">CSV</SelectItem>
-              </SelectContent>
-            </Select>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs">
-              <Upload className="size-4" />
-              {extracting
-                ? t("banks.import.extracting")
-                : t("banks.import.fileHint")}
-              <input
-                type="file"
-                className="sr-only"
-                disabled={extracting || aiBusy}
-                accept=".json,.csv,image/png,image/jpeg,image/webp"
-                onChange={async (e) => {
-                  previewVersion.current++;
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  e.target.value = "";
-                  setImage(undefined);
-                  setRows([]);
-                  if (file.size > 5_000_000) {
-                    setError(t("import.too_large"));
-                    return;
-                  }
-                  try {
-                    setExtracting(true);
-                    const version = previewVersion.current;
-                    if (file.type.startsWith("image/")) {
-                      const data = await new Promise<string>(
-                        (resolve, reject) => {
-                          const reader = new FileReader();
-                          reader.onload = () =>
-                            resolve(String(reader.result).split(",")[1]);
-                          reader.onerror = () => reject(reader.error);
-                          reader.readAsDataURL(file);
-                        },
-                      );
-                      if (version !== previewVersion.current) return;
-                      const parsed = screenshotSchema.safeParse({
-                        type: file.type,
-                        data,
-                      });
-                      if (!parsed.success)
-                        throw new Error(t("banks.import.fileHint"));
-                      setImage(parsed.data);
-                      setError("");
-                      return;
-                    }
-                    if (!/\.(json|csv)$/i.test(file.name))
-                      throw new Error(t("banks.import.fileHint"));
-                    const extracted = await file.text();
-                    if (version !== previewVersion.current) return;
-                    if (!extracted.trim())
-                      throw new Error(t("banks.import.noText"));
-                    setText(extracted);
-                    setFormat(/\.csv$/i.test(file.name) ? "csv" : "json");
-                    setError("");
-                  } catch (e) {
-                    setError(translateError((e as Error).message));
-                  } finally {
-                    setExtracting(false);
-                  }
-                }}
-              />
-            </label>
-          </div>
-          <p className="text-xs leading-6 text-muted-foreground">
-            {t("banks.import.fieldsHint")}
-          </p>
-          {image ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                {t("banks.import.imageNotice")}
-                <Button
-                  variant="outline"
-                  disabled={aiBusy}
-                  onClick={() => setImage(undefined)}
-                >
-                  {t("banks.import.removeImage")}
-                </Button>
-              </div>
-              <img
-                className="max-h-80 max-w-full object-contain"
-                alt={t("banks.import.imageAlt")}
-                src={`data:${image.type};base64,${image.data}`}
-              />
-            </div>
-          ) : (
-            <>
-              <Textarea
-                aria-label={t("banks.import.contentAria")}
-                value={text}
-                onChange={(e) => {
-                  previewVersion.current++;
-                  setRows([]);
-                  setText(e.target.value);
-                }}
-                placeholder={example}
-                className="min-h-80 bg-background p-4 font-mono text-xs leading-6"
-              />
-              <div className="flex justify-end">
-                <Button onClick={parse}>
-                  {t("banks.import.validate")}
-                  <ArrowRight />
-                </Button>
-              </div>
-            </>
-          )}
+      {!result && (
+        <div hidden={rows.length > 0}>
+          <ImportSources bankId={bankId} onPreview={showPreview} />
         </div>
       )}
       {!result && rows.length > 0 && (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <p className="text-sm">
             {t("banks.import.previewSummary", {
               total: rows.length,
@@ -370,13 +118,13 @@ export function ImportPage() {
             })}
           </p>
           {convertIssues.length > 0 && (
-            <div role="status" className="space-y-1 text-xs">
+            <div role="status" className="flex flex-col gap-1 text-xs">
               <p className="text-destructive">
                 {t("banks.import.partialErrors", {
                   n: convertIssues.length,
                 })}
               </p>
-              <ul className="space-y-1 text-muted-foreground">
+              <ul className="flex flex-col gap-1 text-muted-foreground">
                 {convertIssues.map((issue) => (
                   <li key={issue.row}>
                     {t("banks.import.partialErrorRow", {
@@ -396,7 +144,7 @@ export function ImportPage() {
                 <Checkbox
                   className="mt-1"
                   checked={selected.has(row.row)}
-                  disabled={!row.question || row.duplicate}
+                  disabled={busy || !row.question || row.duplicate}
                   onCheckedChange={() =>
                     setSelected((old) => {
                       const next = new Set(old);
@@ -414,7 +162,10 @@ export function ImportPage() {
                     {row.question?.stem}
                   </p>
                   {row.question?.options.map((option, i) => (
-                    <p key={i} className="mt-1 text-xs text-muted-foreground">
+                    <p
+                      key={String.fromCharCode(65 + i)}
+                      className="mt-1 text-xs text-muted-foreground"
+                    >
                       {String.fromCharCode(65 + i)}. {option}
                     </p>
                   ))}
@@ -433,8 +184,8 @@ export function ImportPage() {
                       })}
                     </p>
                   )}
-                  {row.errors.map((message, i) => (
-                    <p key={i} className="mt-1 text-xs text-destructive">
+                  {[...new Set(row.errors)].map((message) => (
+                    <p key={message} className="mt-1 text-xs text-destructive">
                       {translateError(message)}
                     </p>
                   ))}
@@ -443,12 +194,19 @@ export function ImportPage() {
             ))}
           </div>
           <div className="flex justify-between">
-            <Button variant="outline" onClick={() => setRows([])}>
-              <ArrowLeft />
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setRows([]);
+                setError("");
+              }}
+            >
+              <ArrowLeft data-icon="inline-start" />
               {t("banks.import.backToEdit")}
             </Button>
             <Button disabled={busy || !selected.size} onClick={confirm}>
-              <Check />
+              <Check data-icon="inline-start" />
               {busy
                 ? t("banks.import.saving")
                 : t("banks.import.confirm", { n: selected.size })}

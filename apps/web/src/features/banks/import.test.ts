@@ -1,4 +1,8 @@
 import { expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { parseHTML } from "linkedom";
+import { ImportSources } from "./ImportSources";
 import {
   complete,
   conversionJsonSchema,
@@ -12,6 +16,33 @@ import {
   stripOptionLabels,
   stripQuestionNumber,
 } from "@cramflow/shared";
+
+it("默认显示静态导入、模板及学习通脚本下载，不显示模型选择", () => {
+  const html = renderToStaticMarkup(
+    createElement(ImportSources, { bankId: "test", onPreview: vi.fn() }),
+  );
+  const { document } = parseHTML(html);
+  expect(document.querySelectorAll('[data-slot="tabs-trigger"]')).toHaveLength(
+    2,
+  );
+  expect(
+    document.querySelector("input[type=file]")?.getAttribute("accept"),
+  ).toBe(".json,.csv");
+  expect(
+    document
+      .querySelector('a[download="chaoxing.user.js"]')
+      ?.getAttribute("href"),
+  ).toBe("/chaoxing.user.js");
+  const url = document
+    .querySelector('a[download="cramflow.json"]')!
+    .getAttribute("href")!;
+  expect(
+    previewQuestions(
+      decodeURIComponent(url.slice(url.indexOf(",") + 1)),
+      "json",
+    )[0].question,
+  ).toBeDefined();
+});
 
 it("截图转换使用兼容接口的非流式图片请求，拒绝无效编码", async () => {
   expect(
@@ -65,6 +96,31 @@ it("清理题号和选项字母前缀，不误删正常内容", () => {
     "D型血",
   ]);
   expect(stripOptionLabels(["B树", "B+树"])).toEqual(["B树", "B+树"]);
+});
+
+it("静态导入拒绝非模板内容，保留题型约束与旧版导出兼容性", () => {
+  expect(() => previewQuestions("任意试题", "json")).toThrow(
+    "import.json_parse_error",
+  );
+  expect(() => previewQuestions("{}", "json")).toThrow("import.json_not_array");
+  expect(() =>
+    previewQuestions("type,stem,answers\nblank,问题,A", "csv"),
+  ).toThrow("import.csv_parse_error");
+  const row = { type: "blank", stem: "问题", answer: ["A"] };
+  const rows = previewQuestions(
+    JSON.stringify([
+      { ...row, custom: true },
+      { ...row, type: "single" },
+      { ...row, id: "q", bankId: "b", mastery: 10 },
+      row,
+    ]),
+    "json",
+  );
+  expect(rows[0].question).toBeUndefined();
+  expect(rows[1].errors).toContain("validation.choice.need_options");
+  expect(rows[2].question).toMatchObject(row);
+  expect(rows[2].question).not.toHaveProperty("mastery");
+  expect(rows[3].duplicate).toBe(true);
 });
 
 it("导入校验错误返回可本地化的 i18n key", () => {

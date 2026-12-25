@@ -202,9 +202,18 @@ export function QuestionsPage() {
     const url = URL.createObjectURL(
       format === "csv"
         ? new Blob([questionsCsv(data)], { type: "text/csv;charset=utf-8" })
-        : new Blob([JSON.stringify(data, null, 2)], {
-            type: "application/json",
-          }),
+        : new Blob(
+            [
+              JSON.stringify(
+                data.map((q) => questionSchema.parse(q)),
+                null,
+                2,
+              ),
+            ],
+            {
+              type: "application/json",
+            },
+          ),
     );
     const anchor = document.createElement("a");
     anchor.href = url;

@@ -1,5 +1,7 @@
 import type { MasteryStatus, QuestionType } from "@/model/mock-data";
 
+export { ImportSources } from "./ImportSources";
+
 export const types: QuestionType[] = [
   "single",
   "multiple",

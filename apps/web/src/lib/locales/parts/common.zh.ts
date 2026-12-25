@@ -175,7 +175,8 @@ export const commonZh = {
   import: {
     too_large: "导入文件不能超过 5 MB",
     json_not_array: "JSON 顶层必须为题目数组",
-    csv_parse_error: "CSV 格式错误",
+    json_parse_error: "JSON 格式错误，请对照模板检查括号、引号和逗号。",
+    csv_parse_error: "CSV 格式错误，请对照模板检查表头和每行的列数。",
     batch_limit: "每次导入 1–5000 道题",
   },
   ai: {

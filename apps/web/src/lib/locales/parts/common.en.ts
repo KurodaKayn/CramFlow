@@ -175,7 +175,10 @@ export const commonEn: typeof import("./common.zh").commonZh = {
   import: {
     too_large: "Import file must not exceed 5 MB",
     json_not_array: "JSON top level must be an array of questions",
-    csv_parse_error: "Malformed CSV",
+    json_parse_error:
+      "Invalid JSON. Check brackets, quotes and commas against the template.",
+    csv_parse_error:
+      "Invalid CSV. Check headers and column counts against the template.",
     batch_limit: "Import between 1 and 5000 questions",
   },
   ai: {

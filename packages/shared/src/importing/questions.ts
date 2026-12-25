@@ -62,6 +62,18 @@ export function questionsCsv(items: QuestionInput[]) {
   );
 }
 
+const importSchema = questionSchema.strict();
+// 旧版题库 JSON 导出包含学习进度，允许读取但不导入这些字段。
+const progressFields = [
+  "id",
+  "bankId",
+  "mastery",
+  "status",
+  "inMistakes",
+  "wrongCount",
+  "correctStreak",
+];
+
 export function previewQuestions(
   text: string,
   format: "json" | "csv",
@@ -70,18 +82,36 @@ export function previewQuestions(
   let records: unknown[];
   if (text.length > 5_000_000) throw new Error("import.too_large");
   if (format === "json") {
-    const parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
+    } catch {
+      throw new Error("import.json_parse_error");
+    }
     if (!Array.isArray(parsed)) throw new Error("import.json_not_array");
+    for (const row of parsed) {
+      if (row && typeof row === "object" && "bankId" in row && "id" in row) {
+        for (const key of progressFields) delete row[key];
+      }
+    }
     records = parsed;
   } else {
     const parsed = Papa.parse<Record<string, string>>(
       text.replace(/^\uFEFF/, ""),
       {
         header: true,
+        delimiter: ",",
         skipEmptyLines: "greedy",
       },
     );
-    if (parsed.errors.length) throw new Error("import.csv_parse_error");
+    const fields = parsed.meta.fields ?? [];
+    if (
+      parsed.errors.length ||
+      fields.some((key) => !Object.hasOwn(questionSchema.shape, key)) ||
+      !["type", "stem", "answer"].every((key) => fields.includes(key))
+    ) {
+      throw new Error("import.csv_parse_error");
+    }
     records = parsed.data.map((row) => {
       const result: Record<string, unknown> = { ...row };
       for (const key of ["options", "answer", "tags"]) {
@@ -104,7 +134,7 @@ export function previewQuestions(
     throw new Error("import.batch_limit");
   const identities = new Set(existing.map(questionIdentity));
   return records.map((record, index) => {
-    const result = questionSchema.safeParse(record);
+    const result = importSchema.safeParse(record);
     if (!result.success) {
       return {
         row: index + 1,

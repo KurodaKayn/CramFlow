@@ -204,7 +204,6 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       aiTab: "Dynamic AI import",
       staticHint: "Validate JSON or CSV against the template without using AI.",
       uploadStatic: "Choose JSON / CSV",
-      template: "Download {{format}} template",
       script: "Download Chaoxing export script",
       fileHint: "Static import accepts JSON and CSV files only.",
       uploadAi: "Upload document or screenshot",

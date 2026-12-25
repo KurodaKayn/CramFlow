@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Bot, Download, FileJson, Upload } from "lucide-react";
+import { ArrowRight, Bot, FileJson, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   previewQuestions,
@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import chaoxingLogo from "@/assets/chaoxing-logo.svg";
 import { translateError } from "@/lib/i18n";
 import { models, convert, type Model } from "@/lib/models";
 import { labelFrom } from "@/lib/utils";
@@ -242,14 +243,6 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
             </Select>
             {upload}
             <a
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-              download={`cramflow.${format}`}
-              href={`data:text/plain;charset=utf-8,${encodeURIComponent(templates[format])}`}
-            >
-              <Download data-icon="inline-start" />
-              {t("banks.import.template", { format: format.toUpperCase() })}
-            </a>
-            <a
               className={buttonVariants({
                 variant: "ghost",
                 size: "sm",
@@ -258,7 +251,12 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
               href="/chaoxing.user.js"
               download="chaoxing.user.js"
             >
-              <Download data-icon="inline-start" />
+              <img
+                src={chaoxingLogo}
+                alt=""
+                aria-hidden
+                className="size-4 shrink-0"
+              />
               {t("banks.import.script")}
             </a>
           </div>

@@ -195,7 +195,6 @@ export const banksZh = {
       aiTab: "AI 动态导入",
       staticHint: "直接校验符合模板的 JSON 或 CSV，不调用 AI。",
       uploadStatic: "选择 JSON / CSV",
-      template: "下载 {{format}} 模板",
       script: "下载学习通导出脚本",
       fileHint: "静态导入仅支持 JSON 或 CSV 文件。",
       uploadAi: "上传文档或截图",

@@ -18,7 +18,7 @@ import {
   stripQuestionNumber,
 } from "@cramflow/shared";
 
-it("默认显示静态导入、模板及学习通脚本下载，不显示模型选择", () => {
+it("默认显示静态导入和学习通脚本下载，不显示模板下载与模型选择", () => {
   const html = renderToStaticMarkup(
     createElement(ImportSources, { bankId: "test", onPreview: vi.fn() }),
   );
@@ -29,20 +29,12 @@ it("默认显示静态导入、模板及学习通脚本下载，不显示模型�
   expect(
     document.querySelector("input[type=file]")?.getAttribute("accept"),
   ).toBe(".json,.csv");
-  expect(
-    document
-      .querySelector('a[download="chaoxing.user.js"]')
-      ?.getAttribute("href"),
-  ).toBe("/chaoxing.user.js");
-  const url = document
-    .querySelector('a[download="cramflow.json"]')!
-    .getAttribute("href")!;
-  expect(
-    previewQuestions(
-      decodeURIComponent(url.slice(url.indexOf(",") + 1)),
-      "json",
-    )[0].question,
-  ).toBeDefined();
+  const scriptLink = document.querySelector('a[download="chaoxing.user.js"]');
+  expect(scriptLink?.getAttribute("href")).toBe("/chaoxing.user.js");
+  const logoSrc = scriptLink?.querySelector("img")?.getAttribute("src") ?? "";
+  expect(logoSrc.startsWith("data:image/svg+xml")).toBe(true);
+  expect(decodeURIComponent(logoSrc)).toContain("#ED1B23");
+  expect(document.querySelector('a[download="cramflow.json"]')).toBeNull();
 });
 
 it("AI 导入保留自由文本并拒绝不支持的文件", async () => {

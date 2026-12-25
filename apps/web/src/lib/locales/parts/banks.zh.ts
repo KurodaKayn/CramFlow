@@ -73,7 +73,8 @@ export const banksZh = {
       backToList: "返回项目列表",
       tabOverview: "概览",
       tabQuestions: "题库管理",
-      tabImport: "导入题目",
+      tabImportStatic: "静态导入/导出",
+      tabImportAi: "AI 智能识别题目",
       tabMistakes: "错题本",
       tabConfusables: "易混辨析",
       importAction: "导入题目",
@@ -178,7 +179,6 @@ export const banksZh = {
       save: "保存题目",
     },
     import: {
-      title: "导入题目",
       description:
         "JSON / CSV → 逐行校验与精确去重 → 确认入库。不会自动导入无效或重复题目。",
       done: "导入完成",
@@ -189,11 +189,9 @@ export const banksZh = {
       noModels: "请先在设置中添加模型",
       aiBusy: "AI 转换中…",
       aiConvert: "AI 转换并预览",
-      formatAria: "导入格式",
+      formatAria: "文件格式",
       extracting: "提取中…",
-      staticTab: "静态导入",
-      aiTab: "AI 动态导入",
-      staticHint: "直接校验符合模板的 JSON 或 CSV，不调用 AI。",
+      export: "导出",
       uploadStatic: "选择 JSON / CSV",
       script: "下载学习通导出脚本",
       fileHint: "静态导入仅支持 JSON 或 CSV 文件。",
@@ -209,8 +207,6 @@ export const banksZh = {
       imageAlt: "待识别截图",
       removeImage: "移除截图",
       noText: "没有可提取的文字，请使用截图识别",
-      fieldsHint:
-        "字段：type、stem、options、answer、explanation、tags、difficulty。CSV 中数组字段使用 JSON 数组或竖线 | 分隔；判断题答案为 T 或 F，选择题答案为 A、B 等字母，填空答案按空排列，简答为一个完整参考答案。",
       contentAria: "导入内容",
       validate: "校验并预览",
       previewSummary:

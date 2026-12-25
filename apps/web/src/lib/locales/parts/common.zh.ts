@@ -39,7 +39,8 @@ export const commonZh = {
   },
   breadcrumb: {
     questions: "题目管理",
-    import: "导入题目",
+    import: "静态导入/导出",
+    aiImport: "AI 智能识别题目",
     mistakes: "错题本",
     confusables: "易混辨析",
     practice: "抽题练习",

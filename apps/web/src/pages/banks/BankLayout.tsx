@@ -50,9 +50,14 @@ export function BankLayout() {
       end: false,
     },
     {
-      label: t("banks.layout.tabImport"),
+      label: t("banks.layout.tabImportStatic"),
       to: "/banks/$bankId/import",
-      end: false,
+      end: true,
+    },
+    {
+      label: t("banks.layout.tabImportAi"),
+      to: "/banks/$bankId/import/ai",
+      end: true,
     },
     {
       label: t("banks.layout.tabMistakes"),

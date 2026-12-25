@@ -325,6 +325,7 @@ export function DashboardLayout() {
   const banks = useAppStore((state) => state.banks);
   const bankId = location.pathname.match(/^\/banks\/([^/]+)/)?.[1];
   const subPage = location.pathname.match(/^\/banks\/[^/]+\/([^/]+)/)?.[1];
+  const isAiImport = /^\/banks\/[^/]+\/import\/ai\/?$/.test(location.pathname);
   const currentBank = banks.find((bank) => bank.id === bankId);
   let breadcrumbs: { label: string; to?: "/banks" | "/banks/$bankId" }[] = [
     {
@@ -345,7 +346,11 @@ export function DashboardLayout() {
     }
     breadcrumbs.push({
       label: subPage
-        ? t(bankSubPages[subPage] ?? "breadcrumb.projectDetail")
+        ? t(
+            isAiImport
+              ? "breadcrumb.aiImport"
+              : (bankSubPages[subPage] ?? "breadcrumb.projectDetail"),
+          )
         : (currentBank?.name ?? t("breadcrumb.projectDetail")),
     });
   }

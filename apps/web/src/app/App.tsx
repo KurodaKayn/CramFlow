@@ -163,7 +163,12 @@ export const routeTree = root.addChildren([
         createRoute({
           getParentRoute: () => bank,
           path: "import",
-          component: ImportPage,
+          component: () => <ImportPage mode="static" />,
+        }),
+        createRoute({
+          getParentRoute: () => bank,
+          path: "import/ai",
+          component: () => <ImportPage mode="ai" />,
         }),
         createRoute({
           getParentRoute: () => bank,

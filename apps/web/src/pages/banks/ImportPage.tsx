@@ -15,12 +15,18 @@ import { translateError } from "@/lib/i18n";
 import { useAppStore } from "@/model/store";
 import { api } from "@/lib/api";
 
-export function ImportPage() {
+export function ImportPage({ mode }: { mode: "static" | "ai" }) {
   const { bankId } = useParams({ from: "/auth/layout/banks/$bankId" });
-  return <BankImport key={bankId} bankId={bankId} />;
+  return <BankImport key={`${bankId}-${mode}`} bankId={bankId} mode={mode} />;
 }
 
-function BankImport({ bankId }: { bankId: string }) {
+function BankImport({
+  bankId,
+  mode,
+}: {
+  bankId: string;
+  mode: "static" | "ai";
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [rows, setRows] = useState<ImportPreview[]>([]);
@@ -76,7 +82,13 @@ function BankImport({ bankId }: { bankId: string }) {
   };
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title={t("banks.import.title")} />
+      <PageHeader
+        title={t(
+          mode === "ai"
+            ? "banks.layout.tabImportAi"
+            : "banks.layout.tabImportStatic",
+        )}
+      />
       {error && (
         <p role="alert" className="mb-4 text-sm text-destructive">
           {error}
@@ -106,7 +118,7 @@ function BankImport({ bankId }: { bankId: string }) {
       )}
       {!result && (
         <div hidden={rows.length > 0}>
-          <ImportSources bankId={bankId} onPreview={showPreview} />
+          <ImportSources bankId={bankId} mode={mode} onPreview={showPreview} />
         </div>
       )}
       {!result && rows.length > 0 && (

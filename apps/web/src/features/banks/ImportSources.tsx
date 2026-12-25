@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Bot, FileJson, Upload } from "lucide-react";
+import { ArrowRight, Download, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   previewQuestions,
+  questionSchema,
   questionsCsv,
   screenshotSchema,
   type ImportPreview,
@@ -11,7 +12,6 @@ import {
   type Screenshot,
 } from "@cramflow/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -55,12 +55,13 @@ const formats = [
 
 type SourceProps = {
   bankId: string;
+  mode: "static" | "ai";
   onPreview: (rows: ImportPreview[], issues?: QuestionImportIssue[]) => void;
 };
 
-export function ImportSources({ bankId, onPreview }: SourceProps) {
+export function ImportSources({ bankId, mode, onPreview }: SourceProps) {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<"static" | "ai">("static");
+  const isStatic = mode === "static";
   const [format, setFormat] = useState<keyof typeof templates>("json");
   const [structured, setStructured] = useState("");
   const [source, setSource] = useState("");
@@ -71,9 +72,13 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"file" | "ai" | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const isStatic = mode === "static";
   const model = configs.find((c) => c.id === modelId);
   const owner = useAppStore((s) => s.owner);
+  const questions = useAppStore((s) => s.questions);
+  const bankQuestions = questions.filter((q) => q.bankId === bankId);
+  const bankName = useAppStore(
+    (s) => s.banks.find((bank) => bank.id === bankId)?.name,
+  );
   useEffect(() => {
     if (isStatic) return;
     let active = true;
@@ -162,6 +167,31 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
     }
   }
 
+  function exportQuestions() {
+    const url = URL.createObjectURL(
+      format === "csv"
+        ? new Blob([questionsCsv(bankQuestions)], {
+            type: "text/csv;charset=utf-8",
+          })
+        : new Blob(
+            [
+              JSON.stringify(
+                bankQuestions.map((q) => questionSchema.parse(q)),
+                null,
+                2,
+              ),
+            ],
+            { type: "application/json" },
+          ),
+    );
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    const safeName = (bankName ?? "cramflow").replace(/[\\/:*?"<>|]/g, "_");
+    anchor.download = `${safeName}.${format}`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   const upload = (
     <>
       <Button
@@ -196,27 +226,8 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
   const convertLabel =
     busy === "ai" ? t("banks.import.aiBusy") : t("banks.import.aiConvert");
   return (
-    <Tabs
-      value={mode}
-      onValueChange={(value) => {
-        setMode(value === "ai" ? "ai" : "static");
-        setError("");
-      }}
-      className="gap-5"
-    >
-      <div className="border-b">
-        <TabsList variant="line" aria-label={t("banks.import.title")}>
-          <TabsTrigger disabled={!!busy} value="static">
-            <FileJson />
-            {t("banks.import.staticTab")}
-          </TabsTrigger>
-          <TabsTrigger disabled={!!busy} value="ai">
-            <Bot />
-            {t("banks.import.aiTab")}
-          </TabsTrigger>
-        </TabsList>
-      </div>
-      <TabsContent value="static">
+    <div className="flex flex-col gap-5">
+      {isStatic ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <Select
@@ -242,6 +253,14 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
               </SelectContent>
             </Select>
             {upload}
+            <Button
+              variant="outline"
+              disabled={!bankQuestions.length}
+              onClick={exportQuestions}
+            >
+              <Download data-icon="inline-start" />
+              {t("banks.import.export")}
+            </Button>
             <a
               className={buttonVariants({
                 variant: "ghost",
@@ -260,9 +279,6 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
               {t("banks.import.script")}
             </a>
           </div>
-          <p className="text-xs leading-5 text-muted-foreground">
-            {t("banks.import.staticHint")} {t("banks.import.fieldsHint")}
-          </p>
           <Textarea
             aria-label={t("banks.import.contentAria")}
             aria-invalid={!!error}
@@ -276,8 +292,7 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
             className="min-h-80 max-h-[55vh] p-4 font-mono leading-6"
           />
         </div>
-      </TabsContent>
-      <TabsContent value="ai">
+      ) : (
         <div className="flex flex-col gap-4">
           {editingJson ? (
             <>
@@ -381,19 +396,21 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
             </>
           )}
         </div>
-      </TabsContent>
+      )}
       <Tooltip open={!!error}>
         <TooltipTrigger render={<div className="h-px -my-2.5" />} />
         <TooltipContent side="bottom" role="alert">
           {error}
         </TooltipContent>
       </Tooltip>
-      <div className="flex justify-end">
-        <Button onClick={submit} disabled={!!busy || !canSubmit}>
-          {validateOnly ? t("banks.import.validate") : convertLabel}
-          <ArrowRight data-icon="inline-end" />
-        </Button>
-      </div>
-    </Tabs>
+      <Button
+        className="w-full"
+        onClick={submit}
+        disabled={!!busy || !canSubmit}
+      >
+        {validateOnly ? t("banks.import.validate") : convertLabel}
+        <ArrowRight data-icon="inline-end" />
+      </Button>
+    </div>
   );
 }

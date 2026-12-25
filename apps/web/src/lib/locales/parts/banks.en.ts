@@ -78,7 +78,8 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       backToList: "Back to projects",
       tabOverview: "Overview",
       tabQuestions: "Questions",
-      tabImport: "Import",
+      tabImportStatic: "Static import / export",
+      tabImportAi: "AI recognition",
       tabMistakes: "Mistakes",
       tabConfusables: "Confusables",
       importAction: "Import questions",
@@ -186,7 +187,6 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       save: "Save question",
     },
     import: {
-      title: "Import questions",
       description:
         "JSON / CSV → row-by-row validation and exact de-duplication → confirm to import. Invalid or duplicate questions are never imported automatically.",
       done: "Import complete",
@@ -198,11 +198,9 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       noModels: "Add a model in settings first",
       aiBusy: "AI converting…",
       aiConvert: "Convert with AI and preview",
-      formatAria: "Import format",
+      formatAria: "File format",
       extracting: "Extracting…",
-      staticTab: "Static import",
-      aiTab: "Dynamic AI import",
-      staticHint: "Validate JSON or CSV against the template without using AI.",
+      export: "Export",
       uploadStatic: "Choose JSON / CSV",
       script: "Download Chaoxing export script",
       fileHint: "Static import accepts JSON and CSV files only.",
@@ -220,8 +218,6 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       imageAlt: "Screenshot preview",
       removeImage: "Remove screenshot",
       noText: "No text could be extracted — try a screenshot instead",
-      fieldsHint:
-        "Fields: type, stem, options, answer, explanation, tags, difficulty. In CSV use a JSON array or a pipe | to separate array fields; true/false answers are T or F, choice answers are letters such as A or B, blanks are ordered per blank, and essays take one complete reference answer.",
       contentAria: "Import content",
       validate: "Validate and preview",
       previewSummary:

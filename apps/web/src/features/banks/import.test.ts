@@ -18,13 +18,17 @@ import {
   stripQuestionNumber,
 } from "@cramflow/shared";
 
-it("默认显示静态导入和学习通脚本下载，不显示模板下载与模型选择", () => {
+it("静态导入页直接展示校验区，不显示二级 tab、模板下载与模型选择", () => {
   const html = renderToStaticMarkup(
-    createElement(ImportSources, { bankId: "test", onPreview: vi.fn() }),
+    createElement(ImportSources, {
+      bankId: "test",
+      mode: "static",
+      onPreview: vi.fn(),
+    }),
   );
   const { document } = parseHTML(html);
   expect(document.querySelectorAll('[data-slot="tabs-trigger"]')).toHaveLength(
-    2,
+    0,
   );
   expect(
     document.querySelector("input[type=file]")?.getAttribute("accept"),
@@ -35,6 +39,33 @@ it("默认显示静态导入和学习通脚本下载，不显示模板下载与�
   expect(logoSrc.startsWith("data:image/svg+xml")).toBe(true);
   expect(decodeURIComponent(logoSrc)).toContain("#ED1B23");
   expect(document.querySelector('a[download="cramflow.json"]')).toBeNull();
+  expect(html).toContain("Choose JSON / CSV");
+  expect(html).not.toContain("Upload document or screenshot");
+  const exportButton = Array.from(document.querySelectorAll("button")).find(
+    (button) => button.textContent?.includes("Export"),
+  );
+  expect(exportButton).toBeTruthy();
+  expect(exportButton?.hasAttribute("disabled")).toBe(true);
+});
+
+it("AI 智能识别页只展示 AI 识别区，不再有二级 tab", () => {
+  const html = renderToStaticMarkup(
+    createElement(ImportSources, {
+      bankId: "test",
+      mode: "ai",
+      onPreview: vi.fn(),
+    }),
+  );
+  const { document } = parseHTML(html);
+  expect(document.querySelectorAll('[data-slot="tabs-trigger"]')).toHaveLength(
+    0,
+  );
+  expect(
+    document.querySelector("input[type=file]")?.getAttribute("accept"),
+  ).toContain(".docx,.pdf");
+  expect(document.querySelector('a[download="chaoxing.user.js"]')).toBeNull();
+  expect(html).toContain("Upload document or screenshot");
+  expect(html).not.toContain("Choose JSON / CSV");
 });
 
 it("AI 导入保留自由文本并拒绝不支持的文件", async () => {

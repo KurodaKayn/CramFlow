@@ -39,7 +39,8 @@ export const commonEn: typeof import("./common.zh").commonZh = {
   },
   breadcrumb: {
     questions: "Questions",
-    import: "Import",
+    import: "Static import / export",
+    aiImport: "AI recognition",
     mistakes: "Mistakes",
     confusables: "Confusables",
     practice: "Practice",

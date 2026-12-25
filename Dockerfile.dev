@@ -14,7 +14,7 @@ RUN apt-get update \
 
 WORKDIR /workspace
 
-EXPOSE 5173 3000
+EXPOSE 17352 18678
 
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh

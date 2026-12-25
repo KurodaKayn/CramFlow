@@ -8,15 +8,16 @@ services:
     init: true
     working_dir: /workspace
     ports:
-      - "127.0.0.1:5173:5173"
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:17352:17352"
+      - "127.0.0.1:18678:18678"
     env_file:
       - path: .env
         required: false
     environment:
       NODE_ENV: development
       HOST: 0.0.0.0
-      PORT: "3000"
+      PORT: "18678"
+      WEB_PORT: "17352"
       LEFTHOOK: "0"
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "300"

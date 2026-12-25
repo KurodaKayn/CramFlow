@@ -174,6 +174,8 @@ export const commonZh = {
   },
   import: {
     too_large: "导入文件不能超过 5 MB",
+    unsupported_file: "请选择 DOCX、PDF、TXT、Markdown、CSV、JSON 文件或截图。",
+    document_read_error: "无法读取文档，请检查格式和文件是否加密。",
     json_not_array: "JSON 顶层必须为题目数组",
     json_parse_error: "JSON 格式错误，请对照模板检查括号、引号和逗号。",
     csv_parse_error: "CSV 格式错误，请对照模板检查表头和每行的列数。",

@@ -79,6 +79,7 @@ function mimeOf(p: string): string {
       {
         ".html": "text/html",
         ".js": "application/javascript",
+        ".mjs": "application/javascript",
         ".css": "text/css",
         ".json": "application/json",
         ".svg": "image/svg+xml",

@@ -30,6 +30,7 @@ import { translateError } from "@/lib/i18n";
 import { models, convert, type Model } from "@/lib/models";
 import { labelFrom } from "@/lib/utils";
 import { useAppStore } from "@/model/store";
+import { aiFileTypes, extractDocumentText } from "./import-document";
 
 const example: QuestionInput[] = [
   {
@@ -105,6 +106,11 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
         if (!text.trim()) throw new Error("import.batch_limit");
         setStructured(text);
         setFormat(/\.csv$/i.test(file.name) ? "csv" : "json");
+      } else if (!file.type.startsWith("image/")) {
+        const text = await extractDocumentText(file);
+        if (!text) throw new Error(t("banks.import.noText"));
+        setSource(text);
+        setImage(undefined);
       } else {
         const data = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -141,6 +147,8 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
       if (isStatic) return preview(structured, format);
       if (converted !== undefined) return preview(converted, "json");
       if (!model) return;
+      if (!image && source.trim().length > 100_000)
+        throw new Error(t("banks.import.tooLong"));
       setBusy("ai");
       const result = await convert(model, image ? "" : source, image);
       const text = JSON.stringify(result.questions, null, 2);
@@ -170,7 +178,7 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
         ref={fileInput}
         type="file"
         disabled={!!busy}
-        accept={isStatic ? ".json,.csv" : "image/png,image/jpeg,image/webp"}
+        accept={isStatic ? ".json,.csv" : aiFileTypes}
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
@@ -357,6 +365,14 @@ export function ImportSources({ bankId, onPreview }: SourceProps) {
                   value={source}
                   disabled={!!busy}
                   placeholder={t("banks.import.aiPlaceholder")}
+                  onPaste={(event) => {
+                    const screenshot = Array.from(
+                      event.clipboardData.files,
+                    ).find((file) => file.type.startsWith("image/"));
+                    if (!screenshot || busy) return;
+                    event.preventDefault();
+                    void readFile(screenshot);
+                  }}
                   onChange={(e) => {
                     setSource(e.target.value);
                     setError("");

@@ -174,6 +174,10 @@ export const commonEn: typeof import("./common.zh").commonZh = {
   },
   import: {
     too_large: "Import file must not exceed 5 MB",
+    unsupported_file:
+      "Choose a DOCX, PDF, TXT, Markdown, CSV, JSON or screenshot file.",
+    document_read_error:
+      "Unable to read the document. Check the format and make sure it is not password-protected.",
     json_not_array: "JSON top level must be an array of questions",
     json_parse_error:
       "Invalid JSON. Check brackets, quotes and commas against the template.",

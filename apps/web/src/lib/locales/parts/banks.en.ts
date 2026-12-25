@@ -207,9 +207,11 @@ export const banksEn: typeof import("./banks.zh").banksZh = {
       template: "Download {{format}} template",
       script: "Download Chaoxing export script",
       fileHint: "Static import accepts JSON and CSV files only.",
-      uploadAi: "Upload screenshot",
+      uploadAi: "Upload document or screenshot",
       aiHint:
-        "Paste questions in any format or upload a screenshot. Conversion sends the content to the selected model.",
+        "Paste any text or a screenshot, or upload Word (.docx), PDF, text or screenshot files up to 5 MB. Text is extracted locally and only sent to the selected model when you convert.",
+      tooLong:
+        "Limit each conversion to 100,000 characters. Split longer text into batches.",
       aiPlaceholder:
         "Paste questions, options, answers and explanations here in any format.",
       aiFileHint: "Choose a PNG, JPEG or WebP screenshot.",

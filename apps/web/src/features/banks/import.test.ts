@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { ImportSources } from "./ImportSources";
+import { extractDocumentText } from "./import-document";
 import {
   complete,
   conversionJsonSchema,
@@ -42,6 +43,62 @@ it("默认显示静态导入、模板及学习通脚本下载，不显示模型�
       "json",
     )[0].question,
   ).toBeDefined();
+});
+
+it("AI 导入保留自由文本并拒绝不支持的文件", async () => {
+  const text = "问题：HTTP 默认端口？\n答：80";
+  for (const extension of ["TXT", "md", "json", "csv"]) {
+    const file = new File([text], `sample.${extension}`);
+    expect(await extractDocumentText(file)).toBe(text);
+  }
+  await expect(
+    extractDocumentText(new File([text], "sample.xls")),
+  ).rejects.toThrow("import.unsupported_file");
+});
+
+it("AI 导入将 Word 提取结果交给用户编辑，文件损坏时不返回原始字节", async () => {
+  const extractRawText = vi
+    .fn()
+    .mockResolvedValueOnce({ value: "  sample question\n" })
+    .mockRejectedValueOnce(new Error());
+  vi.doMock("mammoth", () => ({ default: { extractRawText } }));
+  try {
+    const file = new File(["docx"], "sample.DOCX");
+    expect(await extractDocumentText(file)).toBe("sample question");
+    expect(extractRawText).toHaveBeenCalledWith({
+      arrayBuffer: await file.arrayBuffer(),
+    });
+    await expect(extractDocumentText(file)).rejects.toThrow(
+      "import.document_read_error",
+    );
+  } finally {
+    vi.doUnmock("mammoth");
+  }
+});
+
+it("AI 导入逐页提取 PDF 文字，保留换行并释放文档", async () => {
+  const destroy = vi.fn();
+  const getPage = async (page: number) => ({
+    getTextContent: async () => ({
+      items: [{ str: `问题 ${page}`, hasEOL: true }, { str: "答案" }],
+    }),
+    cleanup: vi.fn(),
+  });
+  vi.doMock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
+    GlobalWorkerOptions: {},
+    getDocument: () => ({
+      promise: Promise.resolve({ numPages: 2, getPage }),
+      destroy,
+    }),
+  }));
+  try {
+    expect(await extractDocumentText(new File(["pdf"], "sample.pdf"))).toBe(
+      "问题 1\n答案\n\n问题 2\n答案",
+    );
+    expect(destroy).toHaveBeenCalledOnce();
+  } finally {
+    vi.doUnmock("pdfjs-dist/legacy/build/pdf.mjs");
+  }
 });
 
 it("截图转换使用兼容接口的非流式图片请求，拒绝无效编码", async () => {

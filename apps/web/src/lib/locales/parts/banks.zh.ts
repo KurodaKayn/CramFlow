@@ -198,9 +198,10 @@ export const banksZh = {
       template: "下载 {{format}} 模板",
       script: "下载学习通导出脚本",
       fileHint: "静态导入仅支持 JSON 或 CSV 文件。",
-      uploadAi: "上传截图",
+      uploadAi: "上传文档或截图",
       aiHint:
-        "粘贴任意格式的题目，或上传截图。点击转换后，内容将发送给所选模型。",
+        "可粘贴任意格式的文本或截图，也可上传 Word（.docx）、PDF、文本文件或截图（最大 5 MB）。文档在本地提取文字，点击转换后才发送给所选模型。",
+      tooLong: "每次最多转换 10 万个字符，请分批导入。",
       aiPlaceholder: "把题干、选项、答案和解析粘贴到这里，无需调整格式。",
       aiFileHint: "请上传 PNG、JPEG 或 WebP 截图。",
       editSource: "返回原始内容",

@@ -138,7 +138,7 @@ export function aiService(repo: WorkspaceRepository) {
         messages: parsed.data.messages,
       };
     } catch (error) {
-      console.error("ai.config_decrypt_failed", config.id, error);
+      console.error("ai.config_decrypt_failed", parsed.data.configId, error);
       throw new InputError("error.ai_key_invalid");
     }
   }

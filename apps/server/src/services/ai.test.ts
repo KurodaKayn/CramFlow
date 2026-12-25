@@ -79,3 +79,33 @@ test("AI 配置不回显密钥并将模型 JSON 解析为题目", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("已保存的密钥无法解密时返回明确错误且不调用上游", async () => {
+  const repo = {
+    modelConfig: async () => ({
+      provider: "openai-compatible",
+      model: "mock",
+      baseUrl: "https://mock",
+      apiKey: "invalid.encrypted.value",
+    }),
+  } as never;
+  const service = aiService(repo);
+  let calls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error("upstream should not be called");
+  };
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    await assert.rejects(service.convert("user-1", "config-1", "测试"), {
+      message: "error.ai_key_invalid",
+      status: 400,
+    });
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  }
+});

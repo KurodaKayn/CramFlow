@@ -131,6 +131,8 @@ export const commonEn: typeof import("./common.zh").commonZh = {
     ai_https_required: "Remote endpoints must use HTTPS",
     ai_messages_invalid: "Invalid message format or length",
     ai_config_not_found: "Model configuration not found",
+    ai_key_invalid:
+      "Unable to decrypt the saved model key. Re-enter the API key in Settings.",
     ai_call_failed: "Model request failed, check your configuration",
     ai_not_json: "The model did not return valid JSON",
     ai_invalid_count: "The model returned an invalid question count",

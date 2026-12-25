@@ -131,6 +131,7 @@ export const commonZh = {
     ai_https_required: "远端接口需要 HTTPS",
     ai_messages_invalid: "消息格式或长度无效",
     ai_config_not_found: "模型配置不存在",
+    ai_key_invalid: "模型密钥无法解密，请在设置中重新保存 API Key",
     ai_call_failed: "模型调用失败，请检查配置",
     ai_not_json: "模型返回的不是有效 JSON",
     ai_invalid_count: "模型返回题目数量无效",

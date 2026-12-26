@@ -16,6 +16,7 @@
 [![Hono](https://img.shields.io/badge/Hono-4-E36002?logo=hono&logoColor=white)](https://hono.dev)
 [![Drizzle](https://img.shields.io/badge/Drizzle-ORM-C5F74F?logo=drizzle&logoColor=black)](https://orm.drizzle.team)
 [![pnpm](https://img.shields.io/badge/pnpm-workspace-F69220?logo=pnpm&logoColor=white)](https://pnpm.io)
+[![License](https://img.shields.io/badge/License-MIT-3DA639)](./LICENSE)
 
 [在线体验](https://37r1m0fon1orw8qbm33.traesite.cn) · [演示视频](https://v.douyin.com/SZ1FGVEE2Dc/) · [开发手记](https://forum.trae.cn/t/topic/615963) · [设计文档](#文档)
 
@@ -190,4 +191,4 @@ CramFlow/
 
 ## 许可
 
-本仓库暂未附带 LICENSE 文件，代码仅用于赛事展示与学习交流；如需引用或复用，请先联系作者。
+基于 [MIT License](./LICENSE) 开源。

@@ -687,3 +687,76 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
     await db.end();
   }
 });
+
+test("真实 MySQL：测试账号各题库题量不同，登出即删除且不能跨设备登录", async () => {
+  const db = createDatabase();
+  const repo = workspaceRepository(db);
+  const app = createApi(repo, questionRepository(db), practiceRepository(db));
+  let guestEmail = "";
+  try {
+    const created = await app.request("/auth/guest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(created.status, 200);
+    const setCookie = created.headers.get("set-cookie")!;
+    assert.match(setCookie, /HttpOnly/i);
+    const cookie = setCookie.split(";")[0];
+    const body = (await created.json()) as {
+      user: { id: string; email: string; name: string };
+    };
+    guestEmail = body.user.email;
+    assert.match(guestEmail, /@guest\.cramflow\.example$/);
+
+    const workspace = await app.request("/workspace", {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(workspace.status, 200);
+    const data = (await workspace.json()) as {
+      banks: Array<{ questionCount: number }>;
+    };
+    const counts = data.banks
+      .map((bank) => bank.questionCount)
+      .sort((a, b) => a - b);
+    assert.deepEqual(counts, [5, 10, 20, 30, 40, 50]);
+
+    const login = await app.request("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: guestEmail,
+        password: "test-account-password",
+      }),
+    });
+    assert.equal(login.status, 403);
+
+    const logout = await app.request("/auth/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: "{}",
+    });
+    assert.equal(logout.status, 200);
+    assert.equal(await repo.userByEmail(guestEmail), undefined);
+    const reused = await app.request("/workspace", {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(reused.status, 401);
+  } finally {
+    if (guestEmail) {
+      const user = await repo.userByEmail(guestEmail);
+      if (user) {
+        await db.execute("DELETE FROM practice_sessions WHERE user_id = ?", [
+          user.id,
+        ]);
+        await db.execute("DELETE FROM questions WHERE user_id = ?", [user.id]);
+        await db.execute("DELETE FROM projects WHERE user_id = ?", [user.id]);
+        await db.execute("DELETE FROM preferences WHERE user_id = ?", [
+          user.id,
+        ]);
+        await db.execute("DELETE FROM users WHERE id = ?", [user.id]);
+      }
+    }
+    await db.end();
+  }
+});

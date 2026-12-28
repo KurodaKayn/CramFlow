@@ -146,6 +146,7 @@ export const commonZh = {
     invalid_target_score: "目标分数需为 1–100 的整数",
     email_registered: "邮箱已注册",
     invalid_credentials: "邮箱或密码错误",
+    guest_device_only: "测试账号仅限创建它的浏览器使用",
     json_object_required: "需要 JSON 对象",
     threshold_invalid: "连对阈值需为 1–4",
     invalid_date: "日期格式无效",

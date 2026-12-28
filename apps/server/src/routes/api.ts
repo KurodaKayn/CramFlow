@@ -8,6 +8,7 @@ import {
   verifySessionToken,
   workspaceService,
 } from "../services/workspace";
+import { testAccountService } from "../services/test-account";
 
 import type { QuestionRepository } from "../repositories/mysql/questions";
 import { mountQuestions } from "./questions";
@@ -37,7 +38,11 @@ const memoryAtSchema = z
   })
   .refine((date) => !Number.isNaN(date.getTime()), "error.invalid_date");
 
-type Env = { Variables: { user: { id: string; email: string; name: string } } };
+type Env = {
+  Variables: {
+    user: { id: string; email: string; name: string; guest?: boolean };
+  };
+};
 export function createApi(
   repo: WorkspaceRepository,
   questions: QuestionRepository,
@@ -46,6 +51,7 @@ export function createApi(
   const api = new Hono<Env>();
   const service = workspaceService(repo);
   const ai = aiService(repo);
+  const testAccounts = testAccountService(repo, questions, practice);
   api.onError((error, c) => {
     if (error instanceof InputError)
       return c.json({ error: error.message }, error.status);
@@ -89,15 +95,30 @@ export function createApi(
       return c.json({ user });
     });
   }
+  api.post("/auth/guest", async (c) => {
+    const { token, user } = await testAccounts.create();
+    setCookie(c, "session", token, {
+      httpOnly: true,
+      sameSite: "Lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: SESSION_MAX_AGE,
+    });
+    return c.json({ user });
+  });
   api.use("*", async (c, next) => {
     const token = getCookie(c, "session");
-    const user = token ? await verifySessionToken(token) : undefined;
+    const parsed = token ? await verifySessionToken(token) : undefined;
+    const user =
+      parsed?.guest && !(await repo.userExists(parsed.id)) ? undefined : parsed;
     if (!user) return c.json({ error: "error.unauthorized" }, 401);
     c.set("user", user);
     await next();
   });
   api.get("/auth/me", (c) => c.json({ user: c.get("user") }));
-  api.post("/auth/logout", (c) => {
+  api.post("/auth/logout", async (c) => {
+    const user = c.get("user");
+    if (user.guest) await testAccounts.remove(user.id);
     deleteCookie(c, "session", { path: "/" });
     return c.json({ ok: true });
   });

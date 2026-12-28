@@ -48,6 +48,11 @@ export function practiceRepository(db: Database) {
           ),
         );
     },
+    async removeUser(userId: string) {
+      await query
+        .delete(practiceSessions)
+        .where(eq(practiceSessions.userId, userId));
+    },
     async change(
       userId: string,
       id: string,

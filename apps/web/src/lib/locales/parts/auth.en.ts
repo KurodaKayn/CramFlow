@@ -15,6 +15,10 @@ export const authEn: typeof import("./auth.zh").authZh = {
     noAccount: "No account yet?",
     goRegister: "Sign up",
     learnMore: "Learn more",
+    testAccount: "Use test account",
+    preparingTest: "Preparing test account…",
+    testAccountHint:
+      "The test account only works in this browser and is removed when you log out",
     errorEmail: "Invalid email address",
     errorPassword: "Password must be at least 8 characters",
     errorName: "Please enter a display name",

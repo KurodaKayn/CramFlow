@@ -147,6 +147,8 @@ export const commonEn: typeof import("./common.zh").commonZh = {
     invalid_target_score: "Target score must be an integer from 1–100",
     email_registered: "Email already registered",
     invalid_credentials: "Incorrect email or password",
+    guest_device_only:
+      "Test accounts only work in the browser that created them",
     json_object_required: "A JSON object is required",
     threshold_invalid: "Threshold must be between 1 and 4",
     invalid_date: "Invalid date format",

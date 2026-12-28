@@ -78,6 +78,24 @@ export function workspaceRepository(db: Database) {
     async createUser(id: string, email: string, name: string, hash: string) {
       await query.insert(users).values({ id, email, name, passwordHash: hash });
     },
+    async userExists(userId: string) {
+      const rows = await retryDatabaseRead(() =>
+        query
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1),
+      );
+      return Boolean(rows[0]);
+    },
+    async deleteAccount(userId: string) {
+      await Promise.all([
+        query.delete(preferences).where(eq(preferences.userId, userId)),
+        query.delete(modelConfigs).where(eq(modelConfigs.userId, userId)),
+        query.delete(projects).where(eq(projects.userId, userId)),
+        query.delete(users).where(eq(users.id, userId)),
+      ]);
+    },
     async projects(userId: string) {
       const rows = await retryDatabaseRead(() =>
         query
@@ -103,6 +121,16 @@ export function workspaceRepository(db: Database) {
     },
     async createProject(userId: string, data: { id: string }) {
       await query.insert(projects).values({ id: data.id, userId, data });
+    },
+    async createProjects(userId: string, data: Array<{ id: string }>) {
+      if (!data.length) return;
+      await query.insert(projects).values(
+        data.map((item) => ({
+          id: item.id,
+          userId,
+          data: item as { id: string; [key: string]: unknown },
+        })),
+      );
     },
     async updateProject(userId: string, id: string, data: unknown) {
       await query

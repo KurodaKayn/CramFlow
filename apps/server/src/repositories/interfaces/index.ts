@@ -4,6 +4,7 @@ export interface PracticeRepository {
   list(userId: string): Promise<Practice[]>;
   create(userId: string, session: Practice): Promise<void>;
   removeBank(userId: string, bankId: string): Promise<void>;
+  removeUser(userId: string): Promise<void>;
   change(
     userId: string,
     id: string,
@@ -20,6 +21,15 @@ export interface QuestionRepository {
     fingerprint: string,
     data: unknown,
   ): Promise<boolean>;
+  insertMany(
+    userId: string,
+    items: Array<{
+      id: string;
+      bankId: string;
+      fingerprint: string;
+      data: unknown;
+    }>,
+  ): Promise<void>;
   update(
     userId: string,
     id: string,
@@ -28,6 +38,7 @@ export interface QuestionRepository {
   ): Promise<void>;
   remove(userId: string, id: string): Promise<void>;
   removeBank(userId: string, bankId: string): Promise<void>;
+  removeUser(userId: string): Promise<void>;
 }
 export interface WorkspaceRepository {
   preferences(userId: string): Promise<{ wrongThreshold: number }>;
@@ -43,12 +54,15 @@ export interface WorkspaceRepository {
     name: string,
     hash: string,
   ): Promise<void>;
+  userExists(userId: string): Promise<boolean>;
+  deleteAccount(userId: string): Promise<void>;
   projects(userId: string): Promise<Record<string, unknown>[]>;
   project(
     userId: string,
     id: string,
   ): Promise<Record<string, unknown> | undefined>;
   createProject(userId: string, data: { id: string }): Promise<void>;
+  createProjects(userId: string, data: Array<{ id: string }>): Promise<void>;
   updateProject(userId: string, id: string, data: unknown): Promise<void>;
   deleteProject(userId: string, id: string): Promise<void>;
   modelConfigs(

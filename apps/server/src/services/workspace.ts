@@ -11,8 +11,14 @@ import { timeAuth } from "../libs/database";
 import type { WorkspaceRepository } from "../repositories/interfaces";
 
 const scrypt = promisify(scryptCallback);
-export type SessionUser = { id: string; email: string; name: string };
+export type SessionUser = {
+  id: string;
+  email: string;
+  name: string;
+  guest?: boolean;
+};
 export const SESSION_MAX_AGE = 30 * 86400;
+export const GUEST_EMAIL_SUFFIX = "@guest.cramflow.example";
 function jwtSecret() {
   const secret = process.env.JWT_SECRET;
   if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32))
@@ -25,6 +31,7 @@ export async function issueSessionToken(user: SessionUser) {
       sub: user.id,
       email: user.email,
       name: user.name,
+      ...(user.guest ? { guest: true } : {}),
       exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE,
     },
     jwtSecret(),
@@ -42,7 +49,12 @@ export async function verifySessionToken(
       typeof payload.name !== "string"
     )
       return undefined;
-    return { id: payload.sub, email: payload.email, name: payload.name };
+    return {
+      id: payload.sub,
+      email: payload.email,
+      name: payload.name,
+      ...(payload.guest === true ? { guest: true } : {}),
+    };
   } catch {
     return undefined;
   }
@@ -50,7 +62,7 @@ export async function verifySessionToken(
 export class InputError extends Error {
   constructor(
     message: string,
-    public status: 400 | 401 | 404 | 409 | 502 = 400,
+    public status: 400 | 401 | 403 | 404 | 409 | 502 = 400,
   ) {
     super(message);
   }
@@ -248,6 +260,10 @@ export function workspaceService(repo: WorkspaceRepository) {
   return {
     async authenticate(input: Record<string, unknown>, register: boolean) {
       const { email, password, name } = credentials(input, register);
+      if (email.endsWith(GUEST_EMAIL_SUFFIX)) {
+        if (register) throw new InputError("error.invalid_email");
+        throw new InputError("error.guest_device_only", 403);
+      }
       let user:
         | { id: string; email: string; name: string; password_hash?: string }
         | undefined = (await repo.userByEmail(email)) as

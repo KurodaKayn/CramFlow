@@ -296,6 +296,27 @@ test("logout clears the previous owner's snapshot and queue", async () => {
   expect(useAppStore.getState().owner).toBe("");
 });
 
+test("test account sign-in calls the guest endpoint and loads workspace", async () => {
+  mockedApi.mockImplementation(async (path: string) => {
+    if (path === "/auth/guest")
+      return {
+        user: {
+          id: "guest-1",
+          email: "guest-1@guest.cramflow.example",
+          name: "测试账号",
+        },
+      };
+    return { banks: [], activity: [], preferences: { wrongThreshold: 2 } };
+  });
+
+  await useAuthStore.getState().startTestAccount();
+
+  expect(mockedApi).toHaveBeenCalledWith("/auth/guest", "POST", {});
+  expect(useAuthStore.getState().user?.id).toBe("guest-1");
+  expect(useAppStore.getState().owner).toBe("guest-1");
+  await localDb.clear("guest-1");
+});
+
 test("startup does not fetch every question", async () => {
   await localDb.write("user-a", {
     banks: [bank],

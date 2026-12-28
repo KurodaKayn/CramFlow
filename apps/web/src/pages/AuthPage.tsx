@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, FlaskConical } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import logoLight from "@/assets/cramflow-logo.svg";
 import logoDark from "@/assets/cramflow-logo-dark.svg";
@@ -29,6 +29,21 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [testLoading, setTestLoading] = useState(false);
+  const busy = loading || testLoading;
+
+  const startTest = async () => {
+    setError("");
+    setTestLoading(true);
+    try {
+      await useAuthStore.getState().startTestAccount();
+      navigate({ to: "/dashboard", replace: true });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setTestLoading(false);
+    }
+  };
 
   let submitLabel = t("auth.login");
   if (isRegister) submitLabel = t("auth.register");
@@ -143,10 +158,27 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           <Button
             type="submit"
             className="mt-1 h-11 w-full rounded-lg text-sm"
-            disabled={loading}
+            disabled={busy}
           >
             {submitLabel}
           </Button>
+          {!isRegister && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full rounded-lg text-sm"
+                disabled={busy}
+                onClick={() => void startTest()}
+              >
+                <FlaskConical />
+                {testLoading ? t("auth.preparingTest") : t("auth.testAccount")}
+              </Button>
+              <p className="text-center text-[11px] leading-5 text-muted-foreground">
+                {t("auth.testAccountHint")}
+              </p>
+            </>
+          )}
         </form>
         <p className="mt-7 text-center text-sm text-muted-foreground">
           {isRegister ? (

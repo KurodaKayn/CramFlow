@@ -63,6 +63,26 @@ export function questionRepository(db: Database) {
         throw error;
       }
     },
+    async insertMany(
+      userId: string,
+      items: Array<{
+        id: string;
+        bankId: string;
+        fingerprint: string;
+        data: unknown;
+      }>,
+    ) {
+      if (!items.length) return;
+      await query.insert(questions).values(
+        items.map((item) => ({
+          id: item.id,
+          userId,
+          bankId: item.bankId,
+          fingerprint: item.fingerprint,
+          data: item.data as Snapshot,
+        })),
+      );
+    },
     async update(
       userId: string,
       id: string,
@@ -83,6 +103,9 @@ export function questionRepository(db: Database) {
       await query
         .delete(questions)
         .where(and(eq(questions.bankId, bankId), eq(questions.userId, userId)));
+    },
+    async removeUser(userId: string) {
+      await query.delete(questions).where(eq(questions.userId, userId));
     },
   };
 }

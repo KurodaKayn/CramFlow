@@ -127,6 +127,7 @@ export const commonZh = {
     batch_limit: "每次提交 1–5000 道题",
     duplicate_question: "项目内已有完全相同的题目",
     ai_secret_missing: "请配置至少 32 位 AI_CONFIG_SECRET",
+    jwt_secret_missing: "请配置至少 32 位 JWT_SECRET",
     ai_config_invalid: "模型配置无效",
     ai_fields_required: "模型、接口地址和 API Key 均不能为空",
     ai_https_required: "远端接口需要 HTTPS",

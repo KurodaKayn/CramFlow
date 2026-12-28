@@ -2,7 +2,12 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { WorkspaceRepository } from "../repositories/mysql/workspace";
-import { InputError, tokenHash, workspaceService } from "../services/workspace";
+import {
+  InputError,
+  SESSION_MAX_AGE,
+  verifySessionToken,
+  workspaceService,
+} from "../services/workspace";
 
 import type { QuestionRepository } from "../repositories/mysql/questions";
 import { mountQuestions } from "./questions";
@@ -79,21 +84,20 @@ export function createApi(
         sameSite: "Lax",
         secure: process.env.NODE_ENV === "production",
         path: "/",
-        maxAge: 30 * 86400,
+        maxAge: SESSION_MAX_AGE,
       });
       return c.json({ user });
     });
   }
   api.use("*", async (c, next) => {
     const token = getCookie(c, "session");
-    const user = token ? await repo.session(tokenHash(token)) : undefined;
+    const user = token ? await verifySessionToken(token) : undefined;
     if (!user) return c.json({ error: "error.unauthorized" }, 401);
     c.set("user", user);
     await next();
   });
   api.get("/auth/me", (c) => c.json({ user: c.get("user") }));
-  api.post("/auth/logout", async (c) => {
-    await repo.deleteSession(tokenHash(getCookie(c, "session")!));
+  api.post("/auth/logout", (c) => {
     deleteCookie(c, "session", { path: "/" });
     return c.json({ ok: true });
   });

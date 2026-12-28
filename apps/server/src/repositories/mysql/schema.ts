@@ -9,7 +9,6 @@ import {
   timestamp,
   uniqueIndex,
   varchar,
-  datetime,
 } from "drizzle-orm/mysql-core";
 
 export const preferences = mysqlTable("preferences", {
@@ -38,16 +37,6 @@ export const users = mysqlTable("users", {
   passwordHash: varchar("password_hash", { length: 256 }).notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
-
-export const sessions = mysqlTable(
-  "sessions",
-  {
-    tokenHash: char("token_hash", { length: 64 }).primaryKey(),
-    userId: varchar("user_id", { length: 36 }).notNull(),
-    expiresAt: datetime("expires_at").notNull(),
-  },
-  (table) => [index("sessions_user_id_idx").on(table.userId)],
-);
 
 export const projects = mysqlTable(
   "projects",
@@ -91,7 +80,6 @@ export const schema = {
   preferences,
   modelConfigs,
   users,
-  sessions,
   projects,
   questions,
   practiceSessions,

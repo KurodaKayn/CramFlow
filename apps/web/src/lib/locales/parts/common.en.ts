@@ -127,6 +127,7 @@ export const commonEn: typeof import("./common.zh").commonZh = {
     batch_limit: "Submit 1–5000 questions per request",
     duplicate_question: "An identical question already exists in this project",
     ai_secret_missing: "Set AI_CONFIG_SECRET with at least 32 characters",
+    jwt_secret_missing: "Set JWT_SECRET with at least 32 characters",
     ai_config_invalid: "Invalid model configuration",
     ai_fields_required: "Model, endpoint, and API key are all required",
     ai_https_required: "Remote endpoints must use HTTPS",

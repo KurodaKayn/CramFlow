@@ -1,4 +1,4 @@
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
   acquireConnection,
   retryDatabaseRead,
@@ -6,7 +6,7 @@ import {
   type Database,
 } from "../../libs/database";
 import { connectionDatabase, database } from "./client";
-import { modelConfigs, preferences, projects, sessions, users } from "./schema";
+import { modelConfigs, preferences, projects, users } from "./schema";
 
 async function authSql<T>(
   db: Database,
@@ -36,10 +36,6 @@ export async function migrate(db: Database) {
     id VARCHAR(36) PRIMARY KEY, email VARCHAR(254) NOT NULL UNIQUE,
     name VARCHAR(80) NOT NULL, password_hash VARCHAR(256) NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`);
-  await db.execute(`CREATE TABLE IF NOT EXISTS sessions (
-    token_hash CHAR(64) PRIMARY KEY, user_id VARCHAR(36) NOT NULL,
-    expires_at DATETIME NOT NULL, INDEX (user_id)
   )`);
   await db.execute(`CREATE TABLE IF NOT EXISTS projects (
     id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(36) NOT NULL,
@@ -81,34 +77,6 @@ export function workspaceRepository(db: Database) {
     },
     async createUser(id: string, email: string, name: string, hash: string) {
       await query.insert(users).values({ id, email, name, passwordHash: hash });
-    },
-    async createSession(hash: string, userId: string, expires: Date) {
-      await authSql(db, "createSession", (conn) =>
-        connectionDatabase(conn).insert(sessions).values({
-          tokenHash: hash,
-          userId,
-          expiresAt: expires,
-        }),
-      );
-    },
-    async session(hash: string) {
-      const rows = await retryDatabaseRead(() =>
-        query
-          .select({ id: users.id, email: users.email, name: users.name })
-          .from(sessions)
-          .innerJoin(users, eq(users.id, sessions.userId))
-          .where(
-            and(
-              eq(sessions.tokenHash, hash),
-              gt(sessions.expiresAt, new Date()),
-            ),
-          )
-          .limit(1),
-      );
-      return rows[0];
-    },
-    async deleteSession(hash: string) {
-      await query.delete(sessions).where(eq(sessions.tokenHash, hash));
     },
     async projects(userId: string) {
       const rows = await retryDatabaseRead(() =>

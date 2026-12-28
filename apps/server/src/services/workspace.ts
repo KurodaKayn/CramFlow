@@ -3,16 +3,50 @@ import {
   randomUUID,
   scrypt as scryptCallback,
   timingSafeEqual,
-  createHash,
 } from "node:crypto";
 import { promisify } from "node:util";
+import { sign, verify } from "hono/jwt";
 import { z } from "zod";
 import { timeAuth } from "../libs/database";
 import type { WorkspaceRepository } from "../repositories/interfaces";
 
 const scrypt = promisify(scryptCallback);
-export const tokenHash = (token: string) =>
-  createHash("sha256").update(token).digest("hex");
+export type SessionUser = { id: string; email: string; name: string };
+export const SESSION_MAX_AGE = 30 * 86400;
+function jwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32))
+    throw new InputError("error.jwt_secret_missing");
+  return secret || "cramflow-development-secret";
+}
+export async function issueSessionToken(user: SessionUser) {
+  return sign(
+    {
+      sub: user.id,
+      email: user.email,
+      name: user.name,
+      exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE,
+    },
+    jwtSecret(),
+    "HS256",
+  );
+}
+export async function verifySessionToken(
+  token: string,
+): Promise<SessionUser | undefined> {
+  try {
+    const payload = await verify(token, jwtSecret(), "HS256");
+    if (
+      typeof payload.sub !== "string" ||
+      typeof payload.email !== "string" ||
+      typeof payload.name !== "string"
+    )
+      return undefined;
+    return { id: payload.sub, email: payload.email, name: payload.name };
+  } catch {
+    return undefined;
+  }
+}
 export class InputError extends Error {
   constructor(
     message: string,
@@ -238,15 +272,14 @@ export function workspaceService(repo: WorkspaceRepository) {
       ) {
         throw new InputError("error.invalid_credentials", 401);
       }
-      const token = randomBytes(32).toString("hex");
-      await repo.createSession(
-        tokenHash(token),
-        user!.id,
-        new Date(Date.now() + 30 * 86400000),
-      );
+      const sessionUser = {
+        id: user!.id as string,
+        email,
+        name: user!.name as string,
+      };
       return {
-        token,
-        user: { id: user!.id as string, email, name: user!.name as string },
+        token: await issueSessionToken(sessionUser),
+        user: sessionUser,
       };
     },
     async createProject(userId: string, input: Record<string, unknown>) {

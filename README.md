@@ -103,7 +103,7 @@ CramFlow 用**多项目隔离**管理每门课，用 **FSRS** 按考试日期预
 ### 本地开发
 
 ```bash
-cp .env.example .env    # 填入数据库连接与 AI_CONFIG_SECRET（至少 32 位随机字符串）
+cp .env.example .env    # 填入数据库连接、AI_CONFIG_SECRET 与 JWT_SECRET（至少 32 位随机字符串）
 pnpm install
 pnpm dev                # Web: http://localhost:5173 · API: http://localhost:3000
 ```

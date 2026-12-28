@@ -24,6 +24,7 @@ import {
   verifyPassword,
   credentials,
   projectInput,
+  issueSessionToken,
 } from "../services/workspace";
 
 test("login timings release both connections and omit inputs", async (t) => {
@@ -44,16 +45,10 @@ test("login timings release both connections and omit inputs", async (t) => {
   process.env.NODE_ENV = "development";
   const log = t.mock.method(console, "info", () => {});
   await workspaceService(workspaceRepository(db)).authenticate(input, false);
-  assert.equal(release.mock.callCount(), 2);
+  assert.equal(release.mock.callCount(), 1);
   assert.deepEqual(
     log.mock.calls.map(({ arguments: args }) => args[1]),
-    [
-      "userByEmail.acquire",
-      "userByEmail.sql",
-      "verifyPassword",
-      "createSession.acquire",
-      "createSession.sql",
-    ],
+    ["userByEmail.acquire", "userByEmail.sql", "verifyPassword"],
   );
   for (const { arguments: args } of log.mock.calls)
     assert.deepEqual(args, ["auth.timing", args[1], Number(args[2]), "ms"]);
@@ -109,9 +104,7 @@ test("connection acquisition retries without replaying SQL", async () => {
     },
   } as unknown as ReturnType<typeof createDatabase>;
   const conn = await acquireConnection(db);
-  await assert.rejects(
-    conn.execute("INSERT INTO sessions VALUES (?)", ["hash"]),
-  );
+  await assert.rejects(conn.execute("INSERT INTO users VALUES (?)", ["id"]));
   assert.equal(acquisitions, 2);
   assert.equal(writes, 1);
 });
@@ -132,15 +125,13 @@ test("pool bounds connection setup and enables idle cleanup", async () => {
   }
 });
 
-test("workspace loads one session and one practice list", async (t) => {
-  const session = t.mock.fn(async () => ({ id: "owner" }));
+test("workspace loads one practice list with a valid JWT", async (t) => {
   const list = t.mock.fn(async () => [
     { results: { q: { at: "now", rating: 3, correct: true } } },
   ]);
   const api = createApi(
     ...([
       {
-        session,
         projects: async () => [],
         preferences: async () => ({ wrongThreshold: 2 }),
       },
@@ -149,15 +140,35 @@ test("workspace loads one session and one practice list", async (t) => {
     ] as unknown as Parameters<typeof createApi>),
   );
   assert.equal((await api.request("/workspace")).status, 401);
+  assert.equal(
+    (
+      await api.request("/workspace", {
+        headers: { cookie: "session=invalid.token.value" },
+      })
+    ).status,
+    401,
+  );
+  const token = await issueSessionToken({
+    id: "owner",
+    email: "owner@example.com",
+    name: "Owner",
+  });
+  assert.equal(
+    (
+      await api.request("/workspace", {
+        headers: { cookie: `session=${token}x` },
+      })
+    ).status,
+    401,
+  );
   const res = await api.request("/workspace", {
-    headers: { cookie: "session=sample" },
+    headers: { cookie: `session=${token}` },
   });
   assert.deepEqual(await res.json(), {
     banks: [],
     activity: [{ id: "q", at: "now", rating: 3, correct: true }],
     preferences: { wrongThreshold: 2 },
   });
-  assert.equal(session.mock.callCount(), 1);
   assert.equal(list.mock.callCount(), 1);
   assert.deepEqual(list.mock.calls[0].arguments, ["owner"]);
 });
@@ -654,11 +665,10 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
       ),
       [],
     );
-    assert.equal((await call("/auth/logout", "POST", {}, cookieA)).status, 200);
-    assert.equal(
-      (await call("/auth/me", "GET", undefined, cookieA)).status,
-      401,
-    );
+    const loggedOut = await call("/auth/logout", "POST", {}, cookieA);
+    assert.equal(loggedOut.status, 200);
+    assert.match(loggedOut.headers.get("set-cookie") ?? "", /session=;/);
+    assert.equal((await call("/auth/me", "GET")).status, 401);
   } finally {
     for (const email of emails) {
       const user = await repo.userByEmail(email);
@@ -668,7 +678,6 @@ test("真实 MySQL：注册登录、项目 CRUD、重新连接持久化与账号
         ]);
         await db.execute("DELETE FROM questions WHERE user_id = ?", [user.id]);
         await db.execute("DELETE FROM projects WHERE user_id = ?", [user.id]);
-        await db.execute("DELETE FROM sessions WHERE user_id = ?", [user.id]);
         await db.execute("DELETE FROM preferences WHERE user_id = ?", [
           user.id,
         ]);

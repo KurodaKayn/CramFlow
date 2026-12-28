@@ -43,11 +43,6 @@ export interface WorkspaceRepository {
     name: string,
     hash: string,
   ): Promise<void>;
-  createSession(hash: string, userId: string, expires: Date): Promise<void>;
-  session(
-    hash: string,
-  ): Promise<{ id: string; email: string; name: string } | undefined>;
-  deleteSession(hash: string): Promise<void>;
   projects(userId: string): Promise<Record<string, unknown>[]>;
   project(
     userId: string,
